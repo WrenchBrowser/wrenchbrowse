@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>New Tab</title>
+<style>
+  :root {
+    --bg: #13131a;
+    --accent: #8b5cf6;
+    --accent-soft: #c4b5fd;
+    --surface: #1c1c26;
+    --surface-2: #242433;
+    --line: #2c2c3d;
+    --text: #ece9f6;
+    --muted: #8d8ba3;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden;
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  main {
+    position: relative; min-height: 100%; padding: 24px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px;
+  }
+
+  /* hero: glow + wrench + title */
+  .hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; isolation: isolate; }
+  .glow {
+    position: absolute; left: 50%; top: 50%; z-index: -1; pointer-events: none;
+    width: min(560px, 90vw); height: min(560px, 90vw); transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(139,92,246,.40) 0%, rgba(139,92,246,.15) 38%, transparent 68%);
+    filter: blur(10px); animation: pulse 6s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: .8; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  }
+  .wrench { width: 76px; height: 76px; filter: drop-shadow(0 0 14px rgba(139,92,246,.75)); }
+  h1 {
+    margin: 0; font-size: 34px; font-weight: 650; letter-spacing: .4px;
+    background: linear-gradient(180deg, #fff, var(--accent-soft)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+
+  /* search pill */
+  .search {
+    position: relative; display: flex; align-items: center; gap: 4px;
+    width: min(640px, 92vw); height: 52px; padding: 0 6px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 26px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139,92,246,.25); }
+  .engine { position: relative; }
+  #engineBtn {
+    display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px 0 14px;
+    background: transparent; border: 0; border-radius: 20px; cursor: pointer; color: var(--accent-soft); white-space: nowrap;
+  }
+  #engineBtn:hover { background: var(--surface-2); }
+  #engineMenu {
+    position: absolute; top: calc(100% + 10px); left: 0; z-index: 10; min-width: 160px; padding: 6px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 30px rgba(0,0,0,.45);
+  }
+  #engineMenu[hidden] { display: none; }
+  #engineMenu button {
+    display: block; width: 100%; text-align: left; padding: 9px 12px; background: transparent; border: 0; border-radius: 9px; cursor: pointer;
+  }
+  #engineMenu button:hover, #engineMenu button:focus-visible { background: var(--surface-2); }
+  #engineMenu button[aria-checked="true"] { color: var(--accent-soft); }
+  .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  #q { flex: 1; min-width: 0; height: 100%; padding: 0 8px; background: transparent; border: 0; outline: none; font-size: 16px; }
+  #q::placeholder { color: var(--muted); }
+  .kbd {
+    padding: 1px 8px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px;
+    color: var(--muted); font: 12px ui-monospace, Consolas, monospace; margin-right: 6px;
+  }
+  .search:focus-within .kbd { display: none; }
+  .go {
+    width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%;
+    background: var(--accent); cursor: pointer;
+  }
+  .go:hover { filter: brightness(1.12); }
+
+  /* tiles */
+  .tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 760px; }
+  .slot { position: relative; }
+  .tile {
+    width: 100px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 10px;
+    background: transparent; border: 1px solid transparent; border-radius: 16px; color: var(--text); text-decoration: none; cursor: pointer;
+  }
+  .tile:hover { background: var(--surface); border-color: var(--line); }
+  .ico {
+    width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px;
+    background: linear-gradient(145deg, #2a2342, #1f1b33); border: 1px solid #3a3157;
+    font-size: 20px; font-weight: 700; color: var(--accent-soft);
+  }
+  .tile span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+  .tile.add .ico { background: transparent; border: 1px dashed #4a4466; color: var(--accent); font-size: 26px; font-weight: 400; }
+  .rm {
+    position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; display: none; padding: 0; line-height: 18px;
+    border: 0; border-radius: 50%; background: var(--surface-2); color: var(--muted); cursor: pointer; font-size: 14px;
+  }
+  .slot:hover .rm, .slot:focus-within .rm { display: block; }
+  .rm:hover { color: var(--text); }
+
+  /* clock + privacy pill */
+  .clock { position: absolute; top: 20px; left: 24px; }
+  #time { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #date { font-size: 12.5px; color: var(--muted); }
+  .privacy {
+    position: absolute; right: 20px; bottom: 18px; display: flex; align-items: center; gap: 8px; padding: 7px 12px;
+    background: rgba(139,92,246,.12); border: 1px solid rgba(139,92,246,.35); border-radius: 999px; color: var(--accent-soft); font-size: 12px;
+  }
+
+  /* add-link dialog */
+  dialog {
+    width: min(380px, 92vw); padding: 20px; color: var(--text);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  }
+  dialog::backdrop { background: rgba(8,8,12,.6); }
+  dialog h2 { margin: 0 0 12px; font-size: 17px; }
+  dialog label { display: block; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  dialog input {
+    display: block; width: 100%; margin-top: 4px; height: 38px; padding: 0 12px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .err { min-height: 18px; margin: 8px 0 0; font-size: 12.5px; color: #ff8fa3; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .actions button { height: 36px; padding: 0 16px; background: var(--surface-2); border: 0; border-radius: 10px; cursor: pointer; }
+  .actions .primary { background: var(--accent); }
+
+  @media (prefers-reduced-motion: reduce) { .glow { animation: none; } }
+  @media (max-width: 560px) { .clock { left: 16px; } #time { font-size: 22px; } .privacy { right: 12px; bottom: 12px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="clock"><div id="time"></div><div id="date"></div></div>
+
+  <section class="hero">
+    <div class="glow" aria-hidden="true"></div>
+    <svg class="wrench" viewBox="0 0 24 24" fill="none" stroke="url(#wg)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <defs>
+        <linearGradient id="wg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#8b5cf6"/>
+        </linearGradient>
+      </defs>
+      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+    </svg>
+    <h1>WrenchBrowse</h1>
+  </section>
+
+  <form class="search" id="searchForm" role="search" autocomplete="off">
+    <div class="engine">
+      <button type="button" id="engineBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Search engine">
+        <span id="engineName"></span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div id="engineMenu" role="menu" hidden></div>
+    </div>
+    <span class="sep" aria-hidden="true"></span>
+    <input id="q" type="text" placeholder="Search or enter address" spellcheck="false" aria-label="Search or enter address">
+    <span class="kbd" aria-hidden="true">/</span>
+    <button class="go" type="submit" aria-label="Search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </form>
+
+  <nav class="tiles" id="tiles" aria-label="Quick links"></nav>
+
+  <div class="privacy">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/></svg>
+    No trackers on this page
+  </div>
+</main>
+
+<dialog id="addDlg">
+  <form id="addForm" autocomplete="off">
+    <h2>Add quick link</h2>
+    <label>Name (optional)<input id="lnName" maxlength="24"></label>
+    <label>Address<input id="lnUrl" placeholder="example.com" spellcheck="false"></label>
+    <p class="err" id="lnErr" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="lnCancel">Cancel</button>
+      <button type="submit" class="primary">Add</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+
+  // localStorage can throw (opaque origins, blocked storage), so fall back to memory for this tab.
+  const mem = {};
+  const store = {
+    get(k) { try { const v = localStorage.getItem(k); return v === null ? (mem[k] ?? null) : v; } catch { return mem[k] ?? null; } },
+    set(k, v) { mem[k] = v; try { localStorage.setItem(k, v); } catch { /* memory only */ } },
+  };
+
+  /* ---------- clock ---------- */
+  function tick() {
+    const d = new Date();
+    $('#time').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    $('#date').textContent = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+  (function schedule() { tick(); setTimeout(schedule, 60000 - (Date.now() % 60000) + 50); })();
+
+  /* ---------- search ---------- */
+  const ENGINES = [
+    { id: 'ddg', name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=%s' },
+    { id: 'google', name: 'Google', url: 'https://www.google.com/search?q=%s' },
+    { id: 'brave', name: 'Brave', url: 'https://search.brave.com/search?q=%s' },
+  ];
+  // The app passes its Settings engine in the URL hash; your own pick here (saved in this page) wins.
+  const hint = new URLSearchParams(location.hash.slice(1));
+  const tmpl = hint.get('t');
+  if (tmpl && tmpl.startsWith('https://') && tmpl.split('%s').length === 2) ENGINES.push({ id: 'custom', name: 'Custom', url: tmpl });
+  const hinted = hint.get('e') === 'duckduckgo' ? 'ddg' : hint.get('e');
+  let engine = ENGINES.find((e) => e.id === store.get('wb.engine')) || ENGINES.find((e) => e.id === hinted) || ENGINES[2];
+  const q = $('#q'), btn = $('#engineBtn'), menu = $('#engineMenu');
+
+  function buildMenu() {
+    $('#engineName').textContent = engine.name;
+    menu.textContent = '';
+    for (const e of ENGINES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', String(e === engine));
+      b.textContent = e.name;
+      b.onclick = () => { engine = e; store.set('wb.engine', e.id); buildMenu(); closeMenu(); q.focus(); };
+      menu.append(b);
+    }
+  }
+  function openMenu() {
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    (menu.querySelector('[aria-checked="true"]') || menu.firstElementChild).focus();
+  }
+  function closeMenu() { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  btn.onclick = () => (menu.hidden ? openMenu() : closeMenu());
+  btn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && menu.hidden) { e.preventDefault(); openMenu(); } });
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.children];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === 'Escape') { closeMenu(); btn.focus(); }
+  });
+  document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('.engine')) closeMenu(); });
+  buildMenu();
+
+  // "/" jumps to the search box unless you are already typing somewhere.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    q.focus(); q.select();
+  });
+  q.addEventListener('keydown', (e) => { if (e.key === 'Escape') q.blur(); });
+
+  function toTarget(s) {
+    if (/^https?:\/\//i.test(s)) return s;
+    if (!/\s/.test(s) && /^[^\s/]+\.[^\s/]{2,}(\/.*)?$/.test(s)) return 'https://' + s;
+    return engine.url.replace('%s', encodeURIComponent(s));
+  }
+  $('#searchForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const s = q.value.trim();
+    if (s) location.assign(toTarget(s));
+  });
+
+  /* ---------- quick links ---------- */
+  const DEFAULTS = [
+    { name: 'GitHub', url: 'https://github.com' },
+    { name: 'YouTube', url: 'https://www.youtube.com' },
+    { name: 'Reddit', url: 'https://www.reddit.com' },
+    { name: 'ChatGPT', url: 'https://chatgpt.com' },
+  ];
+  const MAX_CUSTOM = 12;
+  const tiles = $('#tiles');
+
+  function loadCustom() {
+    try {
+      const a = JSON.parse(store.get('wb.links') || '[]');
+      return Array.isArray(a)
+        ? a.filter((l) => l && typeof l.name === 'string' && typeof l.url === 'string' && /^https?:\/\//i.test(l.url)).slice(0, MAX_CUSTOM)
+        : [];
+    } catch { return []; }
+  }
+  let custom = loadCustom();
+  const saveCustom = () => store.set('wb.links', JSON.stringify(custom));
+
+  function tileBody(name) {
+    const ico = document.createElement('div');
+    ico.className = 'ico';
+    ico.textContent = name.trim().charAt(0).toUpperCase() || '•';
+    const label = document.createElement('span');
+    label.textContent = name;
+    return [ico, label];
+  }
+  function slot(link, index) {
+    const wrap = document.createElement('div');
+    wrap.className = 'slot';
+    const a = document.createElement('a');
+    a.className = 'tile';
+    a.href = link.url;
+    a.rel = 'noopener noreferrer';
+    a.title = link.url;
+    a.append(...tileBody(link.name));
+    wrap.append(a);
+    if (index !== undefined) {
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'rm';
+      rm.textContent = '×';
+      rm.setAttribute('aria-label', 'Remove ' + link.name);
+      rm.onclick = () => { custom.splice(index, 1); saveCustom(); render(); };
+      wrap.append(rm);
+    }
+    return wrap;
+  }
+  function render() {
+    tiles.textContent = '';
+    DEFAULTS.forEach((l) => tiles.append(slot(l)));
+    custom.forEach((l, i) => tiles.append(slot(l, i)));
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'tile add';
+    const [ico, label] = tileBody('+');
+    ico.textContent = '+';
+    label.textContent = 'Add';
+    add.append(ico, label);
+    add.onclick = openDialog;
+    tiles.append(add);
+  }
+
+  const dlg = $('#addDlg'), err = $('#lnErr');
+  function openDialog() {
+    $('#lnName').value = ''; $('#lnUrl').value = ''; err.textContent = '';
+    dlg.showModal();
+    $('#lnUrl').focus();
+  }
+  $('#lnCancel').onclick = () => dlg.close();
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  $('#addForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    let raw = $('#lnUrl').value.trim();
+    if (!raw) { err.textContent = 'Enter an address.'; return; }
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) raw = 'https://' + raw;
+    let url;
+    try { url = new URL(raw); } catch { err.textContent = 'That address does not look right.'; return; }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') { err.textContent = 'Only http and https links work here.'; return; }
+    if (custom.length >= MAX_CUSTOM) { err.textContent = `Limit reached (${MAX_CUSTOM} extra links).`; return; }
+    custom.push({ name: $('#lnName').value.trim() || url.hostname.replace(/^www\./, ''), url: url.href });
+    saveCustom();
+    render();
+    dlg.close();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

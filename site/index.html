@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'" />
+  <title>WrenchBrowse — Fast. Private. Free forever.</title>
+  <meta name="description" content="WrenchBrowse is a free, open-source desktop browser for Windows built for speed, privacy and calm. No trackers, no telemetry, no accounts — ever." />
+  <meta name="theme-color" content="#171622" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="WrenchBrowse — The browser that stays out of your way" />
+  <meta property="og:description" content="Free, open-source, tracker-free desktop browser for Windows. No telemetry, no ads, no accounts." />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- ===== Nav ===== -->
+  <header class="nav" id="top">
+    <div class="container nav__inner">
+      <a class="brand" href="#top" aria-label="WrenchBrowse home">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.1-2.1 2.6-2.5z"/>
+          </svg>
+        </span>
+        WrenchBrowse
+      </a>
+      <nav class="nav__links" aria-label="Primary">
+        <a href="#privacy">Privacy</a>
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+        <a href="#donate">Donate</a>
+        <a href="https://github.com/WrenchBrowser/wrenchbrowse" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+      <a class="btn btn--small" href="#download">Download</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ===== Hero ===== -->
+    <section class="hero">
+      <div class="hero__glow" aria-hidden="true"></div>
+      <div class="container hero__inner">
+        <span class="pill reveal">v1.6.0 &middot; Free &amp; open source &middot; Windows 10/11</span>
+        <h1 class="hero__title reveal">
+          The browser that stays<br />
+          <span class="grad">out of your way.</span>
+        </h1>
+        <p class="hero__sub reveal">
+          WrenchBrowse is a desktop browser built for speed, privacy and calm.
+          No trackers. No telemetry. No ads. No account. Just the web — and nothing watching you read it.
+        </p>
+        <div class="hero__actions reveal">
+          <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.6.0.exe" data-download>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/>
+            </svg>
+            Download for Windows
+          </a>
+          <a class="btn btn--ghost" href="https://github.com/WrenchBrowser/wrenchbrowse" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.19-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.87c.85 0 1.71.12 2.51.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.6.69.49A10.04 10.04 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"/>
+            </svg>
+            View source on GitHub
+          </a>
+        </div>
+        <p class="hero__meta reveal">117 MB installer &middot; MIT license &middot; No telemetry &middot; No trackers &middot; No account</p>
+
+        <!-- Real UI preview, drawn in HTML/CSS so the page loads zero screenshots or third-party assets -->
+        <figure class="mock reveal" aria-label="Preview of the WrenchBrowse new tab page">
+          <div class="mock__window">
+            <div class="mock__tabs" aria-hidden="true">
+              <div class="mtab"><span class="mdot mdot--heart"></span>Support WrenchBrowse</div>
+              <div class="mtab on"><span class="mdot"></span>New Tab<b>&times;</b></div>
+              <div class="mtab zz"><span class="mdot"></span>Sleeping tab<b>&times;</b></div>
+              <span class="mtab-plus">+</span>
+              <span class="mwin"><i>&mdash;</i><i>&#9633;</i><i>&times;</i></span>
+            </div>
+            <div class="mock__bar" aria-hidden="true">
+              <span class="mbtn">&larr;</span><span class="mbtn">&#8594;</span><span class="mbtn">&#10227;</span>
+              <span class="murl"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/></svg>wrenchbrowse://new-tab</span>
+              <span class="mbtn mstar">&#9734;</span><span class="mbtn">&#8681;</span><span class="mbtn">&#128273;</span><span class="mbtn">&#9776;</span>
+            </div>
+            <div class="mock__bm" aria-hidden="true">Press &#9734; to bookmark a page</div>
+            <div class="mock__page" aria-hidden="true">
+              <div class="mpage__clock"><strong id="mockClock">9:41</strong><span>Thursday, December 24</span></div>
+              <div class="mpage__center">
+                <div class="mpage__glow"></div>
+                <svg class="mpage__wrench" viewBox="0 0 24 24" fill="none" stroke="url(#wg)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
+                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+                </svg>
+                <div class="mpage__title">WrenchBrowse</div>
+                <div class="mpage__search"><span class="mpage__engine">Brave Search <i>&#9662;</i></span><span class="mpage__sep"></span><span class="mpage__ph">Search or enter address</span><span class="mpage__go">&#8594;</span></div>
+                <div class="mpage__tiles">
+                  <span><i>G</i>GitHub</span><span><i>Y</i>YouTube</span><span><i>R</i>Reddit</span><span><i>C</i>ChatGPT</span><span class="add"><i>+</i>Add</span>
+                </div>
+              </div>
+              <div class="mpage__privacy">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/></svg>
+                No trackers on this page
+              </div>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ===== Privacy ===== -->
+    <section class="privacy" id="privacy">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Privacy by default</span>
+          <h2>Privacy isn't a feature. It's the default.</h2>
+          <p>WrenchBrowse has no analytics, no telemetry, no ad network and no account system. There is nothing to opt out of, because nothing is collected in the first place.</p>
+        </div>
+
+        <div class="privacy__grid">
+          <article class="panel reveal">
+            <h3>
+              <span class="panel__ico panel__ico--green" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </span>
+              What WrenchBrowse never does
+            </h3>
+            <ul class="ticks ticks--cross">
+              <li>No analytics, usage statistics or crash reports</li>
+              <li>No telemetry, no device IDs, no fingerprinting scripts</li>
+              <li>No ads, no sponsored tiles, no affiliate links</li>
+              <li>No accounts, no sign-in, no cloud sync</li>
+              <li>No selling or sharing data — there is none to share</li>
+              <li>No auto-update pings or background "phone home" calls</li>
+            </ul>
+          </article>
+
+          <article class="panel reveal">
+            <h3>
+              <span class="panel__ico panel__ico--accent" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              </span>
+              The only times it touches the network
+            </h3>
+            <ul class="ticks">
+              <li><strong>Websites you open</strong> — the same requests any browser makes for you.</li>
+              <li><strong>Your searches</strong> — sent to the search engine you picked (Brave, DuckDuckGo, Mojeek, Ecosia, Google, Bing or a custom one).</li>
+              <li><strong>Ad &amp; tracker filter lists</strong> — downloaded once from GitHub (<code>raw.githubusercontent.com</code>) and refreshed weekly. No identifiers are sent.</li>
+              <li><strong>Downloads you start</strong> — saved straight to your Downloads folder.</li>
+            </ul>
+            <p class="panel__foot">That's the whole list. History, bookmarks, quick links and the password vault live only on your PC.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Features ===== -->
+    <section class="features" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Built for calm</span>
+          <h2>Everything you need. Nothing you don't.</h2>
+          <p>A small, focused set of tools that respect your attention and your machine.</p>
+        </div>
+
+        <div class="cards">
+          <article class="card reveal">
+            <div class="card__icon card__icon--fast" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+            </div>
+            <h3>Blockers on from the start</h3>
+            <p>Ads and trackers are filtered by default using the open-source Ghostery ad-blocking engine and community lists (EasyList, EasyPrivacy, uBlock Origin, Peter Lowe). The lists are cached and refreshed weekly in the background.</p>
+            <span class="card__stat">0 setup required</span>
+          </article>
+
+          <article class="card reveal">
+            <div class="card__icon card__icon--private" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            </div>
+            <h3>Password vault built in</h3>
+            <p>Save logins in an encrypted vault protected by a master password. Your data is sealed with AES-256-GCM and a memory-hard scrypt key, then stays on your disk. Import logins from Chrome, Edge or Firefox CSV exports.</p>
+            <span class="card__stat">AES-256-GCM &middot; scrypt</span>
+          </article>
+
+          <article class="card reveal">
+            <div class="card__icon card__icon--minimal" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M4 12h10"/><path d="M4 17h7"/></svg>
+            </div>
+            <h3>Minimal by design</h3>
+            <p>Tabs, an address bar, a bookmarks bar and a menu. Everything else stays out of the way until you open it, so the page — not the browser chrome — is the thing you look at.</p>
+            <span class="card__stat">Just 4 UI areas</span>
+          </article>
+
+          <article class="card reveal">
+            <div class="card__icon card__icon--fast" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><circle cx="12" cy="12" r="4"/></svg>
+            </div>
+            <h3>Sleeping tabs</h3>
+            <p>Background tabs that sit idle for 5 minutes go to sleep and release their memory. Their title and place stay put — click a dimmed tab to wake it right back up. Playing audio or loading tabs are never put to sleep.</p>
+            <span class="card__stat">Auto-sleep after 5 min</span>
+          </article>
+
+          <article class="card reveal">
+            <div class="card__icon card__icon--private" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            </div>
+            <h3>Local-only suggestions</h3>
+            <p>Address-bar suggestions are ranked from your own history and bookmarks, right on your machine. Nothing you type is ever sent anywhere — not even as you type. Inline autocomplete learns the sites you actually use.</p>
+            <span class="card__stat">0 keystrokes leave your PC</span>
+          </article>
+
+          <article class="card reveal">
+            <div class="card__icon card__icon--minimal" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+            </div>
+            <h3>Open source, easy to read</h3>
+            <p>Every line of WrenchBrowse is public under the MIT license. The interface is plain HTML, CSS and JavaScript — no framework maze, no minified mystery. Read it, audit it, fork it, improve it.</p>
+            <span class="card__stat">MIT license</span>
+          </article>
+        </div>
+
+        <ul class="mini-list reveal" aria-label="More built-in tools">
+          <li><strong>6 search engines + custom</strong> Brave, DuckDuckGo, Mojeek, Ecosia, Google, Bing — or your own OpenSearch-style URL.</li>
+          <li><strong>Bookmark import &amp; export</strong> Back up your bookmarks to a plain JSON file and bring them to any PC.</li>
+          <li><strong>Download manager</strong> Track progress and jump straight to finished files.</li>
+          <li><strong>Password generator</strong> Strong random passwords, created offline with the OS crypto module.</li>
+          <li><strong>Auto-lock &amp; safe clipboard</strong> The vault locks after 5 idle minutes; copied passwords clear after 30 seconds.</li>
+          <li><strong>History that stays home</strong> Searchable local history with one-click clear.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ===== Download ===== -->
+    <section class="download" id="download">
+      <div class="container">
+        <div class="download__card reveal">
+          <div class="download__copy">
+            <span class="eyebrow">Download</span>
+            <h2>Grab the wrench. Start browsing.</h2>
+            <p>WrenchBrowse 1.6.0 for Windows 10 and 11 (64-bit). Installs per-user — no admin rights needed — and adds Desktop and Start Menu shortcuts. Your bookmarks, history and vault are kept when you upgrade.</p>
+            <div class="download__actions">
+              <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.6.0.exe" data-download>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/>
+                </svg>
+                Download WrenchBrowse 1.6.0
+              </a>
+              <a class="btn btn--ghost" href="https://github.com/WrenchBrowser/wrenchbrowse/releases" target="_blank" rel="noopener noreferrer">All releases</a>
+            </div>
+            <p class="download__note">
+              <strong>Seeing a SmartScreen warning?</strong> The installer isn't code-signed with a paid certificate yet, so Windows shows "More info &rarr; Run anyway".
+              You can verify your download against the SHA-256 hash on the right and <a href="https://github.com/WrenchBrowser/wrenchbrowse" target="_blank" rel="noopener noreferrer">build it yourself from source</a>.
+            </p>
+          </div>
+
+          <dl class="download__specs">
+            <div><dt>Version</dt><dd>1.6.0 <span class="tag tag--new">Latest</span></dd></div>
+            <div><dt>File</dt><dd><code>WrenchBrowse-Setup-1.6.0.exe</code></dd></div>
+            <div><dt>Size</dt><dd>117 MB</dd></div>
+            <div><dt>System</dt><dd>Windows 10 / 11 &middot; 64-bit</dd></div>
+            <div><dt>License</dt><dd>MIT &middot; free forever</dd></div>
+            <div class="specs__sha">
+              <dt>SHA-256</dt>
+              <dd><code class="sha" id="shaText">e8f64a36eb8b9cb05163adc704d324146da02a180fc93737986331fa97cb223a</code><button class="copy-btn" type="button" data-copy-target="shaText" aria-label="Copy SHA-256 checksum">Copy</button></dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="whats-new reveal">
+          <h3>New in 1.6.0</h3>
+          <ul class="ticks">
+            <li><strong>Support WrenchBrowse page</strong> — opens in a tab on every launch with ways to donate in crypto (Bitcoin, Litecoin, Ethereum) and other ways to help. QR codes are generated on your device; the page makes zero network requests.</li>
+            <li><strong>Open source</strong> — the full source, build scripts and this website are published under the MIT license. Issues and pull requests are welcome.</li>
+            <li><strong>Safer address bar</strong> — only real <code>http://</code> and <code>https://</code> addresses are loaded; anything else is sent to your search engine.</li>
+            <li><strong>Fresh app icon</strong> and a clearer menu with a direct Support link.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Donate ===== -->
+    <section class="donate" id="donate">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Support the project</span>
+          <h2>Free forever. Donations keep it going.</h2>
+          <p>Hi, I'm Wrench. I'm in college and built WrenchBrowse as a project so people can have a browser they can truly trust. It is and always will be free — donations are completely optional and never unlock anything; they just help me keep building it.</p>
+        </div>
+
+        <div class="coins" id="donateCoins"></div>
+        <p class="donate__empty" id="donateEmpty" hidden>Donation addresses haven't been published yet. Thanks for stopping by — enjoy the browser!</p>
+
+        <div class="help-grid reveal">
+          <article class="help-card">
+            <h3>&#128027; Found a bug?</h3>
+            <p>Open an issue and tell me what happened. Every report makes the browser better.</p>
+            <a href="https://github.com/WrenchBrowser/wrenchbrowse/issues/new/choose" target="_blank" rel="noopener noreferrer">Report an issue &rarr;</a>
+          </article>
+          <article class="help-card">
+            <h3>&#128161; Have an idea?</h3>
+            <p>Feature requests are welcome. WrenchBrowse is plain HTML, CSS and JavaScript — easy to read and easy to improve.</p>
+            <a href="https://github.com/WrenchBrowser/wrenchbrowse/issues/new/choose" target="_blank" rel="noopener noreferrer">Share an idea &rarr;</a>
+          </article>
+          <article class="help-card">
+            <h3>&#128736; Can you code?</h3>
+            <p>Pull requests are open to everyone: fix a bug, polish the UI or add a feature.</p>
+            <a href="https://github.com/WrenchBrowser/wrenchbrowse/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Read the contributing guide &rarr;</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== FAQ ===== -->
+    <section class="faq" id="faq">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Questions</span>
+          <h2>Good to know</h2>
+        </div>
+        <div class="faq__list">
+          <details class="reveal">
+            <summary>Is WrenchBrowse really free?</summary>
+            <p>Yes. It is free now and always will be, released under the MIT license. Donations are optional and do not unlock any features — everything is already in the free app.</p>
+          </details>
+          <details class="reveal">
+            <summary>Does WrenchBrowse collect any data about me?</summary>
+            <p>No. There is no analytics, no telemetry, no crash reporting, no ads and no account system in the app or on this website. This website loads no external fonts, scripts or trackers — every file it needs is served from this site.</p>
+          </details>
+          <details class="reveal">
+            <summary>Why does Windows show a warning when I run the installer?</summary>
+            <p>The installer is not signed with a paid code-signing certificate yet, and Windows SmartScreen flags most new unsigned software. Choose "More info" &rarr; "Run anyway", check the SHA-256 hash shown above, or build the installer yourself from the source code.</p>
+          </details>
+          <details class="reveal">
+            <summary>What is it built with?</summary>
+            <p>WrenchBrowse uses Electron (Chromium) for rendering, with a small, readable app layer written in plain JavaScript, HTML and CSS. Ad and tracker blocking is powered by the open-source Ghostery adblocker library and community filter lists. Password encryption uses Node's built-in crypto module (scrypt + AES-256-GCM).</p>
+          </details>
+          <details class="reveal">
+            <summary>Can I contribute or fork it?</summary>
+            <p>Absolutely. The source code, build scripts, issue tracker and contributing guide are all on <a href="https://github.com/WrenchBrowser/wrenchbrowse" target="_blank" rel="noopener noreferrer">GitHub</a>. Bug reports, ideas and pull requests are welcome.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Footer ===== -->
+  <footer class="footer">
+    <div class="container footer__inner">
+      <a class="brand brand--footer" href="#top">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.1-2.1 2.6-2.5z"/>
+          </svg>
+        </span>
+        WrenchBrowse
+      </a>
+
+      <nav class="footer__links" aria-label="Footer">
+        <a href="#privacy">Privacy</a>
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+        <a href="#donate">Donate</a>
+        <a href="https://github.com/WrenchBrowser/wrenchbrowse" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.19-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.87c.85 0 1.71.12 2.51.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.6.69.49A10.04 10.04 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"/>
+          </svg>
+          GitHub
+        </a>
+      </nav>
+
+      <p class="footer__copy">&copy; <span id="year"></span> WrenchBrowse &middot; MIT license &middot; No trackers on this page</p>
+    </div>
+  </footer>
+
+  <script src="donations.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

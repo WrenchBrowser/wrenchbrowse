@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Support WrenchBrowse</title>
+<style>
+  :root {
+    --bg: #13131a;
+    --surface: #1c1c26;
+    --surface-2: #242433;
+    --line: #2c2c3d;
+    --line-strong: #3a3157;
+    --text: #ece9f6;
+    --muted: #9895b0;
+    --accent: #8b5cf6;
+    --accent-soft: #c4b5fd;
+    --green: #7fc08a;
+    --gold: #e8a33d;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(ellipse 900px 420px at 50% -140px, rgba(139, 92, 246, .22), transparent 70%),
+      var(--bg);
+    color: var(--text);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  button { font: inherit; color: inherit; }
+  a { color: var(--accent-soft); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 26px 24px 56px; }
+
+  header { display: flex; align-items: center; gap: 12px; }
+  .logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(145deg, #a99af5, #7c6ae0); color: #14131f; flex: none; }
+  .brand { font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
+  .ver { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+  .hero { text-align: center; margin: 44px auto 34px; max-width: 700px; }
+  .badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 13px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; color: var(--accent-soft);
+    background: rgba(139, 92, 246, .12); border: 1px solid rgba(139, 92, 246, .35); }
+  h1 { margin: 18px 0 0; font-size: clamp(28px, 4.4vw, 42px); line-height: 1.13; letter-spacing: -.025em; font-weight: 750; }
+  h1 .grad { background: linear-gradient(100deg, #c4b5fd, #8b5cf6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { margin: 18px auto 0; color: #c9c5de; font-size: 16px; max-width: 640px; }
+  .lead + .lead { margin-top: 10px; color: var(--muted); font-size: 14.5px; }
+
+  h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 17px; letter-spacing: -.01em; }
+  h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .coins { display: grid; grid-template-columns: repeat(auto-fit, minmax(272px, 1fr)); gap: 16px; }
+  .coin {
+    position: relative; display: flex; flex-direction: column; gap: 13px; padding: 18px;
+    background: linear-gradient(180deg, rgba(139, 92, 246, .06), transparent 46%), var(--surface);
+    border: 1px solid var(--line); border-radius: 16px;
+  }
+  .coin:hover { border-color: var(--line-strong); }
+  .coin__head { display: flex; align-items: center; gap: 11px; }
+  .sym { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; flex: none;
+    font-weight: 800; font-size: 19px; color: #14131f; }
+  .sym--btc { background: linear-gradient(145deg, #ffd28a, #e8a33d); }
+  .sym--ltc { background: linear-gradient(145deg, #d5dbe6, #9aa7bf); }
+  .sym--eth { background: linear-gradient(145deg, #c9c2f7, #8b7fd4); }
+  .coin__name { font-weight: 700; font-size: 15.5px; }
+  .coin__net { font-size: 12px; color: var(--muted); }
+  .coin__ticker { margin-left: auto; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; color: var(--accent-soft);
+    background: rgba(139, 92, 246, .12); border: 1px solid rgba(139, 92, 246, .3); padding: 3px 9px; border-radius: 999px; }
+
+  .addrbox { display: flex; align-items: stretch; gap: 8px; }
+  .addr {
+    flex: 1; min-width: 0; padding: 9px 11px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line);
+    font: 12.5px/1.5 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; color: #ddd7f5;
+    word-break: break-all; user-select: all; height: auto;
+  }
+  .copy {
+    flex: none; padding: 0 13px; border-radius: 10px; border: 1px solid var(--line-strong);
+    background: var(--surface-2); cursor: pointer; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    transition: border-color .15s, background .15s, color .15s;
+  }
+  .copy:hover { border-color: var(--accent); }
+  .copy.done { border-color: rgba(127, 192, 138, .6); color: var(--green); background: rgba(127, 192, 138, .08); }
+
+  .qrwrap { display: flex; align-items: center; gap: 13px; }
+  .qr { width: 104px; height: 104px; padding: 7px; border-radius: 12px; background: #fff; flex: none; }
+  .qr svg { display: block; width: 100%; height: 100%; }
+  .qrnote { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .qrnote b { color: #c9c5de; font-weight: 600; }
+
+  .empty { padding: 22px; border: 1px dashed var(--line-strong); border-radius: 16px; text-align: center; color: var(--muted); }
+
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 34px 0 0; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 22px; border-radius: 11px;
+    font-size: 14px; font-weight: 650; text-decoration: none; cursor: pointer; border: 1px solid transparent;
+    transition: transform .15s, border-color .15s, box-shadow .15s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn--primary { background: linear-gradient(135deg, #a99af5, #8b7ce8); color: #14131f; box-shadow: 0 10px 30px rgba(139, 92, 246, .32); }
+  .btn--ghost { background: var(--surface-2); border-color: var(--line-strong); color: var(--text); }
+  .btn--ghost:hover { border-color: var(--accent); }
+
+  .help { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 34px; }
+  .help__card { padding: 17px 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+  .help__card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 14px; }
+  .help__card p { margin: 0; font-size: 13px; color: var(--muted); }
+  .help__card a { color: var(--accent-soft); text-decoration: none; }
+  .help__card a:hover { text-decoration: underline; }
+
+  footer { margin-top: 36px; text-align: center; font-size: 12px; color: var(--muted); }
+  footer .lock { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+    background: rgba(127, 192, 138, .08); border: 1px solid rgba(127, 192, 138, .28); color: var(--green); }
+
+  @media (prefers-reduced-motion: reduce) { .btn, .copy { transition: none; } }
+  @media (max-width: 520px) { .wrap { padding: 20px 16px 44px; } .hero { margin-top: 30px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.1-2.1 2.6-2.5z"/></svg>
+    </span>
+    <span class="brand">WrenchBrowse</span>
+    <span class="ver" id="ver"></span>
+  </header>
+
+  <section class="hero">
+    <span class="badge">♥ Free forever &middot; Open source</span>
+    <h1>This browser is free —<br><span class="grad">and always will be.</span></h1>
+    <p class="lead">
+      Hi, I'm Wrench. I'm in college and built WrenchBrowse as a project so people can have
+      a browser they can truly trust — no trackers, no telemetry, no ads, no nonsense.
+    </p>
+    <p class="lead">
+      WrenchBrowse is and always will be free. Donations aren't required and never unlock anything —
+      they just help me keep building and improving it. Want to help another way? It's open source:
+      bug reports, ideas and pull requests are just as welcome.
+    </p>
+  </section>
+
+  <section aria-labelledby="donate-heading">
+    <h2 id="donate-heading">Donate with crypto</h2>
+    <div class="coins" id="coins"></div>
+    <div class="empty" id="empty" hidden>Donation addresses haven't been published yet. Thanks for stopping by — enjoy the browser!</div>
+  </section>
+
+  <div class="actions">
+    <button class="btn btn--primary" id="start" type="button">Start browsing →</button>
+    <a class="btn btn--ghost" id="repo" href="https://github.com/WrenchBrowser/wrenchbrowse" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
+  </div>
+
+  <section class="help" aria-label="Other ways to help">
+    <div class="help__card">
+      <h3>🐛 Found a bug?</h3>
+      <p>Open an issue on <a id="issuesLink" href="https://github.com/WrenchBrowser/wrenchbrowse/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> and tell me what happened. Every report makes the browser better.</p>
+    </div>
+    <div class="help__card">
+      <h3>💡 Have an idea?</h3>
+      <p>Feature requests are welcome. WrenchBrowse is built in plain HTML, CSS and JavaScript — easy to read, easy to improve.</p>
+    </div>
+    <div class="help__card">
+      <h3>🛠️ Can you code?</h3>
+      <p>Pull requests are open to everyone. Fix a bug, polish the UI or add a feature — see the <a id="contribLink" href="https://github.com/WrenchBrowser/wrenchbrowse/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">contributing guide</a>.</p>
+    </div>
+  </section>
+
+  <footer>
+    <span class="lock">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/></svg>
+      This page makes zero network requests. QR codes are generated on your device.
+    </span>
+  </footer>
+</div>
+
+<script src="vendor/qrcode.js"></script>
+<script src="donate.js"></script>
+</body>
+</html>

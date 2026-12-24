@@ -1,0 +1,95 @@
+{
+  "name": "wrenchbrowse",
+  "productName": "WrenchBrowse",
+  "version": "1.6.0",
+  "description": "WrenchBrowse — a private, minimal, open-source desktop browser for Windows.",
+  "author": "Wrench",
+  "license": "MIT",
+  "homepage": "https://github.com/WrenchBrowser/wrenchbrowse",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/WrenchBrowser/wrenchbrowse.git"
+  },
+  "bugs": {
+    "url": "https://github.com/WrenchBrowser/wrenchbrowse/issues"
+  },
+  "main": "main.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "postinstall": "install-electron",
+    "start": "electron .",
+    "test": "node --test",
+    "smoke": "electron tests/smoke-main.js",
+    "vendor:qr": "node ../scripts/vendor-qr.mjs",
+    "sync:donations": "node ../scripts/sync-donations.mjs",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3",
+    "cross-fetch": "^4.1.0"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "qrcode-generator": "2.0.4"
+  },
+  "build": {
+    "appId": "com.wrenchbrowse.app",
+    "productName": "WrenchBrowse",
+    "copyright": "Copyright (c) 2026 WrenchBrowse contributors",
+    "directories": {
+      "output": "../release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "renderer.js",
+      "preload.js",
+      "page-preload.js",
+      "vault.js",
+      "suggest.js",
+      "suggest-preload.js",
+      "suggest-ui.js",
+      "suggest.html",
+      "index.html",
+      "newtab.html",
+      "donate.html",
+      "donate.js",
+      "donate-preload.js",
+      "donations.json",
+      "icon.ico",
+      "icon.png",
+      "vendor/**/*",
+      "package.json",
+      "!tests/**",
+      "!build/**"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "WrenchBrowse-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "WrenchBrowse",
+      "uninstallDisplayName": "WrenchBrowse",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
+    }
+  }
+}

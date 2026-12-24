@@ -1,0 +1,764 @@
+'use strict';
+const { app, BrowserWindow, WebContentsView, ipcMain, session, dialog, shell, clipboard } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const { suggest } = require('./suggest');
+const { Vault, importCsvEntries, generatePassword, siteMatches, hostKey, parseWebUrl, MIN_MASTER } = require('./vault');
+
+// Keep the data directory at %APPDATA%\WrenchBrowse regardless of how the app was packaged,
+// so bookmarks, history and the password vault survive upgrades.
+app.setName('WrenchBrowse');
+// Optional override used by automated tests and portable setups; normal installs use %APPDATA%\WrenchBrowse.
+if (process.env.WB_USER_DATA) app.setPath('userData', path.resolve(process.env.WB_USER_DATA));
+const PROJECT_URL = 'https://github.com/WrenchBrowser/wrenchbrowse';
+
+const CHROME_H = 120; // tab strip 40 + toolbar 48 + bookmarks bar 32
+const ENGINES = {
+  brave: { name: 'Brave Search', url: 'https://search.brave.com/search?q=%s' },
+  duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=%s' },
+  mojeek: { name: 'Mojeek', url: 'https://www.mojeek.com/search?q=%s' },
+  ecosia: { name: 'Ecosia', url: 'https://www.ecosia.org/search?q=%s' },
+  google: { name: 'Google', url: 'https://www.google.com/search?q=%s' },
+  bing: { name: 'Bing', url: 'https://www.bing.com/search?q=%s' },
+};
+const MAX_HISTORY = 5000;
+const MAX_BOOKMARKS = 5000;
+const dataFile = (n) => path.join(app.getPath('userData'), n);
+
+let win = null;
+let ses = null;
+let nextId = 1;
+let nextDl = 1;
+let activeId = null;
+let overlayOpen = false;
+const tabs = new Map(); // id -> { id, view (null while sleeping), url, title, last }
+const SLEEP_AFTER_MS = Number(process.env.WB_SLEEP_MS) || 5 * 60 * 1000;
+let visitIndex = new Map(); // url -> { title, n, last }
+let sugView = null;
+let sugLoaded = null;
+let sugItems = [];
+let sugHover = false;
+let pushTimer = null;
+let settings = { engine: 'brave', custom: '' };
+let bookmarks = [];
+let history = [];
+let downloads = [];
+let historyTimer = null;
+let vault = null;
+let vaultTimer = null;
+let capture = null;
+let neverSites = [];
+const AUTOLOCK_MS = 5 * 60 * 1000;
+const CAPTURE_TTL_MS = 5 * 60 * 1000;
+
+const active = () => { const r = tabs.get(activeId); return r ? r.view : null; };
+const send = (c) => { if (win && !win.isDestroyed()) win.webContents.send('cmd', c); };
+const isWeb = (u) => /^https?:\/\//i.test(String(u));
+
+// ---- donations: local config only, validated so the donate page can never render anything unexpected ----
+const DONATE_PAGE = path.join(__dirname, 'donate.html');
+const donateViews = new Set(); // webContents ids that belong to our built-in donate page
+function loadDonations() {
+  try {
+    const obj = JSON.parse(fs.readFileSync(path.join(__dirname, 'donations.json'), 'utf8'));
+    const list = Array.isArray(obj && obj.coins) ? obj.coins : [];
+    const clean = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n) : '');
+    const out = [];
+    for (const c of list) {
+      if (!c || typeof c !== 'object') continue;
+      const address = clean(c.address, 128);
+      const ticker = clean(c.ticker, 10).toUpperCase();
+      const name = clean(c.name, 40);
+      if (!ticker || !name || address.length < 20 || /\s/.test(address)) continue;
+      const id = (clean(c.id, 24) || ticker).toLowerCase().replace(/[^a-z0-9-]/g, '');
+      out.push({
+        id: id || ticker.toLowerCase(),
+        name, ticker,
+        network: clean(c.network, 48),
+        address,
+        uri: clean(c.uri, 24),
+      });
+      if (out.length >= 12) break;
+    }
+    return out;
+  } catch { return []; }
+}
+const donations = loadDonations();
+
+function readJson(name, fallback) {
+  try {
+    const v = JSON.parse(fs.readFileSync(dataFile(name), 'utf8'));
+    return Array.isArray(v) ? v : fallback;
+  } catch { return fallback; }
+}
+function writeJson(name, value) {
+  try {
+    const tmp = dataFile(name) + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(value));
+    fs.renameSync(tmp, dataFile(name));
+  } catch (err) { console.error('write failed', name, err); }
+}
+function saveHistorySoon() {
+  if (historyTimer) return;
+  historyTimer = setTimeout(() => { historyTimer = null; writeJson('history.json', history); }, 2000);
+}
+function flushHistory() {
+  if (historyTimer) { clearTimeout(historyTimer); historyTimer = null; }
+  writeJson('history.json', history);
+}
+
+function readObj(name, fallback) {
+  try {
+    const v = JSON.parse(fs.readFileSync(dataFile(name), 'utf8'));
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : fallback;
+  } catch { return fallback; }
+}
+function validTemplate(t) {
+  if (typeof t !== 'string' || t.length > 500 || !t.startsWith('https://') || t.split('%s').length !== 2) return false;
+  try { new URL(t.replace('%s', 'x')); return true; } catch { return false; }
+}
+function searchTemplate() {
+  if (settings.engine === 'custom' && validTemplate(settings.custom)) return settings.custom;
+  return (ENGINES[settings.engine] || ENGINES.brave).url;
+}
+function loadNewTab(wc) {
+  const p = new URLSearchParams({ e: settings.engine });
+  if (settings.engine === 'custom' && validTemplate(settings.custom)) p.set('t', settings.custom);
+  wc.loadFile(path.join(__dirname, 'newtab.html'), { hash: p.toString() });
+}
+
+function normalize(input) {
+  const s = String(input || '').trim();
+  if (!s) return 'about:blank';
+  // Only plain web addresses are loaded directly. Anything else (file:, data:, javascript:,
+  // custom schemes) is treated as a search query so typed text can never open a local file.
+  if (/^https?:\/\/\S+$/i.test(s)) return s;
+  if (/^[^\s]+\.[^\s]{2,}$/.test(s) && !s.includes(' ') && !/^[a-z][a-z0-9+.-]*:/i.test(s)) return 'https://' + s;
+  return searchTemplate().replace('%s', encodeURIComponent(s));
+}
+
+function snapshot() {
+  const cur = active();
+  const curUrl = cur ? cur.webContents.getURL() : '';
+  return {
+    active: activeId,
+    tabs: [...tabs.entries()].map(([id, r]) => {
+      const wc = r.view && r.view.webContents;
+      return {
+        id,
+        sleeping: !r.view,
+        title: (wc ? wc.getTitle() : r.title) || (wc ? wc.getURL() : r.url) || 'New tab',
+        url: wc ? wc.getURL() : r.url,
+        loading: !!wc && wc.isLoading(),
+        canBack: !!wc && wc.navigationHistory.canGoBack(),
+        canForward: !!wc && wc.navigationHistory.canGoForward(),
+      };
+    }),
+    bookmarks,
+    bookmarked: isWeb(curUrl) && bookmarks.some((b) => b.url === curUrl),
+    downloads: downloads.map((d) => ({ id: d.id, name: d.name, received: d.received, total: d.total, state: d.state, canShow: !!d.path })),
+    settings: { engine: settings.engine, custom: settings.custom },
+    engines: Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name })),
+    vault: { exists: !!vault && vault.exists(), unlocked: !!vault && vault.unlocked() },
+    capture: currentCapture(),
+  };
+}
+
+// Many page events fire in bursts; send the toolbar one snapshot per ~40 ms instead of one per event.
+function pushState() {
+  if (pushTimer) return;
+  pushTimer = setTimeout(() => {
+    pushTimer = null;
+    if (win && !win.isDestroyed()) win.webContents.send('state', snapshot());
+  }, 40);
+}
+
+function layout() {
+  if (!win || win.isDestroyed()) return;
+  const [w, h] = win.getContentSize();
+  const bounds = { x: 0, y: CHROME_H, width: w, height: Math.max(0, h - CHROME_H) };
+  for (const [id, r] of tabs) {
+    if (!r.view) continue;
+    r.view.setBounds(bounds);
+    r.view.setVisible(id === activeId && !overlayOpen);
+  }
+}
+
+function closeOverlay() {
+  if (!overlayOpen) return;
+  overlayOpen = false;
+  send('panel:close');
+}
+function openPanelCmd(section) {
+  overlayOpen = true;
+  layout();
+  send('panel:' + section);
+}
+
+function errorPage(desc, url) {
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = `<body style="font:16px system-ui;background:#16131c;color:#eee;padding:48px"><h2>Couldn't load page</h2><p>${esc(url)}</p><p>${esc(desc)}</p></body>`;
+  return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
+}
+
+function toggleBookmark() {
+  const wc = active()?.webContents;
+  if (!wc) return;
+  const url = wc.getURL();
+  if (!isWeb(url)) return;
+  const i = bookmarks.findIndex((b) => b.url === url);
+  if (i >= 0) bookmarks.splice(i, 1);
+  else if (bookmarks.length < MAX_BOOKMARKS) bookmarks.push({ url, title: wc.getTitle() || url });
+  writeJson('bookmarks.json', bookmarks);
+  pushState();
+}
+
+function indexVisit(url, title, t) {
+  const e = visitIndex.get(url);
+  if (e) { e.n++; e.last = t; if (title) e.title = title; }
+  else visitIndex.set(url, { title: title || url, n: 1, last: t });
+}
+function rebuildIndex() {
+  visitIndex = new Map();
+  for (const h of history) indexVisit(h.url, h.title, h.t);
+}
+
+function recordHistory(url, title) {
+  if (!isWeb(url)) return;
+  const last = history[history.length - 1];
+  if (last && last.url === url && Date.now() - last.t < 2000) return;
+  history.push({ url, title: title || url, t: Date.now() });
+  indexVisit(url, title, Date.now());
+  if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
+  saveHistorySoon();
+}
+function updateHistoryTitle(url, title) {
+  for (let i = history.length - 1; i >= 0 && i > history.length - 20; i--) {
+    if (history[i].url === url) {
+      history[i].title = title;
+      const e = visitIndex.get(url);
+      if (e) e.title = title;
+      saveHistorySoon();
+      return;
+    }
+  }
+}
+
+function handleKey(event, input) {
+  if (input.type !== 'keyDown' || !input.control || input.alt || input.shift) return;
+  const actions = {
+    t: () => createTab(),
+    w: () => closeTab(activeId),
+    l: () => { closeOverlay(); win.webContents.focus(); send('focus-url'); },
+    d: () => toggleBookmark(),
+    r: () => active()?.webContents.reload(),
+    h: () => openPanelCmd('history'),
+    j: () => openPanelCmd('downloads'),
+  };
+  const run = actions[String(input.key).toLowerCase()];
+  if (run) { event.preventDefault(); run(); }
+}
+
+function makeView(rec) {
+  const isDonate = rec.internal === 'donate';
+  const view = new WebContentsView({
+    webPreferences: {
+      session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false,
+      preload: path.join(__dirname, isDonate ? 'donate-preload.js' : 'page-preload.js'),
+    },
+  });
+  const wc = view.webContents;
+  if (isDonate) {
+    donateViews.add(wc.id);
+    wc.once('destroyed', () => donateViews.delete(wc.id));
+  }
+  wc.setWindowOpenHandler(({ url: u }) => { createTab(u); return { action: 'deny' }; });
+  wc.on('before-input-event', handleKey);
+  wc.on('focus', () => send('url:abandon')); // the user clicked into the page: leave the address bar
+  for (const ev of ['page-title-updated', 'did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading']) {
+    wc.on(ev, pushState);
+  }
+  wc.on('did-navigate', (_e, u) => { rec.url = u; recordHistory(u, wc.getTitle()); });
+  wc.on('did-navigate-in-page', (_e, u, isMain) => { if (isMain) rec.url = u; });
+  wc.on('page-title-updated', (_e, title) => { rec.title = title; updateHistoryTitle(wc.getURL(), title); });
+  wc.on('did-fail-load', (_e, code, desc, failedUrl, isMainFrame) => {
+    if (isMainFrame && code !== -3 && !failedUrl.startsWith('data:')) {
+      wc.loadURL(errorPage(`${desc} (${code})`, failedUrl));
+    }
+  });
+  rec.view = view;
+  win.contentView.addChildView(view);
+  return view;
+}
+
+function createTab(url, internal) {
+  closeOverlay();
+  closeSuggest();
+  const prev = tabs.get(activeId);
+  if (prev) prev.last = Date.now();
+  const id = nextId++;
+  const rec = { id, view: null, url: '', title: '', internal: internal === 'donate' ? 'donate' : null, last: Date.now() };
+  tabs.set(id, rec);
+  const view = makeView(rec);
+  activeId = id;
+  layout();
+  if (rec.internal === 'donate') view.webContents.loadFile(DONATE_PAGE);
+  else if (url) view.webContents.loadURL(normalize(url));
+  else loadNewTab(view.webContents);
+  pushState();
+  return id;
+}
+
+// Our built-in "Support WrenchBrowse" page. Opened on every launch and from the menu.
+function openDonateTab() { return createTab(undefined, 'donate'); }
+
+// A sleeping tab keeps its place, title and address but has no renderer process, so it costs almost nothing.
+function wakeTab(rec) {
+  if (rec.view) return;
+  const view = makeView(rec);
+  if (rec.internal === 'donate') view.webContents.loadFile(DONATE_PAGE);
+  else if (!rec.url || /newtab\.html/.test(rec.url)) loadNewTab(view.webContents);
+  else view.webContents.loadURL(rec.url);
+}
+function sleepTab(rec) {
+  if (!rec.view || rec.id === activeId) return;
+  const wc = rec.view.webContents;
+  rec.url = wc.getURL() || rec.url;
+  rec.title = wc.getTitle() || rec.title;
+  win.contentView.removeChildView(rec.view);
+  wc.close();
+  rec.view = null;
+}
+function sleepIdleTabs() {
+  const now = Date.now();
+  for (const rec of tabs.values()) {
+    if (!rec.view || rec.id === activeId || now - rec.last < SLEEP_AFTER_MS) continue;
+    const wc = rec.view.webContents;
+    if (wc.isLoading() || wc.isCurrentlyAudible()) continue;
+    sleepTab(rec);
+  }
+  pushState();
+}
+
+function selectTab(id) {
+  const rec = tabs.get(id);
+  if (!rec) return;
+  closeOverlay();
+  closeSuggest();
+  const prev = tabs.get(activeId);
+  if (prev) prev.last = Date.now();
+  activeId = id;
+  rec.last = Date.now();
+  wakeTab(rec);
+  layout();
+  pushState();
+}
+
+function closeTab(id) {
+  const rec = tabs.get(id);
+  if (!rec) return;
+  if (rec.view) { win.contentView.removeChildView(rec.view); rec.view.webContents.close(); }
+  tabs.delete(id);
+  if (tabs.size === 0) { createTab(); return; }
+  if (activeId === id) {
+    activeId = [...tabs.keys()].pop();
+    const next = tabs.get(activeId);
+    next.last = Date.now();
+    wakeTab(next);
+  }
+  layout();
+  pushState();
+}
+
+// ---- address-bar suggestions: a separate view layered above the page ----
+const engineName = () => (settings.engine === 'custom' ? 'Custom' : (ENGINES[settings.engine] || ENGINES.brave).name);
+
+function closeSuggest() {
+  sugItems = [];
+  sugHover = false;
+  if (sugView) sugView.setVisible(false);
+}
+async function showSuggest(items, rect) {
+  if (!items.length || !rect || !win) { closeSuggest(); return; }
+  if (!sugView) {
+    sugView = new WebContentsView({
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, preload: path.join(__dirname, 'suggest-preload.js') },
+    });
+    sugView.setBackgroundColor('#231f2d');
+    sugView.setVisible(false);
+    win.contentView.addChildView(sugView);
+    sugLoaded = sugView.webContents.loadFile(path.join(__dirname, 'suggest.html'));
+  }
+  const hadFocus = win.webContents.isFocused();
+  await sugLoaded;
+  sugItems = items;
+  const [cw, ch] = win.getContentSize();
+  const x = Math.max(0, Math.min(Math.floor(rect.x), cw - 240));
+  const y = Math.max(0, Math.floor(rect.y));
+  const width = Math.max(240, Math.min(Math.floor(rect.w), cw - x));
+  const height = Math.max(0, Math.min(items.length * 40 + 13, ch - y));
+  sugView.setBounds({ x, y, width, height });
+  win.contentView.addChildView(sugView); // re-adding moves it above every tab view
+  sugView.setVisible(true);
+  // Showing a view can pull keyboard focus into it; the address bar must keep it so typing continues.
+  if (hadFocus && !win.webContents.isFocused()) win.webContents.focus();
+  sugView.webContents.send('items', { items: items.map(({ type, title, label }) => ({ type, title, label })), sel: 0 });
+}
+
+function registerSuggestIpc() {
+  const fromToolbar = (e) => !!win && e.sender === win.webContents;
+  ipcMain.handle('suggest:query', async (e, q, allowInline, rect) => {
+    if (!fromToolbar(e)) return { items: [], inline: '' };
+    const r = suggest(String(q).slice(0, 200), { visits: visitIndex, bookmarks, engineName: engineName(), allowInline: allowInline === true });
+    const ok = rect && [rect.x, rect.y, rect.w].every(Number.isFinite);
+    await showSuggest(r.items, ok ? { x: rect.x, y: rect.y, w: rect.w } : null);
+    return { items: r.items.map((i) => ({ type: i.type, title: i.title, label: i.label, url: i.url })), inline: r.inline };
+  });
+  ipcMain.handle('suggest:select', (e, i) => { if (fromToolbar(e) && sugView) sugView.webContents.send('select', Number(i) | 0); });
+  ipcMain.handle('suggest:close', (e) => { if (fromToolbar(e)) closeSuggest(); });
+  ipcMain.handle('suggest:blur', (e) => { if (fromToolbar(e) && !sugHover) closeSuggest(); });
+  ipcMain.on('suggest:hover', (e, b) => { if (sugView && e.sender === sugView.webContents) sugHover = !!b; });
+  ipcMain.on('suggest:pick', (e, i) => {
+    if (!sugView || e.sender !== sugView.webContents) return;
+    const it = sugItems[Number(i)];
+    if (!it) return;
+    closeSuggest();
+    closeOverlay();
+    layout();
+    if (it.type === 'search') active()?.webContents.loadURL(searchTemplate().replace('%s', encodeURIComponent(it.label)));
+    else active()?.webContents.loadURL(normalize(it.url || it.label));
+    send('suggest:done');
+  });
+}
+
+function uniquePath(dir, name) {
+  const safe = path.basename(name) || 'download';
+  const ext = path.extname(safe);
+  const base = path.basename(safe, ext);
+  let p = path.join(dir, safe);
+  for (let i = 1; fs.existsSync(p) && i < 1000; i++) p = path.join(dir, `${base} (${i})${ext}`);
+  return p;
+}
+
+function registerDownloads() {
+  let lastPush = 0;
+  ses.on('will-download', (_e, item) => {
+    const entry = { id: nextDl++, name: path.basename(item.getFilename()), received: 0, total: item.getTotalBytes(), state: 'progressing', path: '' };
+    item.setSavePath(uniquePath(app.getPath('downloads'), entry.name));
+    downloads.push(entry);
+    if (downloads.length > 100) downloads.shift();
+    item.on('updated', () => {
+      entry.received = item.getReceivedBytes();
+      entry.total = item.getTotalBytes();
+      const n = Date.now();
+      if (n - lastPush > 250) { lastPush = n; pushState(); }
+    });
+    item.once('done', (_ev, state) => {
+      entry.state = state;
+      entry.received = item.getReceivedBytes();
+      if (state === 'completed') entry.path = item.getSavePath();
+      pushState();
+    });
+    pushState();
+  });
+}
+
+function currentCapture() {
+  if (capture && Date.now() - capture.t > CAPTURE_TTL_MS) capture = null;
+  if (!capture) return null;
+  return { host: capture.host, username: capture.username, signup: capture.signup, ready: !!vault && vault.unlocked() };
+}
+
+function touchVault() {
+  if (vaultTimer) { clearTimeout(vaultTimer); vaultTimer = null; }
+  if (vault && vault.unlocked()) vaultTimer = setTimeout(() => { vault.lock(); pushState(); }, AUTOLOCK_MS);
+}
+
+const clip = { text: '', timer: null };
+function copySecret(text) {
+  clipboard.writeText(text);
+  clip.text = text;
+  if (clip.timer) clearTimeout(clip.timer);
+  clip.timer = setTimeout(() => {
+    if (clip.text && clipboard.readText() === clip.text) clipboard.clear();
+    clip.text = '';
+  }, 30000);
+}
+
+// Vault calls only come from our own toolbar window, never from a web page, and never throw across IPC.
+function vaultGuard(fn) {
+  return async (e, ...args) => {
+    if (!win || e.sender !== win.webContents || !vault) return { ok: false, error: 'Denied.' };
+    try {
+      const r = await fn(e, ...args);
+      touchVault();
+      return r;
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+  };
+}
+
+function registerPasswordIpc() {
+  ipcMain.on('pw:captured', (e, d) => {
+    const tab = [...tabs.values()].find((r) => r.view && r.view.webContents === e.sender);
+    if (!tab || !e.senderFrame || e.senderFrame !== e.sender.mainFrame) return;
+    if (!d || typeof d.password !== 'string' || typeof d.username !== 'string') return;
+    if (!d.password || d.password.length > 1024 || d.username.length > 256) return;
+    const email = typeof d.email === 'string' && d.email.length <= 256 ? d.email : '';
+    const url = e.sender.getURL();
+    const u = parseWebUrl(url);
+    if (!u || neverSites.includes(hostKey(u))) return;
+    if (vault && vault.unlocked()) {
+      const dup = vault.list().find((x) => siteMatches(x.url, url) && x.username === d.username);
+      if (dup && vault.get(dup.id).password === d.password) return;
+    }
+    capture = { host: hostKey(u), origin: u.origin, url, username: d.username, email, signup: d.signup === true, password: d.password, t: Date.now() };
+    pushState();
+  });
+
+  ipcMain.handle('pw:create', vaultGuard(async (_e, master) => {
+    await vault.create(String(master));
+    pushState();
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:unlock', vaultGuard(async (_e, master) => {
+    await vault.unlock(String(master));
+    pushState();
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:lock', vaultGuard(async () => {
+    vault.lock();
+    if (vaultTimer) { clearTimeout(vaultTimer); vaultTimer = null; }
+    pushState();
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:list', vaultGuard(async () => {
+    const url = active()?.webContents.getURL() || '';
+    const entries = vault.list().map((x) => ({ ...x, match: siteMatches(x.url, url) }));
+    entries.sort((a, b) => (b.match - a.match) || a.title.localeCompare(b.title));
+    return { ok: true, entries };
+  }));
+  ipcMain.handle('pw:get', vaultGuard(async (_e, id) => ({ ok: true, entry: vault.get(String(id)) })));
+  ipcMain.handle('pw:save', vaultGuard(async (_e, x) => {
+    const saved = x && x.id ? vault.update(String(x.id), x) : vault.add(x || {});
+    return { ok: true, id: saved.id };
+  }));
+  ipcMain.handle('pw:delete', vaultGuard(async (_e, id) => { vault.remove(String(id)); return { ok: true }; }));
+  ipcMain.handle('pw:reveal', vaultGuard(async (_e, id) => ({ ok: true, password: vault.get(String(id)).password })));
+  ipcMain.handle('pw:copy', vaultGuard(async (_e, id, what) => {
+    const en = vault.get(String(id));
+    copySecret(what === 'user' ? en.username : en.password);
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:fill', vaultGuard(async (_e, id) => {
+    const en = vault.get(String(id));
+    const tab = active();
+    if (!tab || !siteMatches(en.url, tab.webContents.getURL())) return { ok: false, error: 'This login is saved for a different site.' };
+    closeOverlay();
+    layout();
+    tab.webContents.send('pw:fill', { username: en.username, password: en.password });
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:generate', vaultGuard(async (_e, o) => ({ ok: true, password: generatePassword(o && o.length, o || {}) })));
+  ipcMain.handle('pw:import', vaultGuard(async () => {
+    if (!vault.unlocked()) return { ok: false, error: 'Unlock the vault first.' };
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, error: 'Cancelled.' };
+    if (fs.statSync(r.filePaths[0]).size > 10 * 1024 * 1024) return { ok: false, error: 'File is too large.' };
+    const { entries, skipped } = importCsvEntries(fs.readFileSync(r.filePaths[0], 'utf8'));
+    const { added, dup } = vault.addMany(entries);
+    return { ok: true, added, dup, skipped };
+  }));
+
+  ipcMain.handle('pw:capture-save', vaultGuard(async () => {
+    if (!capture) return { ok: false, error: 'Nothing to save.' };
+    if (!vault.exists()) return { ok: false, error: 'novault' };
+    if (!vault.unlocked()) return { ok: false, error: 'locked' };
+    const existing = vault.list().find((x) => siteMatches(x.url, capture.url) && x.username === capture.username);
+    if (existing) vault.update(existing.id, { password: capture.password });
+    else vault.add({ title: capture.host, url: capture.origin, username: capture.username, password: capture.password, notes: capture.email ? `Email: ${capture.email}` : '' });
+    capture = null;
+    pushState();
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:capture-dismiss', vaultGuard(async () => { capture = null; pushState(); return { ok: true }; }));
+  ipcMain.handle('pw:capture-never', vaultGuard(async () => {
+    if (capture && !neverSites.includes(capture.host)) { neverSites.push(capture.host); writeJson('pw-never.json', neverSites); }
+    capture = null;
+    pushState();
+    return { ok: true };
+  }));
+
+}
+
+function registerIpc() {
+  registerPasswordIpc();
+  registerSuggestIpc();
+  ipcMain.handle('tab:new', (_e, url) => createTab(url));
+  ipcMain.handle('tab:close', (_e, id) => closeTab(id));
+  ipcMain.handle('tab:select', (_e, id) => selectTab(id));
+  ipcMain.handle('nav:go', (_e, input) => { closeSuggest(); closeOverlay(); layout(); active()?.webContents.loadURL(normalize(input)); });
+  ipcMain.handle('nav:search', (_e, q) => { closeSuggest(); closeOverlay(); layout(); active()?.webContents.loadURL(searchTemplate().replace('%s', encodeURIComponent(String(q)))); });
+  ipcMain.handle('nav:back', () => { const h = active()?.webContents.navigationHistory; if (h?.canGoBack()) h.goBack(); });
+  ipcMain.handle('nav:forward', () => { const h = active()?.webContents.navigationHistory; if (h?.canGoForward()) h.goForward(); });
+  ipcMain.handle('nav:reload', () => { active()?.webContents.reload(); });
+  ipcMain.handle('state:get', () => snapshot());
+  ipcMain.handle('settings:set', (e, x) => {
+    if (!win || e.sender !== win.webContents) return { ok: false, error: 'Denied.' };
+    const engine = String((x && x.engine) || '');
+    if (engine !== 'custom' && !ENGINES[engine]) return { ok: false, error: 'Unknown search engine.' };
+    const custom = String((x && x.custom) || '').trim();
+    if (engine === 'custom' && !validTemplate(custom)) return { ok: false, error: 'The custom address must start with https:// and contain %s exactly once.' };
+    settings = { engine, custom: validTemplate(custom) ? custom : settings.custom };
+    writeJson('settings.json', settings);
+    pushState();
+    return { ok: true };
+  });
+  ipcMain.handle('ui:overlay', (_e, open) => { overlayOpen = !!open; layout(); });
+
+  ipcMain.handle('bm:toggle', () => toggleBookmark());
+  ipcMain.handle('bm:remove', (_e, url) => {
+    bookmarks = bookmarks.filter((b) => b.url !== String(url));
+    writeJson('bookmarks.json', bookmarks);
+    pushState();
+  });
+  ipcMain.handle('bm:export', async () => {
+    try {
+      const r = await dialog.showSaveDialog(win, { defaultPath: 'wrenchbrowse-bookmarks.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
+      if (r.canceled || !r.filePath) return { ok: false, error: 'Cancelled.' };
+      fs.writeFileSync(r.filePath, JSON.stringify({ format: 'wrenchbrowse-bookmarks', version: 1, bookmarks }, null, 2));
+      return { ok: true, count: bookmarks.length };
+    } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  });
+  ipcMain.handle('bm:import', async () => {
+    try {
+      const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+      if (r.canceled || !r.filePaths[0]) return { ok: false, error: 'Cancelled.' };
+      const obj = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
+      if (!obj || obj.format !== 'wrenchbrowse-bookmarks' || !Array.isArray(obj.bookmarks)) {
+        return { ok: false, error: 'Not a WrenchBrowse bookmarks file.' };
+      }
+      let added = 0;
+      for (const b of obj.bookmarks) {
+        if (bookmarks.length >= MAX_BOOKMARKS) break;
+        if (b && typeof b.url === 'string' && isWeb(b.url) && !bookmarks.some((x) => x.url === b.url)) {
+          bookmarks.push({ url: b.url, title: String(b.title || b.url).slice(0, 300) });
+          added++;
+        }
+      }
+      writeJson('bookmarks.json', bookmarks);
+      pushState();
+      return { ok: true, added };
+    } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  });
+
+  ipcMain.handle('hist:get', (_e, q) => {
+    const needle = String(q || '').toLowerCase();
+    const out = [];
+    for (let i = history.length - 1; i >= 0 && out.length < 300; i--) {
+      const h = history[i];
+      if (!needle || h.url.toLowerCase().includes(needle) || String(h.title).toLowerCase().includes(needle)) out.push(h);
+    }
+    return out;
+  });
+  ipcMain.handle('hist:clear', () => { history = []; visitIndex.clear(); flushHistory(); });
+
+  ipcMain.handle('dl:show', (_e, id) => {
+    const d = downloads.find((x) => x.id === id);
+    if (d && d.path) shell.showItemInFolder(d.path);
+  });
+
+  // ---- donation page (only the built-in donate view may talk to these) ----
+  ipcMain.handle('donate:open', (e) => {
+    if (!win || e.sender !== win.webContents) return { ok: false };
+    openDonateTab();
+    return { ok: true };
+  });
+  ipcMain.handle('donate:info', (e) => {
+    if (!donateViews.has(e.sender.id)) return { ok: false, coins: [] };
+    return { ok: true, coins: donations, version: app.getVersion(), projectUrl: PROJECT_URL };
+  });
+  ipcMain.handle('donate:copy', (e, text) => {
+    if (!donateViews.has(e.sender.id)) return { ok: false };
+    const s = String(text || '');
+    if (!donations.some((c) => c.address === s)) return { ok: false };
+    clipboard.writeText(s);
+    return { ok: true };
+  });
+  ipcMain.handle('donate:start-browsing', (e) => {
+    const rec = [...tabs.values()].find((r) => r.view && r.view.webContents === e.sender);
+    if (!rec) return { ok: false };
+    closeTab(rec.id); // closing the last tab opens a fresh new tab for you
+    return { ok: true };
+  });
+}
+
+app.on('before-quit', () => { flushHistory(); if (vault) vault.lock(); });
+
+// Loaded after the window is up, and the compiled filter engine is cached on disk (refreshed weekly),
+// so startup no longer waits on the network.
+async function initBlocker() {
+  const cachePath = dataFile('adblock-engine.bin');
+  try {
+    const { ElectronBlocker } = require('@ghostery/adblocker-electron');
+    const crossFetch = require('cross-fetch');
+    const caching = {
+      path: cachePath,
+      read: async (p) => {
+        const st = await fs.promises.stat(p);
+        if (Date.now() - st.mtimeMs > 7 * 24 * 3600 * 1000) throw new Error('cache is stale');
+        return fs.promises.readFile(p);
+      },
+      write: (p, buf) => fs.promises.writeFile(p, buf),
+    };
+    let blocker;
+    try {
+      blocker = await ElectronBlocker.fromPrebuiltAdsAndTracking(crossFetch, caching);
+    } catch (err) {
+      // Offline with an expired cache: an old filter list is better than none.
+      blocker = await ElectronBlocker.deserialize(await fs.promises.readFile(cachePath));
+    }
+    blocker.enableBlockingInSession(ses);
+  } catch (err) {
+    console.error('adblocker init failed, continuing without it:', err);
+  }
+}
+
+app.whenReady().then(async () => {
+  if (process.platform === 'win32') app.setAppUserModelId('com.wrenchbrowse.app');
+  ses = session.fromPartition('persist:main');
+  // Google and others reject sign-in from user agents that name Electron.
+  ses.setUserAgent(ses.getUserAgent().replace(/\s*Electron\/\S+/i, '').replace(/\s*wrenchbrowse\/\S+/i, ''));
+  ses.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'fullscreen'));
+  try { fs.unlinkSync(dataFile('vpn.json')); } catch { /* VPN feature was removed; drop its old settings */ }
+  const saved = readObj('settings.json', {});
+  if (typeof saved.engine === 'string' && (saved.engine === 'custom' || ENGINES[saved.engine])) settings.engine = saved.engine;
+  if (validTemplate(saved.custom)) settings.custom = saved.custom;
+  bookmarks = readJson('bookmarks.json', []);
+  history = readJson('history.json', []);
+  rebuildIndex();
+  vault = new Vault(dataFile('vault.json'));
+  neverSites = readJson('pw-never.json', []);
+  registerDownloads();
+
+
+  win = new BrowserWindow({
+    width: 1280, height: 800, backgroundColor: '#16131c', title: 'WrenchBrowse',
+    icon: path.join(__dirname, 'icon.ico'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
+  });
+  win.setMenuBarVisibility(false);
+  win.on('resize', () => { layout(); closeSuggest(); });
+  win.webContents.on('before-input-event', handleKey);
+  registerIpc();
+  await win.loadFile(path.join(__dirname, 'index.html'));
+  createTab();
+  // The support page opens on every launch as its own tab; close it or press "Start browsing" to dismiss it.
+  openDonateTab();
+  win.on('closed', () => { win = null; });
+  setInterval(sleepIdleTabs, Math.min(60 * 1000, SLEEP_AFTER_MS)).unref();
+  initBlocker();
+});
+
+app.on('window-all-closed', () => app.quit());

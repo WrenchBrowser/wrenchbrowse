@@ -1,0 +1,5 @@
+qrcode-generator (https://github.com/kazuhikoarase/qrcode-generator)
+Copyright (c) 2009 Kazuhiko Arase
+
+Licensed under the MIT License. The bundled file app/vendor/qrcode.js is an
+unmodified copy of dist/qrcode.js from qrcode-generator 2.0.4.

@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build output
+release/
+app/dist/
+app/.smoke/
+*.blockmap
+
+# Logs & caches
+*.log
+npm-debug.log*
+.npm/
+.cache/
+.eslintcache
+
+# Local app data / secrets
+.env
+.env.*
+*.pem
+*.pfx
+*.key
+vault.json
+
+# Editors & OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

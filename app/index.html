@@ -1,0 +1,134 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px system-ui; background: #16131c; color: #eee; user-select: none; overflow: hidden; }
+  #tabs { display: flex; height: 40px; padding: 6px 6px 0; gap: 4px; }
+  .tab { display: flex; align-items: center; gap: 6px; max-width: 200px; min-width: 90px; flex: 1; padding: 0 10px; background: #231f2d; border-radius: 8px 8px 0 0; cursor: pointer; }
+  .tab.on { background: #332c44; }
+  .tab.zz { opacity: .55; }
+  .tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .tab b { cursor: pointer; opacity: .6; }
+  #bar { display: flex; height: 48px; padding: 8px; gap: 6px; background: #332c44; }
+  #bm { display: flex; height: 32px; padding: 3px 8px; gap: 4px; background: #2a2438; overflow: hidden; align-items: center; white-space: nowrap; }
+  #bm .hint { opacity: .5; padding-left: 4px; }
+  #bm .bmk { height: 24px; padding: 0 8px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: transparent; border-color: transparent; }
+  #bm .bmk:hover { background: #3b3350; }
+  #bm.prompt { background: #4a3a1f; }
+  #bm.prompt button { height: 24px; }
+  button, input, select, textarea { background: #231f2d; color: #eee; border: 1px solid #4a4160; border-radius: 6px; padding: 0 10px; height: 32px; font: inherit; }
+  textarea { height: 60px; padding: 6px 10px; resize: vertical; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  #url { flex: 1; }
+  #star.on { color: #ffd166; }
+  #dlBtn.busy { background: #2d4a6b; }
+  #panel { display: none; position: absolute; left: 0; right: 0; top: 120px; bottom: 0; z-index: 5; background: #1c1825; }
+  #side { width: 170px; padding: 12px 8px; background: #231f2d; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  #side button { text-align: left; height: 34px; border-color: transparent; background: transparent; }
+  #side button.on { background: #3b3350; }
+  #side .donate-link { margin-top: auto; color: #ffb3c7; }
+  #content { flex: 1; padding: 16px 20px; overflow-y: auto; user-select: text; }
+  .sec { display: none; max-width: 760px; }
+  .sec h2 { margin: 0 0 12px; font-size: 16px; }
+  .tools { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tools input { flex: 1; min-width: 140px; }
+  .item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; flex-wrap: wrap; }
+  .item:hover { background: #2a2438; }
+  .item.match { background: #263326; }
+  .item .main { flex: 1; min-width: 160px; cursor: pointer; }
+  .item .t, .item .u { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .u { opacity: .55; font-size: 12px; }
+  .item button { height: 26px; padding: 0 8px; }
+  .empty { opacity: .5; padding: 8px; }
+  .form label { display: block; margin: 8px 0 3px; opacity: .8; }
+  .form input, .form select, .form textarea { width: 100%; max-width: 380px; display: block; }
+  .form .row { display: flex; gap: 6px; margin-top: 12px; max-width: 380px; flex-wrap: wrap; }
+  .form .inline { display: flex; gap: 6px; max-width: 380px; }
+  .warn { background: #3a2f1c; border: 1px solid #7a6030; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; max-width: 520px; line-height: 1.4; }
+  .msg { margin-top: 10px; min-height: 16px; color: #ffb3c7; word-break: break-word; }
+  #pwForm { background: #231f2d; border-radius: 8px; padding: 4px 14px 14px; margin-bottom: 12px; display: none; }
+</style>
+</head>
+<body>
+<div id="tabs"></div>
+<div id="bar">
+  <button id="back">←</button><button id="fwd">→</button><button id="rel">⟳</button>
+  <input id="url" placeholder="Search or enter address" spellcheck="false" autocomplete="off">
+  <button id="star" title="Bookmark this page (Ctrl+D)">☆</button>
+  <button id="dlBtn" title="Downloads (Ctrl+J)">⬇</button>
+  <button id="keyBtn" title="Passwords">🔑</button>
+  <button id="menu" title="Bookmarks, history, downloads">☰</button>
+</div>
+<div id="bm"></div>
+<div id="panel">
+  <div id="side">
+    <button data-sec="bookmarks">Bookmarks</button>
+    <button data-sec="history">History (Ctrl+H)</button>
+    <button data-sec="downloads">Downloads (Ctrl+J)</button>
+    <button data-sec="passwords">Passwords</button>
+    <button data-sec="settings">Settings</button>
+    <button id="donateBtn" class="donate-link" title="Support WrenchBrowse">♥ Support WrenchBrowse</button>
+  </div>
+  <div id="content">
+    <div class="sec" id="sec-bookmarks">
+      <h2>Bookmarks</h2>
+      <div class="tools"><button id="bmExport">Export…</button><button id="bmImport">Import…</button></div>
+      <div id="bmList"></div>
+      <div class="msg" id="bmMsg"></div>
+    </div>
+    <div class="sec" id="sec-history">
+      <h2>History</h2>
+      <div class="tools"><input id="hq" placeholder="Search history" spellcheck="false"><button id="hClear">Clear all</button></div>
+      <div id="hList"></div>
+    </div>
+    <div class="sec" id="sec-downloads">
+      <h2>Downloads</h2>
+      <div id="dList"></div>
+    </div>
+    <div class="sec form" id="sec-passwords">
+      <h2>Passwords</h2>
+      <div id="pwSetup">
+        <div class="warn">Create a master password. Your logins are encrypted with it on this PC. It cannot be recovered or reset, so if you forget it the vault is gone.</div>
+        <label>Master password (8+ characters)</label><input id="pwNew1" type="password">
+        <label>Repeat it</label><input id="pwNew2" type="password">
+        <div class="row"><button id="pwCreate">Create vault</button></div>
+      </div>
+      <div id="pwLocked">
+        <label>Master password</label>
+        <div class="inline"><input id="pwUnlockInput" type="password"><button id="pwUnlock">Unlock</button></div>
+      </div>
+      <div id="pwMain">
+        <div class="tools"><input id="pq" placeholder="Search logins" spellcheck="false"><button id="pwAdd">Add</button><button id="pwImport">Import CSV…</button><button id="pwLock">Lock</button></div>
+        <div id="pwForm">
+          <label>Website</label><input id="pfUrl" placeholder="https://example.com" spellcheck="false">
+          <label>Name (optional)</label><input id="pfTitle" spellcheck="false">
+          <label>Username</label><input id="pfUser" spellcheck="false" autocomplete="off">
+          <label>Password</label>
+          <div class="inline"><input id="pfPass" type="password" autocomplete="off"><button id="pfGen">Generate</button></div>
+          <label>Notes</label><textarea id="pfNotes"></textarea>
+          <div class="row"><button id="pfSave">Save</button><button id="pfCancel">Cancel</button></div>
+        </div>
+        <div id="pwList"></div>
+      </div>
+      <div class="msg" id="pwMsg"></div>
+    </div>
+    <div class="sec form" id="sec-settings">
+      <h2>Settings</h2>
+      <label>Search engine (used when you type words in the address bar or on the new tab page)</label>
+      <select id="engine"></select>
+      <div id="customWrap" style="display:none">
+        <label>Custom address. Put %s where the search words go, for example on your own server.</label>
+        <input id="customUrl" placeholder="https://your-host/search?q=%s" spellcheck="false">
+      </div>
+      <div class="row"><button id="saveSearch">Save</button></div>
+      <div class="msg" id="setMsg"></div>
+    </div>
+  </div>
+</div>
+<script src="renderer.js"></script>
+</body>
+</html>

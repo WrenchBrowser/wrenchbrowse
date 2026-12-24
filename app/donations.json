@@ -1,0 +1,28 @@
+{
+  "coins": [
+    {
+      "id": "btc",
+      "name": "Bitcoin",
+      "ticker": "BTC",
+      "network": "Bitcoin network",
+      "uri": "bitcoin:",
+      "address": "bc1qcrc6m4xc68v5cr80fszk9257e5xe9pxqhgmu6h"
+    },
+    {
+      "id": "ltc",
+      "name": "Litecoin",
+      "ticker": "LTC",
+      "network": "Litecoin network",
+      "uri": "litecoin:",
+      "address": "LXaCHC5iom97GtJoHgQA79SaAwNfsbc963"
+    },
+    {
+      "id": "eth",
+      "name": "Ethereum",
+      "ticker": "ETH",
+      "network": "Ethereum mainnet",
+      "uri": "ethereum:",
+      "address": "0x40b04D0af57876c74660897AeC65a77474919866"
+    }
+  ]
+}
