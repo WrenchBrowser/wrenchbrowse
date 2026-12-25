@@ -24,6 +24,9 @@ test('site version, structured data and CSP stay in sync with the app version', 
   assert.deepEqual([...new Set(installers)], [pkg.version], 'installer links must point at the current version');
   assert.ok(html.includes(`Download WrenchBrowse ${pkg.version}`));
   assert.ok(html.includes(`New in ${pkg.version}`));
+  // The displayed checksum must be a real full SHA-256, not a placeholder.
+  assert.match(html, /id="shaText">[0-9a-f]{64}<\/code>/, 'site must display a full lowercase SHA-256 checksum');
+  assert.match(html, /<dd>117 MB<\/dd>|Size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the installer size');
 
   const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(ldMatch, 'expected a JSON-LD block in site/index.html');
