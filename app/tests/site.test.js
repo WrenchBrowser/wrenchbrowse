@@ -1,0 +1,91 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const appDir = path.join(__dirname, '..');
+const repoDir = path.join(appDir, '..');
+const siteDir = path.join(repoDir, 'site');
+const read = (...parts) => fs.readFileSync(path.join(...parts), 'utf8');
+const pkg = JSON.parse(read(appDir, 'package.json'));
+const CREDIT = 'slightlycrazyforyou on Discord (Owner)';
+
+test('site version, structured data and CSP stay in sync with the app version', () => {
+  const html = read(siteDir, 'index.html');
+  const script = read(siteDir, 'script.js');
+  const headers = read(siteDir, '_headers');
+
+  assert.match(script, new RegExp(`version:\\s*"${pkg.version.replace(/\./g, '\\.')}"`), 'CONFIG.version must match app/package.json');
+
+  const installers = [...html.matchAll(/WrenchBrowse-Setup-(\d+\.\d+\.\d+)\.exe/g)].map((m) => m[1]);
+  assert.ok(installers.length >= 2, 'expected static installer links on the landing page');
+  assert.deepEqual([...new Set(installers)], [pkg.version], 'installer links must point at the current version');
+  assert.ok(html.includes(`Download WrenchBrowse ${pkg.version}`));
+  assert.ok(html.includes(`New in ${pkg.version}`));
+
+  const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(ldMatch, 'expected a JSON-LD block in site/index.html');
+  // GitHub Pages serves the committed LF bytes, but Windows checkouts may turn LF into CRLF.
+  // Hash the LF form so the CSP hash check is identical on every runner and matches what Pages serves.
+  const ldBody = ldMatch[1].replace(/\r\n/g, '\n');
+  const ld = JSON.parse(ldBody);
+  assert.equal(ld['@type'], 'SoftwareApplication');
+  assert.equal(ld.name, 'WrenchBrowse');
+  assert.ok(Array.isArray(ld.alternateName) && ld.alternateName.includes('WrenchBrowser'));
+  assert.equal(ld.softwareVersion, pkg.version);
+  assert.equal(ld.isAccessibleForFree, true);
+  assert.equal(ld.offers.price, '0');
+  assert.equal(ld.codeRepository, 'https://github.com/WrenchBrowser/wrenchbrowse');
+  assert.match(String(ld.author && ld.author.name), /slightlycrazyforyou/);
+  assert.equal(ld.author.description, 'Owner');
+
+  // The site CSP is strict (no unsafe-inline). The JSON-LD data block is allowed by its exact hash.
+  const hash = crypto.createHash('sha256').update(ldBody, 'utf8').digest('base64');
+  const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/);
+  assert.ok(csp, 'expected CSP meta tag');
+  assert.ok(csp[1].includes(`'sha256-${hash}'`), 'meta CSP must include the JSON-LD sha256 hash');
+  assert.ok(!/unsafe-inline/i.test(csp[1]));
+  assert.ok(headers.includes(`'sha256-${hash}'`), '_headers CSP must include the JSON-LD sha256 hash');
+  assert.match(csp[1], /connect-src 'none'/);
+
+  // Open Graph preview image is self-hosted and the declared dimensions match the actual PNG.
+  const png = fs.readFileSync(path.join(siteDir, 'assets', 'og-image.png'));
+  assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG');
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+  assert.match(html, /property="og:image" content="https:\/\/wrenchbrowser\.github\.io\/wrenchbrowse\/assets\/og-image\.png"/);
+
+  assert.ok(fs.existsSync(path.join(siteDir, 'llms.txt')));
+  const llms = read(siteDir, 'llms.txt');
+  assert.match(llms, /WrenchBrowse/);
+  assert.match(llms, /WrenchBrowser/);
+  assert.match(llms, /https:\/\/github\.com\/WrenchBrowser\/wrenchbrowse/);
+  assert.ok(llms.includes(CREDIT));
+  assert.match(read(siteDir, 'sitemap.xml'), /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+});
+
+test('the package lockfile and changelog mention the current version', () => {
+  const lock = JSON.parse(read(appDir, 'package-lock.json'));
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
+  const changelog = read(repoDir, 'CHANGELOG.md');
+  assert.ok(changelog.includes(`## [${pkg.version}]`), 'CHANGELOG needs an entry for the current version');
+});
+
+test('owner credit is visible across the project', () => {
+  const places = [
+    path.join(repoDir, 'README.md'),
+    path.join(repoDir, 'CHANGELOG.md'),
+    path.join(appDir, 'index.html'),
+    path.join(appDir, 'donate.html'),
+    path.join(siteDir, 'index.html'),
+    path.join(siteDir, 'llms.txt'),
+  ];
+  for (const file of places) {
+    assert.ok(read(file).includes(CREDIT), `${path.relative(repoDir, file)} must include the owner credit "${CREDIT}"`);
+  }
+  // The in-app credit must be visible text, not only an HTML comment or attribute.
+  assert.match(read(appDir, 'index.html'), new RegExp(`<strong>${CREDIT.replace(/[()]/g, '\\$&')}</strong>`));
+});

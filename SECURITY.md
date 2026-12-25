@@ -7,8 +7,8 @@ are taken seriously and appreciated.
 
 | Version | Supported |
 | --- | --- |
-| 1.6.x | ✅ |
-| 1.5.x and older | ❌ — please upgrade first |
+| 1.7.x | ✅ |
+| 1.6.x and older | ❌ — please upgrade first |
 
 ## Reporting a vulnerability
 
@@ -70,4 +70,7 @@ Out of scope:
 - The address bar only loads explicit `http://` and `https://` URLs; other schemes become searches.
 - The Support page's IPC handler is restricted to that page's own `WebContents` and only copies
   addresses listed in `app/donations.json`.
+- Find-in-page, reset-zoom, tab-switcher and open-project IPC handlers accept requests only from
+  the browser's own toolbar `WebContents`. Find and zoom act only on the active tab's page view;
+  zoom preferences are validated as plain `http`/`https` origins with bounded factors.
 - The website ships a strict Content-Security-Policy and loads no third-party resources.

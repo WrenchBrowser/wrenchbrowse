@@ -1,7 +1,7 @@
 {
   "name": "wrenchbrowse",
   "productName": "WrenchBrowse",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "WrenchBrowse — a private, minimal, open-source desktop browser for Windows.",
   "author": "Wrench",
   "license": "MIT",
@@ -51,6 +51,8 @@
       "page-preload.js",
       "vault.js",
       "suggest.js",
+      "shortcuts.js",
+      "zoom.js",
       "suggest-preload.js",
       "suggest-ui.js",
       "suggest.html",

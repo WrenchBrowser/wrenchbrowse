@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: December 24, 2026**
+**Last updated: December 25, 2026**
 
 WrenchBrowse is a desktop browser for Windows. This policy explains, in plain language, what the
 browser and its website do with your data. The short version: **nothing is collected, and nothing
@@ -47,12 +47,14 @@ Everything WrenchBrowse remembers lives in your Windows user profile, under
 | `history.json` | Pages you visited (URL, title, time), so history and local suggestions work |
 | `bookmarks.json` | Bookmarks you saved |
 | `settings.json` | Your selected search engine and custom search URL |
+| `zoom.json` | Per-site zoom levels, keyed by website origin (for example `https://example.com: 1.25`). Nothing is stored for pages at 100%. |
 | `vault.json` | Your password vault. Entries are encrypted with AES-256-GCM using a key derived from your master password with scrypt. Passwords and usernames are never written in plaintext; without the master password the file cannot be decrypted. |
 | `pw-never.json` | Sites you told the browser never to offer to save a login for |
 | `adblock-engine.bin` | Cached copy of the downloaded filter lists |
 | Chromium profile folders (`Cache`, `Local Storage`, `Network`, `Partitions`, …) | Standard browser storage for the sites you visit, including cookies for sites where you sign in; your new tab's quick links and new tab engine choice are kept in `Local Storage` |
 
-WrenchBrowse does not upload any of these files anywhere. You can delete them at any time by
+WrenchBrowse does not upload any of these files anywhere. Find in page and the tab switcher work
+entirely inside the app and make no network requests. You can delete the files at any time by
 signing out and removing `%APPDATA%\WrenchBrowse`; uninstalling the app leaves your data in place
 by default.
 

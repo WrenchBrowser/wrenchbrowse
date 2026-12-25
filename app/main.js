@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { suggest } = require('./suggest');
 const { Vault, importCsvEntries, generatePassword, siteMatches, hostKey, parseWebUrl, MIN_MASTER } = require('./vault');
+const { commandFor, isRepeatable } = require('./shortcuts');
+const zoom = require('./zoom');
 
 // Keep the data directory at %APPDATA%\WrenchBrowse regardless of how the app was packaged,
 // so bookmarks, history and the password vault survive upgrades.
@@ -12,7 +14,8 @@ app.setName('WrenchBrowse');
 if (process.env.WB_USER_DATA) app.setPath('userData', path.resolve(process.env.WB_USER_DATA));
 const PROJECT_URL = 'https://github.com/WrenchBrowser/wrenchbrowse';
 
-const CHROME_H = 120; // tab strip 40 + toolbar 48 + bookmarks bar 32
+const BASE_CHROME_H = 120; // tab strip 40 + toolbar 48 + bookmarks bar 32
+const FIND_H = 36;
 const ENGINES = {
   brave: { name: 'Brave Search', url: 'https://search.brave.com/search?q=%s' },
   duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=%s' },
@@ -23,6 +26,7 @@ const ENGINES = {
 };
 const MAX_HISTORY = 5000;
 const MAX_BOOKMARKS = 5000;
+const MAX_CLOSED_TABS = 20;
 const dataFile = (n) => path.join(app.getPath('userData'), n);
 
 let win = null;
@@ -31,7 +35,12 @@ let nextId = 1;
 let nextDl = 1;
 let activeId = null;
 let overlayOpen = false;
+let chromeH = BASE_CHROME_H;
 const tabs = new Map(); // id -> { id, view (null while sleeping), url, title, last }
+let closedTabs = []; // most recently closed last: { url, title, internal }
+let zoomMap = {}; // origin -> zoom factor
+let quickTabsOpen = false;
+const findState = { open: false, query: '', matches: 0, active: 0 };
 const SLEEP_AFTER_MS = Number(process.env.WB_SLEEP_MS) || 5 * 60 * 1000;
 let visitIndex = new Map(); // url -> { title, n, last }
 let sugView = null;
@@ -52,8 +61,14 @@ const AUTOLOCK_MS = 5 * 60 * 1000;
 const CAPTURE_TTL_MS = 5 * 60 * 1000;
 
 const active = () => { const r = tabs.get(activeId); return r ? r.view : null; };
+const activeWc = () => { const v = active(); return v ? v.webContents : null; };
 const send = (c) => { if (win && !win.isDestroyed()) win.webContents.send('cmd', c); };
+const sendFindResult = (matches, active) => {
+  if (win && !win.isDestroyed()) win.webContents.send('find:result', { matches, active });
+};
 const isWeb = (u) => /^https?:\/\//i.test(String(u));
+const APP_VERSION = require('./package.json').version;
+const fromToolbar = (e) => !!win && !win.isDestroyed() && !!e && e.sender === win.webContents;
 
 // ---- donations: local config only, validated so the donate page can never render anything unexpected ----
 const DONATE_PAGE = path.join(__dirname, 'donate.html');
@@ -150,18 +165,47 @@ function snapshot() {
         title: (wc ? wc.getTitle() : r.title) || (wc ? wc.getURL() : r.url) || 'New tab',
         url: wc ? wc.getURL() : r.url,
         loading: !!wc && wc.isLoading(),
-        canBack: !!wc && wc.navigationHistory.canGoBack(),
-        canForward: !!wc && wc.navigationHistory.canGoForward(),
+        canBack: canGoBack(wc),
+        canForward: canGoForward(wc),
       };
     }),
     bookmarks,
     bookmarked: isWeb(curUrl) && bookmarks.some((b) => b.url === curUrl),
+    zoom: Math.round((cur && cur.webContents ? Math.max(0.01, cur.webContents.getZoomFactor()) : 1) * 100),
+    version: APP_VERSION,
     downloads: downloads.map((d) => ({ id: d.id, name: d.name, received: d.received, total: d.total, state: d.state, canShow: !!d.path })),
     settings: { engine: settings.engine, custom: settings.custom },
     engines: Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name })),
     vault: { exists: !!vault && vault.exists(), unlocked: !!vault && vault.unlocked() },
     capture: currentCapture(),
   };
+}
+
+// Electron 45's navigationHistory.canGoBack()/goBack() can disagree with getActiveIndex()/goToOffset().
+// Derive capability from the active index (which matches the entries) and navigate by relative offset.
+function canGoBack(wc) {
+  try {
+    const h = wc && wc.navigationHistory;
+    return !!h && (h.getActiveIndex() > 0 || h.canGoBack());
+  } catch { return false; }
+}
+function canGoForward(wc) {
+  try {
+    const h = wc && wc.navigationHistory;
+    return !!h && (h.getActiveIndex() < h.length() - 1 || h.canGoForward());
+  } catch { return false; }
+}
+function goBack(wc) {
+  try {
+    const h = wc && wc.navigationHistory;
+    if (h && canGoBack(wc)) h.goToOffset(-1);
+  } catch { /* view gone */ }
+}
+function goForward(wc) {
+  try {
+    const h = wc && wc.navigationHistory;
+    if (h && canGoForward(wc)) h.goToOffset(1);
+  } catch { /* view gone */ }
 }
 
 // Many page events fire in bursts; send the toolbar one snapshot per ~40 ms instead of one per event.
@@ -176,7 +220,7 @@ function pushState() {
 function layout() {
   if (!win || win.isDestroyed()) return;
   const [w, h] = win.getContentSize();
-  const bounds = { x: 0, y: CHROME_H, width: w, height: Math.max(0, h - CHROME_H) };
+  const bounds = { x: 0, y: chromeH, width: w, height: Math.max(0, h - chromeH) };
   for (const [id, r] of tabs) {
     if (!r.view) continue;
     r.view.setBounds(bounds);
@@ -185,11 +229,15 @@ function layout() {
 }
 
 function closeOverlay() {
-  if (!overlayOpen) return;
+  if (!overlayOpen && !quickTabsOpen) return;
   overlayOpen = false;
+  if (quickTabsOpen) { quickTabsOpen = false; send('tabs:search-close'); }
   send('panel:close');
+  layout();
 }
 function openPanelCmd(section) {
+  closeFind();
+  if (quickTabsOpen) { quickTabsOpen = false; send('tabs:search-close'); }
   overlayOpen = true;
   layout();
   send('panel:' + section);
@@ -245,18 +293,168 @@ function updateHistoryTitle(url, title) {
 }
 
 function handleKey(event, input) {
-  if (input.type !== 'keyDown' || !input.control || input.alt || input.shift) return;
-  const actions = {
-    t: () => createTab(),
-    w: () => closeTab(activeId),
-    l: () => { closeOverlay(); win.webContents.focus(); send('focus-url'); },
-    d: () => toggleBookmark(),
-    r: () => active()?.webContents.reload(),
-    h: () => openPanelCmd('history'),
-    j: () => openPanelCmd('downloads'),
-  };
-  const run = actions[String(input.key).toLowerCase()];
-  if (run) { event.preventDefault(); run(); }
+  if (input.type !== 'keyDown') return;
+  if (input.key === 'Escape' && findState.open) { event.preventDefault(); closeFind({ focusPage: true }); return; }
+  if (input.key === 'Escape' && quickTabsOpen) { event.preventDefault(); closeOverlay(); activeWc()?.focus(); return; }
+  const cmd = commandFor(input);
+  if (!cmd) return;
+  event.preventDefault();
+  if (input.isAutoRepeat && !isRepeatable(cmd)) return;
+  runCommand(cmd);
+}
+
+function runCommand(cmd) {
+  if (cmd === 'tab.new') return createTab();
+  if (cmd === 'tab.close') return closeTab(activeId);
+  if (cmd === 'tab.reopen') return reopenClosedTab();
+  if (cmd === 'tab.next') return cycleTab(1);
+  if (cmd === 'tab.prev') return cycleTab(-1);
+  if (cmd.startsWith('tab.goto.')) return selectTabNumber(Number(cmd.slice(9)));
+  if (cmd === 'tabs.search') return toggleQuickTabs();
+  if (cmd === 'focus.address') { closeOverlay(); closeSuggest(); win.webContents.focus(); send('focus-url'); return; }
+  if (cmd === 'bookmark.toggle') return toggleBookmark();
+  if (cmd === 'reload') { activeWc()?.reload(); return; }
+  if (cmd === 'back') { goBack(activeWc()); return; }
+  if (cmd === 'forward') { goForward(activeWc()); return; }
+  if (cmd === 'panel.history') return openPanelCmd('history');
+  if (cmd === 'panel.downloads') return openPanelCmd('downloads');
+  if (cmd === 'about') return openPanelCmd('about');
+  if (cmd === 'find.open') return openFind();
+  if (cmd === 'find.next') return findStep(true);
+  if (cmd === 'find.prev') return findStep(false);
+  if (cmd === 'zoom.in') return zoomStep(1);
+  if (cmd === 'zoom.out') return zoomStep(-1);
+  if (cmd === 'zoom.reset') return zoomReset();
+}
+
+function cycleTab(dir) {
+  const ids = [...tabs.keys()];
+  if (ids.length < 2) return;
+  const i = ids.indexOf(activeId);
+  selectTab(ids[(i + dir + ids.length) % ids.length], true);
+}
+function selectTabNumber(n) {
+  const ids = [...tabs.keys()];
+  if (!ids.length || !Number.isFinite(n) || n < 1) return;
+  const id = ids[Math.min(ids.length, n) - 1];
+  if (id !== undefined) selectTab(id, true);
+}
+
+function rememberClosed(rec) {
+  if (!rec) return;
+  const wc = rec.view && rec.view.webContents;
+  const url = (wc && wc.getURL()) || rec.url || '';
+  const entry = { url, title: rec.title || '', internal: rec.internal || null };
+  if (entry.internal !== 'donate' && !isWeb(url)) return;
+  closedTabs.push(entry);
+  if (closedTabs.length > MAX_CLOSED_TABS) closedTabs.splice(0, closedTabs.length - MAX_CLOSED_TABS);
+}
+function reopenClosedTab() {
+  const item = closedTabs.pop();
+  if (!item) return;
+  if (item.internal === 'donate') openDonateTab();
+  else if (isWeb(item.url)) createTab(item.url);
+}
+
+function toggleQuickTabs() {
+  if (quickTabsOpen) { closeOverlay(); activeWc()?.focus(); return; }
+  if (!win || win.isDestroyed()) return;
+  closeFind();
+  closeOverlay();
+  closeSuggest();
+  quickTabsOpen = true;
+  overlayOpen = true;
+  layout();
+  win.webContents.focus();
+  send('tabs:search');
+}
+
+// ---- find in page (native Chromium search; runs on the active tab only) ----
+function startFind(wc, text) {
+  if (!wc) return;
+  try { findState.req = wc.findInPage(text, { forward: true, findNext: true }); } catch { findState.req = 0; }
+}
+function openFind() {
+  if (!win || win.isDestroyed() || !activeWc()) return;
+  closeOverlay();
+  if (!findState.open) {
+    findState.open = true;
+    findState.query = '';
+    findState.matches = 0;
+    findState.active = 0;
+    findState.req = 0;
+    chromeH = BASE_CHROME_H + FIND_H;
+    layout();
+    win.webContents.focus();
+    send('find:open');
+  } else {
+    win.webContents.focus();
+    send('find:focus');
+  }
+}
+function closeFind(opts) {
+  const focusPage = !!(opts && opts.focusPage);
+  if (!findState.open) { if (focusPage) activeWc()?.focus(); return; }
+  const wc = activeWc();
+  findState.open = false;
+  findState.query = '';
+  findState.matches = 0;
+  findState.active = 0;
+  findState.req = 0;
+  if (wc) { try { wc.stopFindInPage(focusPage ? 'keepSelection' : 'clearSelection'); } catch { /* view closing */ } }
+  if (chromeH !== BASE_CHROME_H) { chromeH = BASE_CHROME_H; layout(); }
+  send('find:closed');
+  if (focusPage && wc) wc.focus();
+}
+function findSet(q) {
+  const wc = activeWc();
+  if (!findState.open || !wc) return;
+  const text = String(q == null ? '' : q).slice(0, 200);
+  findState.query = text;
+  findState.matches = 0;
+  findState.active = 0;
+  findState.req = 0;
+  if (!text) {
+    try { wc.stopFindInPage('clearSelection'); } catch { /* ignore */ }
+    sendFindResult(0, 0);
+    return;
+  }
+  startFind(wc, text);
+}
+function findStep(forward) {
+  const wc = activeWc();
+  if (!findState.open || !wc || !findState.query) return;
+  try { findState.req = wc.findInPage(findState.query, { forward: !!forward, findNext: false }); } catch { /* ignore */ }
+}
+
+// ---- per-site zoom ----
+function applyStoredZoom(wc, url) {
+  const key = zoom.originKey(url);
+  const factor = key && zoomMap[key] ? zoomMap[key] : 1;
+  try {
+    if (Math.abs(wc.getZoomFactor() - factor) > 0.001) wc.setZoomFactor(factor);
+  } catch { /* view gone */ }
+}
+function changeZoom(wc, factor) {
+  if (!wc) return;
+  const next = zoom.clamp(factor);
+  try { wc.setZoomFactor(next); } catch { return; }
+  const key = zoom.originKey(wc.getURL());
+  if (key) {
+    if (Math.abs(next - 1) < 0.001) delete zoomMap[key];
+    else zoomMap[key] = next;
+    zoomMap = zoom.sanitize(zoomMap);
+    writeJson('zoom.json', zoomMap);
+  }
+  pushState();
+}
+function zoomStep(direction) {
+  const wc = activeWc();
+  if (wc) changeZoom(wc, zoom.step(wc.getZoomFactor(), direction));
+}
+function zoomReset() {
+  const wc = activeWc();
+  if (wc) changeZoom(wc, 1);
 }
 
 function makeView(rec) {
@@ -278,8 +476,22 @@ function makeView(rec) {
   for (const ev of ['page-title-updated', 'did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading']) {
     wc.on(ev, pushState);
   }
-  wc.on('did-navigate', (_e, u) => { rec.url = u; recordHistory(u, wc.getTitle()); });
+  wc.on('did-navigate', (_e, u) => { rec.url = u; applyStoredZoom(wc, u); recordHistory(u, wc.getTitle()); });
   wc.on('did-navigate-in-page', (_e, u, isMain) => { if (isMain) rec.url = u; });
+  wc.on('dom-ready', () => { const u = wc.getURL(); if (!u.startsWith('data:')) applyStoredZoom(wc, u); });
+  wc.on('did-stop-loading', () => {
+    if (findState.open && findState.query && wc === activeWc()) startFind(wc, findState.query);
+  });
+  wc.on('found-in-page', (_e, result) => {
+    if (!findState.open || wc !== activeWc() || result.requestId !== findState.req) return;
+    findState.matches = Math.max(0, result.matches || 0);
+    findState.active = Math.max(0, result.activeMatchOrdinal || 0);
+    sendFindResult(findState.matches, findState.active);
+  });
+  wc.on('zoom-changed', (event, direction) => {
+    event.preventDefault();
+    changeZoom(wc, zoom.step(wc.getZoomFactor(), direction === 'in' ? 1 : -1));
+  });
   wc.on('page-title-updated', (_e, title) => { rec.title = title; updateHistoryTitle(wc.getURL(), title); });
   wc.on('did-fail-load', (_e, code, desc, failedUrl, isMainFrame) => {
     if (isMainFrame && code !== -3 && !failedUrl.startsWith('data:')) {
@@ -292,6 +504,7 @@ function makeView(rec) {
 }
 
 function createTab(url, internal) {
+  closeFind();
   closeOverlay();
   closeSuggest();
   const prev = tabs.get(activeId);
@@ -340,9 +553,11 @@ function sleepIdleTabs() {
   pushState();
 }
 
-function selectTab(id) {
+function selectTab(id, focusPage) {
   const rec = tabs.get(id);
   if (!rec) return;
+  const fromQuick = quickTabsOpen;
+  closeFind();
   closeOverlay();
   closeSuggest();
   const prev = tabs.get(activeId);
@@ -351,12 +566,15 @@ function selectTab(id) {
   rec.last = Date.now();
   wakeTab(rec);
   layout();
+  if (focusPage || fromQuick) rec.view?.webContents.focus();
   pushState();
 }
 
-function closeTab(id) {
+function closeTab(id, remember = true) {
   const rec = tabs.get(id);
   if (!rec) return;
+  if (remember) rememberClosed(rec);
+  if (id === activeId) closeFind();
   if (rec.view) { win.contentView.removeChildView(rec.view); rec.view.webContents.close(); }
   tabs.delete(id);
   if (tabs.size === 0) { createTab(); return; }
@@ -406,7 +624,6 @@ async function showSuggest(items, rect) {
 }
 
 function registerSuggestIpc() {
-  const fromToolbar = (e) => !!win && e.sender === win.webContents;
   ipcMain.handle('suggest:query', async (e, q, allowInline, rect) => {
     if (!fromToolbar(e)) return { items: [], inline: '' };
     const r = suggest(String(q).slice(0, 200), { visits: visitIndex, bookmarks, engineName: engineName(), allowInline: allowInline === true });
@@ -597,11 +814,25 @@ function registerIpc() {
   registerSuggestIpc();
   ipcMain.handle('tab:new', (_e, url) => createTab(url));
   ipcMain.handle('tab:close', (_e, id) => closeTab(id));
-  ipcMain.handle('tab:select', (_e, id) => selectTab(id));
+  ipcMain.handle('tab:select', (_e, id) => selectTab(id, quickTabsOpen));
+  ipcMain.handle('tabs:search-close', (e) => {
+    if (!fromToolbar(e)) return { ok: false };
+    if (quickTabsOpen) { closeOverlay(); activeWc()?.focus(); }
+    return { ok: true };
+  });
+  ipcMain.handle('find:set', (e, q) => { if (!fromToolbar(e)) return { ok: false }; findSet(q); return { ok: true }; });
+  ipcMain.handle('find:next', (e, back) => { if (!fromToolbar(e)) return { ok: false }; findStep(back !== true); return { ok: true }; });
+  ipcMain.handle('find:close', (e) => { if (!fromToolbar(e)) return { ok: false }; closeFind({ focusPage: true }); return { ok: true }; });
+  ipcMain.handle('zoom:reset', (e) => { if (!fromToolbar(e)) return { ok: false }; zoomReset(); return { ok: true }; });
+  ipcMain.handle('app:open-project', (e) => {
+    if (!fromToolbar(e)) return { ok: false };
+    shell.openExternal(PROJECT_URL);
+    return { ok: true };
+  });
   ipcMain.handle('nav:go', (_e, input) => { closeSuggest(); closeOverlay(); layout(); active()?.webContents.loadURL(normalize(input)); });
   ipcMain.handle('nav:search', (_e, q) => { closeSuggest(); closeOverlay(); layout(); active()?.webContents.loadURL(searchTemplate().replace('%s', encodeURIComponent(String(q)))); });
-  ipcMain.handle('nav:back', () => { const h = active()?.webContents.navigationHistory; if (h?.canGoBack()) h.goBack(); });
-  ipcMain.handle('nav:forward', () => { const h = active()?.webContents.navigationHistory; if (h?.canGoForward()) h.goForward(); });
+  ipcMain.handle('nav:back', () => goBack(activeWc()));
+  ipcMain.handle('nav:forward', () => goForward(activeWc()));
   ipcMain.handle('nav:reload', () => { active()?.webContents.reload(); });
   ipcMain.handle('state:get', () => snapshot());
   ipcMain.handle('settings:set', (e, x) => {
@@ -615,7 +846,11 @@ function registerIpc() {
     pushState();
     return { ok: true };
   });
-  ipcMain.handle('ui:overlay', (_e, open) => { overlayOpen = !!open; layout(); });
+  ipcMain.handle('ui:overlay', (_e, open) => {
+    if (open) closeFind();
+    overlayOpen = !!open;
+    layout();
+  });
 
   ipcMain.handle('bm:toggle', () => toggleBookmark());
   ipcMain.handle('bm:remove', (_e, url) => {
@@ -677,7 +912,7 @@ function registerIpc() {
   });
   ipcMain.handle('donate:info', (e) => {
     if (!donateViews.has(e.sender.id)) return { ok: false, coins: [] };
-    return { ok: true, coins: donations, version: app.getVersion(), projectUrl: PROJECT_URL };
+    return { ok: true, coins: donations, version: APP_VERSION, projectUrl: PROJECT_URL };
   });
   ipcMain.handle('donate:copy', (e, text) => {
     if (!donateViews.has(e.sender.id)) return { ok: false };
@@ -689,7 +924,7 @@ function registerIpc() {
   ipcMain.handle('donate:start-browsing', (e) => {
     const rec = [...tabs.values()].find((r) => r.view && r.view.webContents === e.sender);
     if (!rec) return { ok: false };
-    closeTab(rec.id); // closing the last tab opens a fresh new tab for you
+    closeTab(rec.id, false); // closing the last tab opens a fresh new tab for you
     return { ok: true };
   });
 }
@@ -735,6 +970,7 @@ app.whenReady().then(async () => {
   const saved = readObj('settings.json', {});
   if (typeof saved.engine === 'string' && (saved.engine === 'custom' || ENGINES[saved.engine])) settings.engine = saved.engine;
   if (validTemplate(saved.custom)) settings.custom = saved.custom;
+  zoomMap = zoom.sanitize(readObj('zoom.json', {}));
   bookmarks = readJson('bookmarks.json', []);
   history = readJson('history.json', []);
   rebuildIndex();

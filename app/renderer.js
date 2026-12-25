@@ -1,6 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
-const SECTIONS = ['bookmarks', 'history', 'downloads', 'passwords', 'settings'];
+const SECTIONS = ['bookmarks', 'history', 'downloads', 'passwords', 'settings', 'about'];
 let state = null;
 let urlFocused = false;
 let panelOpen = false;
@@ -8,6 +8,8 @@ let section = 'bookmarks';
 let histTimer = null;
 let pwEntries = [];
 let saveAfterUnlock = false;
+let tabSearchOpen = false;
+let tabSearchSel = 0;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -225,6 +227,11 @@ function render(s) {
   $('fwd').disabled = !cur || !cur.canForward;
   $('star').textContent = s.bookmarked ? '★' : '☆';
   $('star').className = s.bookmarked ? 'on' : '';
+  const zoomPct = s.zoom || 100;
+  $('zoomBtn').hidden = zoomPct === 100;
+  $('zoomBtn').textContent = zoomPct + '%';
+  $('aboutVersion').textContent = s.version ? 'v' + s.version : '';
+  if (tabSearchOpen) renderTabSearch();
   const busy = s.downloads.filter((d) => d.state === 'progressing').length;
   $('dlBtn').textContent = busy ? `⬇ ${busy}` : '⬇';
   $('dlBtn').className = busy ? 'busy' : '';
@@ -377,12 +384,133 @@ $('saveSearch').onclick = async () => {
   $('setMsg').textContent = r.ok ? 'Saved. New tabs and the address bar use it now.' : r.error;
 };
 
+$('zoomBtn').onclick = () => window.api.resetZoom();
+$('openProject').onclick = () => window.api.openProject();
+
+/* ---------- find in page ---------- */
+const findInput = $('findInput');
+findInput.addEventListener('input', () => {
+  $('findCount').textContent = '';
+  window.api.findSet(findInput.value);
+});
+findInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (findInput.value) window.api.findNext(e.shiftKey);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    window.api.findClose();
+  }
+});
+$('findNext').onclick = () => { if (findInput.value) window.api.findNext(false); };
+$('findPrev').onclick = () => { if (findInput.value) window.api.findNext(true); };
+$('findClose').onclick = () => window.api.findClose();
+function openFindBar() {
+  $('findbar').hidden = false;
+  $('findCount').textContent = '';
+  findInput.value = '';
+  findInput.focus();
+}
+function focusFindBar() {
+  $('findbar').hidden = false;
+  findInput.focus();
+  findInput.select();
+}
+function closeFindBar() {
+  $('findbar').hidden = true;
+  findInput.value = '';
+  $('findCount').textContent = '';
+}
+function showFindResult(matches, active) {
+  if ($('findbar').hidden) return;
+  $('findCount').textContent = !findInput.value ? '' : matches > 0 ? `${active}/${matches}` : 'No matches';
+}
+
+/* ---------- quick tab switcher (Ctrl+Shift+A) ---------- */
+const tsq = $('tsq');
+function tabResults() {
+  if (!state) return [];
+  const terms = tsq.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return state.tabs.filter((t) => {
+    const hay = `${t.title} ${t.url}`.toLowerCase();
+    return terms.every((w) => hay.includes(w));
+  });
+}
+function updateTabSearchSel() {
+  const rows = [...$('tsList').querySelectorAll('.ts-row')];
+  rows.forEach((r, i) => r.classList.toggle('sel', i === tabSearchSel));
+  if (rows[tabSearchSel]) rows[tabSearchSel].scrollIntoView({ block: 'nearest' });
+}
+function renderTabSearch() {
+  if (!tabSearchOpen || !state) return;
+  const rows = tabResults();
+  if (tabSearchSel >= rows.length) tabSearchSel = Math.max(0, rows.length - 1);
+  const list = $('tsList');
+  list.textContent = '';
+  if (!rows.length) { list.append(el('div', 'ts-empty', 'No open tabs match.')); return; }
+  rows.forEach((t, i) => {
+    const r = el('div', 'ts-row' + (i === tabSearchSel ? ' sel' : ''));
+    r.append(el('span', 'ts-title', t.title || 'New tab'), el('span', 'ts-url', t.url || ''));
+    if (t.id === state.active) r.append(el('span', 'ts-tag', 'current'));
+    else if (t.sleeping) r.append(el('span', 'ts-tag', 'sleeping'));
+    r.onmouseenter = () => { if (tabSearchSel !== i) { tabSearchSel = i; updateTabSearchSel(); } };
+    r.onclick = () => window.api.selectTab(t.id);
+    list.append(r);
+  });
+  updateTabSearchSel();
+}
+function openTabSearch() {
+  tabSearchOpen = true;
+  tabSearchSel = 0;
+  tsq.value = '';
+  $('tabSearch').hidden = false;
+  closePanel(false);
+  renderTabSearch();
+  tsq.focus();
+}
+function hideTabSearch() {
+  tabSearchOpen = false;
+  $('tabSearch').hidden = true;
+  tsq.value = '';
+  $('tsList').textContent = '';
+}
+function closeTabSearch() {
+  if (!tabSearchOpen) return;
+  hideTabSearch();
+  window.api.quickTabsClose();
+}
+tsq.addEventListener('input', () => { tabSearchSel = 0; renderTabSearch(); });
+tsq.addEventListener('keydown', (e) => {
+  const rows = tabResults();
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (rows.length) { tabSearchSel = (tabSearchSel + 1) % rows.length; updateTabSearchSel(); }
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (rows.length) { tabSearchSel = (tabSearchSel - 1 + rows.length) % rows.length; updateTabSearchSel(); }
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const t = rows[tabSearchSel];
+    if (t) window.api.selectTab(t.id);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    closeTabSearch();
+  }
+});
+$('tabSearch').addEventListener('mousedown', (e) => { if (e.target === $('tabSearch')) { e.preventDefault(); closeTabSearch(); } });
+
 window.api.onCmd((c) => {
   if (c === 'suggest:done') { closeSuggest(); $('url').blur(); }
   else if (c === 'url:abandon') { if (urlFocused || sug.items.length) { closeSuggest(); $('url').blur(); urlFocused = false; restoreUrl(); } }
   else if (c === 'focus-url') $('url').focus();
   else if (c === 'panel:close') closePanel(false);
   else if (c.startsWith('panel:')) openPanel(c.slice(6));
+  else if (c === 'find:open') openFindBar();
+  else if (c === 'find:focus') focusFindBar();
+  else if (c === 'find:closed') closeFindBar();
+  else if (c === 'tabs:search') openTabSearch();
+  else if (c === 'tabs:search-close') hideTabSearch();
 });
+window.api.onFindResult((r) => showFindResult(r && r.matches, r && r.active));
 window.api.onState(render);
 window.api.getState().then(render);

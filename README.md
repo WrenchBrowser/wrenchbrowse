@@ -14,7 +14,12 @@
 WrenchBrowse is a small desktop browser for Windows 10 and 11 built on Electron and Chromium.
 It was started as a college project with one simple idea: a browser should just show you the web
 and stay out of your way. It ships with ad and tracker blocking on by default, a local encrypted
-password vault, sleeping background tabs and address-bar suggestions that never leave your PC.
+password vault, sleeping background tabs, address-bar suggestions that never leave your PC,
+find-in-page, per-site zoom and a keyboard-first tab switcher.
+
+You may also see it typed as **WrenchBrowser** — it's the same browser and the same repository.
+
+WrenchBrowse is created and maintained by **slightlycrazyforyou on Discord (Owner)**.
 
 It is and always will be free. Donations are optional and never unlock anything — they just help
 keep the project going. See the [support section](#support-wrenchbrowse).
@@ -23,7 +28,7 @@ keep the project going. See the [support section](#support-wrenchbrowse).
 
 Grab the latest installer from the [Releases page](https://github.com/WrenchBrowser/wrenchbrowse/releases):
 
-- **File:** `WrenchBrowse-Setup-1.6.0.exe`
+- **File:** `WrenchBrowse-Setup-1.7.0.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
 - **Upgrades:** install over an older version — your bookmarks, history, settings and vault are kept
@@ -48,8 +53,19 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
   a dimmed tab to wake it. Tabs playing audio or still loading are never put to sleep.
 - **Local-only suggestions.** Address-bar suggestions and inline autocomplete are ranked from your
   own history and bookmarks, right on your machine. No keystroke is sent anywhere.
+- **Find in page.** Press Ctrl+F for a find bar with a live match count. Enter and Shift+Enter
+  (or F3 and Shift+F3) jump between matches; Esc closes it and leaves the page's selection in place.
+  It uses Chromium's built-in search on the active tab only — nothing is sent anywhere.
+- **Per-site zoom.** Ctrl+= and Ctrl+- (or Ctrl + mouse wheel) zoom the current site, Ctrl+0 resets
+  it to 100%, and a small toolbar badge shows the level and resets it on click. Levels are saved
+  per website in `%APPDATA%\WrenchBrowse\zoom.json`, so a site reopens at the size you chose.
+- **Keyboard-first tabs.** Ctrl+Shift+A opens a searchable switcher for your open tabs, Ctrl+Tab and
+  Ctrl+Shift+Tab cycle through them, Ctrl+1 to Ctrl+9 jump straight to a tab (9 is the last tab),
+  and Ctrl+Shift+T reopens the last closed tab (the last 20 are remembered while the app is open).
+- **Shortcuts & About panel.** Press F1 or choose **Shortcuts & About** in the side panel for a
+  full keyboard reference, the app version, a link to the source and the project credits.
 - **Minimal by design.** Tabs, an address bar, a bookmarks bar and a side panel with Bookmarks,
-  History, Downloads, Passwords and Settings. Nothing else until you open it.
+  History, Downloads, Passwords, Settings and Shortcuts & About. Nothing else until you open it.
 - **Search your way.** Brave Search, DuckDuckGo, Mojeek, Ecosia, Google, Bing — or plug in your own
   search URL with `%s` as the query placeholder.
 - **Bookmark import & export.** Back up your bookmarks to a plain JSON file and move them to any PC.
@@ -70,9 +86,10 @@ out of. The only network traffic the browser itself makes is:
    `%APPDATA%\WrenchBrowse\adblock-engine.bin`. No identifiers are sent.
 4. **Downloads you start** — saved to your Downloads folder.
 
-History, bookmarks, quick links, settings and the password vault are stored only on your PC in
-`%APPDATA%\WrenchBrowse`. Read the full [Privacy Policy](PRIVACY.md) for every file the app writes
-and every host it contacts.
+History, bookmarks, quick links, settings, per-site zoom levels and the password vault are stored
+only on your PC in `%APPDATA%\WrenchBrowse`. Find in page and the tab switcher are local UI features
+and make no network requests. Read the full [Privacy Policy](PRIVACY.md) for every file the app
+writes and every host it contacts.
 
 The project website in [`site/`](site/) makes **zero** third-party requests: fonts are self-hosted,
 there is no analytics, no CDN and no cookies, and a Content-Security-Policy blocks connections
@@ -83,6 +100,8 @@ outright.
 Hi, I'm Wrench. I'm in college and built WrenchBrowse as a project so people can have a browser
 they can truly trust. It is free now and always will be — donations are completely optional and
 never unlock anything; they just help me keep building it. Thank you for being here. ♥
+
+WrenchBrowse is created and maintained by **slightlycrazyforyou on Discord (Owner)**.
 
 The addresses below are also shown inside the app (in the **♥ Support WrenchBrowse** tab and side
 panel) and on the website. They are configured in [`app/donations.json`](app/donations.json).
@@ -129,7 +148,7 @@ your real `%APPDATA%\WrenchBrowse` data.
 
 ```powershell
 cd app
-npm run dist       # -> ../release/WrenchBrowse-Setup-1.6.0.exe
+npm run dist       # -> ../release/WrenchBrowse-Setup-1.7.0.exe
 ```
 
 The build is unsigned unless you configure a code-signing certificate for `electron-builder`.
@@ -153,11 +172,13 @@ WrenchBrowse/
 │  ├─ main.js                main process: windows, tabs, sessions, IPC, adblock init
 │  ├─ preload.js             toolbar API bridge (contextIsolation, sandboxed)
 │  ├─ page-preload.js        password-capture helper for web pages
-│  ├─ renderer.js / index.html  browser chrome: tabs, toolbar, side panel
+│  ├─ renderer.js / index.html  browser chrome: tabs, toolbar, find bar, tab switcher, side panel
 │  ├─ newtab.html            new tab page: clock, search, quick links
 │  ├─ donate.html/.js/-preload.js  local Support WrenchBrowse page
 │  ├─ vault.js               encrypted vault (scrypt + AES-256-GCM), CSV import, password generator
 │  ├─ suggest.js / suggest-* address-bar suggestions & inline autocomplete (local only)
+│  ├─ shortcuts.js           keyboard shortcut table (pure, unit tested)
+│  ├─ zoom.js                per-site zoom levels (pure, unit tested)
 │  ├─ donations.json         donation addresses shown in the app
 │  ├─ vendor/qrcode.js       vendored qrcode-generator 2.0.4 (MIT)
 │  ├─ build/                 app icon sources (svg, png, ico)
@@ -189,9 +210,15 @@ Contributions of every size are welcome — bug reports, ideas, docs fixes and p
 - [Request a feature](https://github.com/WrenchBrowser/wrenchbrowse/issues/new/choose)
 - [Report a security issue privately](SECURITY.md)
 
+## Credits
+
+- **Owner and maintainer:** slightlycrazyforyou on Discord (Owner) — ideas, code, design and
+  everything that keeps WrenchBrowse going.
+- Third-party components are credited in [License](#license) below and keep their own licenses.
+
 ## License
 
-[MIT](LICENSE) © 2026 Wrench
+[MIT](LICENSE) © 2026 Wrench — created and maintained by slightlycrazyforyou on Discord (Owner).
 
 Bundled third-party components keep their own licenses: `qrcode-generator` (MIT,
 `app/vendor/qrcode.LICENSE.txt`), the Inter font (SIL OFL 1.1, `site/assets/fonts/OFL.txt`), and the

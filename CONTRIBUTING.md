@@ -85,7 +85,7 @@ GitHub Actions on tags and pushes to `main`.
 1. Update the version in `app/package.json` and add a `CHANGELOG.md` entry.
 2. If the installer size or hash changed, update the download card and `site/index.html` (size and
    SHA-256) and `site/script.js` (`CONFIG.version`).
-3. Commit, then push a tag: `git tag v1.6.1 && git push origin v1.6.1`.
+3. Commit, then push a tag: `git tag v1.7.1 && git push origin v1.7.1`.
 4. The **Release** workflow builds the Windows installer, writes `SHA256SUMS.txt` and attaches both
    to the GitHub release for the tag.
 5. The **Deploy website** workflow publishes `site/` to GitHub Pages on every push to `main`.

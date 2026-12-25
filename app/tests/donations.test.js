@@ -94,6 +94,6 @@ test('the landing page loads no third-party resources', () => {
   assert.ok(!/@import/i.test(css));
   assert.ok(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b/.test(js));
   assert.ok(!/<script[^>]+src=["']https?:/i.test(html));
-  assert.ok(!/<link[^>]+href=["']https?:\/\/(?!github\.com)/i.test(html));
+  assert.ok(!/<link[^>]+href=["']https?:\/\/(?!(?:github\.com|wrenchbrowser\.github\.io\/wrenchbrowse\/))/i.test(html));
   assert.ok(!/fonts\.googleapis|fonts\.gstatic|google-analytics|googletagmanager|cdn\./i.test(combined));
 });

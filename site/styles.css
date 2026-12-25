@@ -798,6 +798,14 @@ code {
   color: var(--text-muted);
   opacity: 0.8;
 }
+.footer__credit {
+  flex-basis: 100%;
+  margin-top: 2px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.footer__credit strong { color: var(--text); font-weight: 600; }
+.footer__credit a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 
 .page-404 { min-height: 70vh; display: grid; place-items: center; padding-top: 40px; }
 .page-404 .hero__actions { margin-top: 26px; }
