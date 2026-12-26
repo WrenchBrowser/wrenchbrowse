@@ -29,10 +29,14 @@ test('site version, structured data and CSP stay in sync with the app version', 
   assert.ok(apks.length >= 2, 'expected static Android APK links on the landing page');
   assert.deepEqual([...new Set(apks)], [pkg.version], 'Android links must point at the current version');
   assert.ok(html.includes('WrenchBrowse-Android-' + pkg.version + '.apk'));
-  assert.match(html, /id="androidShaText">[0-9a-f]{64}<\/code>/, 'site must display a full lowercase SHA-256 for the Android APK');
   assert.match(html, /Android size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the Android APK size');
   // The displayed checksums must be real full SHA-256 values, not placeholders.
-  assert.match(html, /id="shaText">[0-9a-f]{64}<\/code>/, 'site must display a full lowercase SHA-256 checksum');
+  const winSha = html.match(/id="shaText">([0-9a-f]{64})<\/code>/);
+  const apkSha = html.match(/id="androidShaText">([0-9a-f]{64})<\/code>/);
+  assert.ok(winSha, 'site must display a full lowercase SHA-256 checksum for the Windows installer');
+  assert.ok(apkSha, 'site must display a full lowercase SHA-256 for the Android APK');
+  assert.ok(!/^0+$/.test(winSha[1]), 'Windows installer SHA-256 must be a real checksum, not a placeholder');
+  assert.ok(!/^0+$/.test(apkSha[1]), 'Android APK SHA-256 must be a real checksum, not a placeholder');
   assert.match(html, /<dd>117 MB<\/dd>|Size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the installer size');
 
   const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
