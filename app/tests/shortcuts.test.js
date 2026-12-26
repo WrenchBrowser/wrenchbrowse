@@ -19,6 +19,7 @@ test('existing browser shortcuts keep working', () => {
 
 test('new tab and window-management shortcuts', () => {
   assert.equal(commandFor(key('T', { control: true, shift: true })), 'tab.reopen');
+  assert.equal(commandFor(key('N', { control: true, shift: true })), 'tab.private');
   assert.equal(commandFor(key('A', { control: true, shift: true })), 'tabs.search');
   assert.equal(commandFor(key('Tab', { control: true })), 'tab.next');
   assert.equal(commandFor(key('Tab', { control: true, shift: true })), 'tab.prev');
@@ -67,5 +68,6 @@ test('repeatable commands are only zoom and find steps', () => {
   assert.equal(isRepeatable('zoom.in'), true);
   assert.equal(isRepeatable('find.next'), true);
   assert.equal(isRepeatable('tab.new'), false);
+  assert.equal(isRepeatable('tab.private'), false);
   assert.equal(isRepeatable('tab.close'), false);
 });

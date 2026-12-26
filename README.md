@@ -5,17 +5,18 @@
 <h1 align="center">WrenchBrowse</h1>
 
 <p align="center">
-  A free, open-source, tracker-free desktop browser for Windows.<br />
+  A free, open-source, tracker-free browser for Windows and Android.<br />
   No telemetry. No ads. No accounts. No trackers. Free forever.
 </p>
 
 ---
 
-WrenchBrowse is a small desktop browser for Windows 10 and 11 built on Electron and Chromium.
-It was started as a college project with one simple idea: a browser should just show you the web
-and stay out of your way. It ships with ad and tracker blocking on by default, a local encrypted
-password vault, sleeping background tabs, address-bar suggestions that never leave your PC,
-find-in-page, per-site zoom and a keyboard-first tab switcher.
+WrenchBrowse is a small browser for Windows 10 and 11 built on Electron and Chromium, plus a native
+Kotlin app for Android 10+ built on Android's WebView. It was started as a college project with one
+simple idea: a browser should just show you the web and stay out of your way. It ships with ad and
+tracker blocking on by default, private tabs on Windows, a local encrypted password vault, sleeping
+background tabs, address-bar suggestions that never leave your device, find-in-page, per-site zoom
+and a keyboard-first tab switcher.
 
 You may also see it typed as **WrenchBrowser** — it's the same browser and the same repository.
 
@@ -26,9 +27,11 @@ keep the project going. See the [support section](#support-wrenchbrowse).
 
 ## Download
 
-Grab the latest installer from the [Releases page](https://github.com/WrenchBrowser/wrenchbrowse/releases):
+Grab the latest installer or APK from the [Releases page](https://github.com/WrenchBrowser/wrenchbrowse/releases):
 
-- **File:** `WrenchBrowse-Setup-1.7.0.exe`
+**Windows**
+
+- **File:** `WrenchBrowse-Setup-1.8.0.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
 - **Upgrades:** install over an older version — your bookmarks, history, settings and vault are kept
@@ -38,6 +41,19 @@ The installer is **not code-signed** with a paid certificate yet, so Windows Sma
 "Windows protected your PC". Click **More info → Run anyway**, and check the SHA-256 hash shown on
 the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against the
 `SHA256SUMS.txt` attached to the release, or build it yourself from source (below).
+
+**Android**
+
+- **File:** `WrenchBrowse-Android-1.8.0.apk` (signed release build, about 3 MB)
+- **System:** Android 10 or newer (minSdk 29); ARM64 or x86-64 devices
+- **Install:** copy the APK to your phone or download it there, open it, and allow installs from
+  that browser or file manager when Android asks (Settings → Apps → Special access → Install unknown
+  apps). It is distributed on GitHub Releases for now; there is no Google Play listing.
+- **Package:** `com.wrenchbrowse.app`
+- **Upgrades:** install over an older version signed with the same key — tabs, history, bookmarks
+  and settings are kept. Android 1.8.0 does **not** have private/incognito tabs (WebView shares one
+  cookie jar); that is documented honestly on the About screen.
+- **No permissions requested** beyond `INTERNET`.
 
 ## Features
 
@@ -62,6 +78,12 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Keyboard-first tabs.** Ctrl+Shift+A opens a searchable switcher for your open tabs, Ctrl+Tab and
   Ctrl+Shift+Tab cycle through them, Ctrl+1 to Ctrl+9 jump straight to a tab (9 is the last tab),
   and Ctrl+Shift+T reopens the last closed tab (the last 20 are remembered while the app is open).
+- **Private tabs (Windows).** Press Ctrl+Shift+N or click the 🕶 button in the tab strip. Private
+  tabs use a separate in-memory session that is shared only with other private tabs. They don't
+  write to history, don't offer to save passwords, aren't remembered for reopen and don't read or
+  save per-site zoom. Closing the last private tab — or quitting the app — wipes its cookies,
+  cache, auth cache and site storage. Downloads you start are still saved to your Downloads folder,
+  and bookmarks you choose to save are kept.
 - **Shortcuts & About panel.** Press F1 or choose **Shortcuts & About** in the side panel for a
   full keyboard reference, the app version, a link to the source and the project credits.
 - **Minimal by design.** Tabs, an address bar, a bookmarks bar and a side panel with Bookmarks,
@@ -74,21 +96,51 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **No tracking of any kind.** No analytics, no telemetry, no crash reporting, no ads, no sponsored
   tiles, no accounts and no auto-update pings.
 
+## WrenchBrowse for Android
+
+WrenchBrowse for Android 10+ is a plain, multi-tab WebView browser written in Kotlin with standard
+Android views — no AndroidX, no Compose, no trackers, no accounts and no ads.
+
+- **Real tabs.** Open tabs from the menu or the tab switcher, switch between them, close them, and
+  reopen the most recently closed tab.
+- **Ad and tracker blocking on by default.** A bundled blocklist of 91,974 domains (StevenBlack
+  unified hosts, MIT licensed) is loaded into memory at startup and blocks matching subresources
+  with an empty `204` response. The main page you navigate to is never blocked. The blocklist ships
+  inside the APK, so nothing is downloaded at runtime.
+- **Support WrenchBrowse opens on every launch.** The screen reads donation addresses from the
+  bundled `app/donations.json` (copied into assets at build time) and makes **zero network
+  requests**. A wallet app is opened only when you tap an address.
+- **History, bookmarks and local suggestions.** Stored in a local SQLite database (`sites.db`);
+  address-bar suggestions are ranked on-device. Nothing is sent anywhere while you type.
+- **Everyday tools.** Find in page, per-site zoom (local only), desktop site toggle, downloads,
+  file chooser, fullscreen video, cookies toggle, clear browsing data, six search engines plus a
+  custom URL.
+- **Privacy hardening.** Google Safe Browsing is disabled in the WebView, permission requests
+  (camera, microphone, geolocation, …) are denied, and the user agent is stripped of the `wv` and
+  `Version/4.0` WebView markers and appends `WrenchBrowse/<version>`.
+- **Owner credit.** The About and Support screens show **slightlycrazyforyou on Discord (Owner)**.
+- **Not included yet:** private/incognito tabs. Android WebView shares a single cookie jar across
+  tabs, so 1.8.0 honestly says so on the About screen instead of pretending otherwise.
+
 ## Privacy
 
 WrenchBrowse does not collect or transmit any usage data. There is no analytics and nothing to opt
-out of. The only network traffic the browser itself makes is:
+out of. The only network traffic the desktop browser itself makes is:
 
 1. **Websites you open** — the normal requests a browser makes on your behalf.
 2. **Your searches** — sent to the search engine you selected.
-3. **Ad & tracker filter lists** — fetched on first run from
+3. **Ad & tracker filter lists (Windows only)** — fetched on first run from
    `raw.githubusercontent.com/ghostery/adblocker` and refreshed weekly; a cached copy lives in
-   `%APPDATA%\WrenchBrowse\adblock-engine.bin`. No identifiers are sent.
-4. **Downloads you start** — saved to your Downloads folder.
+   `%APPDATA%\WrenchBrowse\adblock-engine.bin`. No identifiers are sent. The Android blocklist is
+   bundled in the APK instead.
+4. **Downloads you start** — saved to your Downloads folder (or the device's Downloads folder on
+   Android).
 
 History, bookmarks, quick links, settings, per-site zoom levels and the password vault are stored
-only on your PC in `%APPDATA%\WrenchBrowse`. Find in page and the tab switcher are local UI features
-and make no network requests. Read the full [Privacy Policy](PRIVACY.md) for every file the app
+only on your PC in `%APPDATA%\WrenchBrowse`; on Android, history and bookmarks stay in the app's
+private storage and settings in its private SharedPreferences (there is no vault and no cloud
+sync). Find in page and the tab switcher are local UI features and make no network requests.
+Read the full [Privacy Policy](PRIVACY.md) for every file the app
 writes and every host it contacts.
 
 The project website in [`site/`](site/) makes **zero** third-party requests: fonts are self-hosted,
@@ -148,10 +200,41 @@ your real `%APPDATA%\WrenchBrowse` data.
 
 ```powershell
 cd app
-npm run dist       # -> ../release/WrenchBrowse-Setup-1.7.0.exe
+npm run dist       # -> ../release/WrenchBrowse-Setup-1.8.0.exe
 ```
 
 The build is unsigned unless you configure a code-signing certificate for `electron-builder`.
+
+### Build the Android app
+
+Requirements: JDK 17, Android SDK with platform 35 and build-tools 35.0.0, and Gradle 8.9 (the
+wrapper in `android/` downloads it for you).
+
+```powershell
+cd android
+./gradlew.bat testDebugUnitTest      # unit tests (blocklist + URL/search helpers)
+./gradlew.bat assembleDebug          # debug APK with package id com.wrenchbrowse.app.debug
+./gradlew.bat assembleRelease        # signed release APK, needs the signing env vars below
+```
+
+Release signing reads four environment variables so no secret is ever committed:
+
+| Variable | Meaning |
+| --- | --- |
+| `WB_KEYSTORE_PATH` | Path to the release keystore (`.jks`) |
+| `WB_KEYSTORE_PASSWORD` | Keystore password |
+| `WB_KEY_PASSWORD` | Key password (same as the keystore password for the PKCS12 key) |
+| `WB_KEY_ALIAS` | Key alias (for the project keystore: `wrenchbrowse`) |
+
+GitHub Actions supplies these from repository secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` and `ANDROID_KEY_ALIAS`; the release workflow
+decodes the base64 keystore into the runner's temp directory, builds
+`WrenchBrowse-Android-<version>.apk` and verifies it with `apksigner`.
+
+The blocklist in `android/app/src/main/assets/blocklist.txt` is the StevenBlack unified hosts file
+(`blocklist.LICENSE.txt` next to it holds the MIT license). Donation addresses are copied from
+`app/donations.json` into the Android assets by the Gradle `syncDonationsAssets` task at build time,
+so there is still a single source of truth.
 
 ### Update donations
 
@@ -183,9 +266,14 @@ WrenchBrowse/
 │  ├─ vendor/qrcode.js       vendored qrcode-generator 2.0.4 (MIT)
 │  ├─ build/                 app icon sources (svg, png, ico)
 │  └─ tests/                 node:test unit tests + Electron smoke test
+├─ android/                  native Kotlin Android app (Gradle project)
+│  ├─ app/src/main/java/com/wrenchbrowse/app/  MainActivity, SupportActivity, history/bookmarks/settings
+│  ├─ app/src/main/assets/   bundled blocklist + license, donations.json copied at build time
+│  ├─ app/src/test/          JUnit tests for blocklist and URL/search helpers
+│  └─ build.gradle.kts · settings.gradle.kts · gradle/  Android build configuration
 ├─ site/                     static landing page, ready for GitHub Pages (zero trackers)
 ├─ scripts/                  sync-donations.mjs, vendor-qr.mjs
-├─ release/                  built installer + SHA256SUMS.txt (not committed normally)
+├─ release/                  built installer + APK + SHA256SUMS.txt (not committed normally)
 ├─ .github/                  CI, release and Pages workflows, issue/PR templates
 ├─ README.md · LICENSE · CHANGELOG.md · CONTRIBUTING.md · SECURITY.md · PRIVACY.md
 ```
@@ -194,11 +282,14 @@ WrenchBrowse/
 
 - [Electron](https://www.electronjs.org/) 45 (Chromium) for rendering and sandboxed web content
 - [`@ghostery/adblocker-electron`](https://github.com/ghostery/adblocker) for network-level ad and
-  tracker blocking
+  tracker blocking on Windows
+- **Android:** Kotlin 2.0.21, Android Gradle Plugin 8.7.3, Android WebView, minSdk 29,
+  compileSdk 35, targetSdk 34, standard Android views (no AndroidX, no Compose); JUnit tests
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) for offline QR codes
 - [Inter](https://rsms.me/inter/) (SIL OFL 1.1, self-hosted) on the website
-- Plain HTML, CSS and JavaScript for the app UI and the website — no framework, no build step
-- Node's built-in `crypto` for the vault and password generator; `node:test` for tests
+- Plain HTML, CSS and JavaScript for the Windows UI and the website — no framework, no build step
+- Node's built-in `crypto` for the vault and password generator; `node:test` for desktop tests
+- StevenBlack unified hosts blocklist (MIT) bundled in the Android APK
 
 ## Contributing
 

@@ -44,15 +44,21 @@ function renderTabs(s) {
   const tabsEl = $('tabs');
   tabsEl.textContent = '';
   for (const t of s.tabs) {
-    const e = el('div', 'tab' + (t.id === s.active ? ' on' : '') + (t.sleeping ? ' zz' : ''));
-    if (t.sleeping) e.title = 'Sleeping to save memory. Click to wake it.';
+    const e = el('div', 'tab' + (t.id === s.active ? ' on' : '') + (t.sleeping ? ' zz' : '') + (t.private ? ' pv' : ''));
+    if (t.private) e.title = 'Private tab — no history is saved, and cookies, cache and site data are wiped when the last private tab closes.';
+    else if (t.sleeping) e.title = 'Sleeping to save memory. Click to wake it.';
     const x = el('b', '', '×');
     x.onclick = (ev) => { ev.stopPropagation(); window.api.closeTab(t.id); };
     e.onclick = () => window.api.selectTab(t.id);
-    e.append(el('span', '', (t.loading ? '… ' : '') + t.title), x);
+    e.append(el('span', '', (t.loading ? '… ' : '') + (t.private ? '🕶 ' : '') + t.title), x);
     tabsEl.append(e);
   }
   tabsEl.append(btn('+', () => window.api.newTab()));
+  const pv = btn('🕶', () => window.api.newPrivateTab());
+  pv.className = 'pvadd';
+  pv.title = 'New private tab (Ctrl+Shift+N)';
+  pv.setAttribute('aria-label', 'New private tab');
+  tabsEl.append(pv);
 }
 
 function renderBar(s) {
@@ -223,6 +229,11 @@ function render(s) {
   renderBar(s);
   const cur = s.tabs.find((t) => t.id === s.active);
   if (cur && !urlFocused) $('url').value = /^(data|file):/.test(cur.url) ? '' : cur.url;
+  const priv = !!(cur && cur.private);
+  document.body.classList.toggle('private', priv);
+  $('privateBadge').hidden = !priv;
+  $('url').placeholder = priv ? 'Search privately or enter address' : 'Search or enter address';
+  document.title = priv ? 'Private — WrenchBrowse' : 'WrenchBrowse';
   $('back').disabled = !cur || !cur.canBack;
   $('fwd').disabled = !cur || !cur.canForward;
   $('star').textContent = s.bookmarked ? '★' : '☆';
@@ -450,7 +461,8 @@ function renderTabSearch() {
   if (!rows.length) { list.append(el('div', 'ts-empty', 'No open tabs match.')); return; }
   rows.forEach((t, i) => {
     const r = el('div', 'ts-row' + (i === tabSearchSel ? ' sel' : ''));
-    r.append(el('span', 'ts-title', t.title || 'New tab'), el('span', 'ts-url', t.url || ''));
+    r.append(el('span', 'ts-title', (t.private ? '🕶 ' : '') + (t.title || 'New tab')), el('span', 'ts-url', t.url || ''));
+    if (t.private) r.append(el('span', 'ts-tag', 'private'));
     if (t.id === state.active) r.append(el('span', 'ts-tag', 'current'));
     else if (t.sleeping) r.append(el('span', 'ts-tag', 'sleeping'));
     r.onmouseenter = () => { if (tabSearchSel !== i) { tabSearchSel = i; updateTabSearchSel(); } };

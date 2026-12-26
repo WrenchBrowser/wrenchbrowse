@@ -14,12 +14,22 @@ npm-debug.log*
 .cache/
 .eslintcache
 
+# Android build output and local machine config
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+
 # Local app data / secrets
 .env
 .env.*
 *.pem
 *.pfx
 *.key
+*.jks
+*.keystore
 vault.json
 
 # Editors & OS

@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self' 'sha256-cHWmBBbq9EtkQDMDXuenlI5aEqUX8ErALQz6HvTPHFM='; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self' 'sha256-xJo6FOs34Ki4XB0LO8gVrweoEHz6Pw5xMndL6pjqz2k='; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'" />
   <title>WrenchBrowse (WrenchBrowser) — Fast. Private. Free forever.</title>
-  <meta name="description" content="WrenchBrowse (also typed WrenchBrowser) is a free, open-source desktop browser for Windows built for speed, privacy and calm. No trackers, no telemetry, no accounts — ever." />
-  <meta name="keywords" content="WrenchBrowse, WrenchBrowser, WrenchBrowser download, Wrench Browse, open source browser, privacy browser, Windows browser, tracker-free browser, ad blocker, find in page, per-site zoom" />
+  <meta name="description" content="WrenchBrowse (also typed WrenchBrowser) is a free, open-source, tracker-free browser for Windows and Android built for speed, privacy and calm. No trackers, no telemetry, no accounts — ever." />
+  <meta name="keywords" content="WrenchBrowse, WrenchBrowser, WrenchBrowser download, Wrench Browse, open source browser, privacy browser, Windows browser, Android browser, tracker-free browser, ad blocker, private tabs, incognito, find in page, per-site zoom" />
   <meta name="theme-color" content="#171622" />
   <meta name="color-scheme" content="dark" />
   <link rel="canonical" href="https://wrenchbrowser.github.io/wrenchbrowse/" />
@@ -14,14 +14,14 @@
   <meta property="og:site_name" content="WrenchBrowse" />
   <meta property="og:url" content="https://wrenchbrowser.github.io/wrenchbrowse/" />
   <meta property="og:title" content="WrenchBrowse (WrenchBrowser) — The browser that stays out of your way" />
-  <meta property="og:description" content="Free, open-source, tracker-free desktop browser for Windows. No telemetry, no ads, no accounts." />
+  <meta property="og:description" content="Free, open-source, tracker-free browser for Windows and Android. No telemetry, no ads, no accounts." />
   <meta property="og:image" content="https://wrenchbrowser.github.io/wrenchbrowse/assets/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="WrenchBrowse — free, open-source, tracker-free Windows browser" />
+  <meta property="og:image:alt" content="WrenchBrowse — free, open-source, tracker-free browser for Windows and Android" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="WrenchBrowse (WrenchBrowser) — Fast. Private. Free forever." />
-  <meta name="twitter:description" content="Free, open-source, tracker-free desktop browser for Windows. No telemetry, no ads, no accounts." />
+  <meta name="twitter:description" content="Free, open-source, tracker-free browser for Windows and Android. No telemetry, no ads, no accounts." />
   <meta name="twitter:image" content="https://wrenchbrowser.github.io/wrenchbrowse/assets/og-image.png" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
@@ -34,19 +34,19 @@
     "@type": "SoftwareApplication",
     "name": "WrenchBrowse",
     "alternateName": ["WrenchBrowser", "Wrench Browse"],
-    "description": "WrenchBrowse is a free, open-source, tracker-free desktop browser for Windows with ad and tracker blocking, a local encrypted password vault, find-in-page, per-site zoom and a keyboard-first tab switcher. No telemetry, no ads, no accounts.",
+    "description": "WrenchBrowse is a free, open-source, tracker-free browser for Windows and Android with ad and tracker blocking, private tabs on Windows, a local encrypted password vault, find-in-page, per-site zoom and a keyboard-first tab switcher. No telemetry, no ads, no accounts.",
     "url": "https://wrenchbrowser.github.io/wrenchbrowse/",
     "downloadUrl": "https://github.com/WrenchBrowser/wrenchbrowse/releases/latest",
-    "releaseNotes": "https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.7.0",
+    "releaseNotes": "https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.8.0",
     "codeRepository": "https://github.com/WrenchBrowser/wrenchbrowse",
     "sameAs": ["https://github.com/WrenchBrowser/wrenchbrowse", "https://wrenchbrowser.github.io/wrenchbrowse/"],
     "applicationCategory": "BrowserApplication",
     "applicationSubCategory": "Web Browser",
-    "operatingSystem": "Windows 10, Windows 11",
-    "processorRequirements": "64-bit x64",
-    "softwareVersion": "1.7.0",
+    "operatingSystem": "Windows 10, Windows 11, Android 10+",
+    "processorRequirements": "64-bit x64 on Windows; ARM64 or x86-64 on Android",
+    "softwareVersion": "1.8.0",
     "datePublished": "2026-12-24",
-    "dateModified": "2026-12-25",
+    "dateModified": "2026-12-26",
     "license": "https://github.com/WrenchBrowser/wrenchbrowse/blob/main/LICENSE",
     "isAccessibleForFree": true,
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -54,7 +54,9 @@
     "publisher": { "@type": "Organization", "name": "WrenchBrowse", "url": "https://wrenchbrowser.github.io/wrenchbrowse/" },
     "featureList": [
       "Ad and tracker blocking enabled by default",
-      "Local encrypted password vault (AES-256-GCM with scrypt)",
+      "Private tabs on Windows with an in-memory session wiped when the last private tab closes",
+      "Android app with multiple tabs, history, bookmarks and a bundled host blocklist",
+      "Local encrypted password vault on Windows (AES-256-GCM with scrypt)",
       "Find in page with match counter",
       "Per-site persistent zoom",
       "Searchable quick tab switcher",
@@ -96,21 +98,27 @@
     <section class="hero">
       <div class="hero__glow" aria-hidden="true"></div>
       <div class="container hero__inner">
-        <span class="pill reveal">v1.7.0 &middot; Free &amp; open source &middot; Windows 10/11</span>
+        <span class="pill reveal">v1.8.0 &middot; Free &amp; open source &middot; Windows 10/11 &amp; Android 10+</span>
         <h1 class="hero__title reveal">
           The browser that stays<br />
           <span class="grad">out of your way.</span>
         </h1>
         <p class="hero__sub reveal">
-          WrenchBrowse is a desktop browser built for speed, privacy and calm.
+          WrenchBrowse is a browser for Windows and Android built for speed, privacy and calm.
           No trackers. No telemetry. No ads. No account. Just the web — and nothing watching you read it.
         </p>
         <div class="hero__actions reveal">
-          <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.7.0.exe" data-download>
+          <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.8.0.exe" data-download>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/>
             </svg>
             Download for Windows
+          </a>
+          <a class="btn btn--ghost" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.8.0.apk" data-android>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>
+            </svg>
+            Download for Android (APK)
           </a>
           <a class="btn btn--ghost" href="https://github.com/WrenchBrowser/wrenchbrowse" target="_blank" rel="noopener noreferrer">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
@@ -119,7 +127,7 @@
             View source on GitHub
           </a>
         </div>
-        <p class="hero__meta reveal">117 MB installer &middot; MIT license &middot; No telemetry &middot; No trackers &middot; No account</p>
+        <p class="hero__meta reveal">117 MB Windows installer &middot; 3 MB Android APK &middot; MIT license &middot; No telemetry &middot; No trackers &middot; No account</p>
 
         <!-- Real UI preview, drawn in HTML/CSS so the page loads zero screenshots or third-party assets -->
         <figure class="mock reveal" aria-label="Preview of the WrenchBrowse new tab page">
@@ -198,10 +206,11 @@
             <ul class="ticks">
               <li><strong>Websites you open</strong> — the same requests any browser makes for you.</li>
               <li><strong>Your searches</strong> — sent to the search engine you picked (Brave, DuckDuckGo, Mojeek, Ecosia, Google, Bing or a custom one).</li>
-              <li><strong>Ad &amp; tracker filter lists</strong> — downloaded once from GitHub (<code>raw.githubusercontent.com</code>) and refreshed weekly. No identifiers are sent.</li>
+              <li><strong>Ad &amp; tracker filter lists (Windows)</strong> — downloaded once from GitHub (<code>raw.githubusercontent.com</code>) and refreshed weekly. No identifiers are sent. On Android the blocklist is bundled inside the app, so nothing is downloaded at runtime.</li>
               <li><strong>Downloads you start</strong> — saved straight to your Downloads folder.</li>
+              <li><strong>Nothing else</strong> — Android skips Google Safe Browsing lookups too; the Support WrenchBrowse screen makes zero network requests on both platforms.</li>
             </ul>
-            <p class="panel__foot">That's the whole list. History, bookmarks, quick links and the password vault live only on your PC.</p>
+            <p class="panel__foot">That's the whole list. History, bookmarks, quick links, password vault (Windows) and settings live only on your device.</p>
           </article>
         </div>
       </div>
@@ -270,11 +279,31 @@
             <p>Every line of WrenchBrowse is public under the MIT license. The interface is plain HTML, CSS and JavaScript — no framework maze, no minified mystery. Read it, audit it, fork it, improve it.</p>
             <span class="card__stat">MIT license</span>
           </article>
+
+          <article class="card reveal">
+            <div class="card__icon card__icon--private" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18"/><path d="M5 11l1-5h12l1 5"/><circle cx="7.5" cy="14.5" r="2.5"/><circle cx="16.5" cy="14.5" r="2.5"/><path d="M10 14.5h4"/></svg>
+            </div>
+            <h3>Private tabs on Windows</h3>
+            <p>Press Ctrl+Shift+N or click the 🕶 button for a private tab. Private tabs don't save history, skip password-save prompts and don't store zoom levels. They share one in-memory session, and closing the last private tab wipes its cookies, cache and site data.</p>
+            <span class="card__stat">History, cookies &amp; site data wiped</span>
+          </article>
+
+          <article class="card reveal">
+            <div class="card__icon card__icon--fast" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+            </div>
+            <h3>A real Android browser</h3>
+            <p>WrenchBrowse for Android 10+ is a proper multi-tab browser built in Kotlin on Android's WebView. Tabs, bookmarks, history, local suggestions, find in page, per-site zoom, desktop site, downloads and a bundled 91,974-domain ad/tracker blocklist — with no Google Safe Browsing lookups.</p>
+            <span class="card__stat">APK on GitHub Releases</span>
+          </article>
         </div>
 
         <ul class="mini-list reveal" aria-label="More built-in tools">
           <li><strong>Find in page &amp; per-site zoom</strong> Ctrl+F opens a live find bar with a match counter. Ctrl+= / Ctrl+- zoom each site, saved per website; Ctrl+0 resets it.</li>
           <li><strong>Keyboard-first tabs</strong> Ctrl+Shift+A opens a searchable tab switcher, Ctrl+Tab cycles tabs, Ctrl+1 to Ctrl+9 jump straight to one, and Ctrl+Shift+T reopens a closed tab.</li>
+          <li><strong>Private tabs (Windows)</strong> Ctrl+Shift+N opens a private tab that isn't saved to history. Cookies, cache and site data are wiped when the last private tab closes.</li>
+          <li><strong>WrenchBrowse for Android</strong> Multi-tab WebView browser with bundled ad blocking, local suggestions, find in page, per-site zoom and desktop site. Android 10+, APK from GitHub Releases.</li>
           <li><strong>Shortcuts &amp; About panel</strong> Press F1 for the full keyboard reference, app version and source link — plus the owner credit.</li>
           <li><strong>6 search engines + custom</strong> Brave, DuckDuckGo, Mojeek, Ecosia, Google, Bing — or your own OpenSearch-style URL.</li>
           <li><strong>Bookmark import &amp; export</strong> Back up your bookmarks to a plain JSON file and bring them to any PC.</li>
@@ -293,42 +322,54 @@
           <div class="download__copy">
             <span class="eyebrow">Download</span>
             <h2>Grab the wrench. Start browsing.</h2>
-            <p>WrenchBrowse 1.7.0 for Windows 10 and 11 (64-bit). Installs per-user — no admin rights needed — and adds Desktop and Start Menu shortcuts. Your bookmarks, history, zoom levels and vault are kept when you upgrade.</p>
+            <p>WrenchBrowse 1.8.0 for Windows 10 and 11 (64-bit) and Android 10+. The Windows installer installs per-user — no admin rights needed — and keeps your bookmarks, history, zoom levels and vault when you upgrade. The Android app ships as a signed APK you can sideload (allow installs from your browser or file manager when Android asks).</p>
             <div class="download__actions">
-              <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.7.0.exe" data-download>
+              <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.8.0.exe" data-download>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/>
                 </svg>
-                Download WrenchBrowse 1.7.0
+                Download WrenchBrowse 1.8.0
+              </a>
+              <a class="btn btn--ghost" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.8.0.apk" data-android>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>
+                </svg>
+                Download Android APK
               </a>
               <a class="btn btn--ghost" href="https://github.com/WrenchBrowser/wrenchbrowse/releases" target="_blank" rel="noopener noreferrer">All releases</a>
             </div>
             <p class="download__note">
-              <strong>Seeing a SmartScreen warning?</strong> The installer isn't code-signed with a paid certificate yet, so Windows shows "More info &rarr; Run anyway".
-              You can verify your download against the SHA-256 hash on the right and <a href="https://github.com/WrenchBrowser/wrenchbrowse" target="_blank" rel="noopener noreferrer">build it yourself from source</a>.
+              <strong>Seeing a SmartScreen warning?</strong> The Windows installer isn't code-signed with a paid certificate yet, so Windows shows "More info &rarr; Run anyway".
+              You can verify either download against its SHA-256 hash on the right and <a href="https://github.com/WrenchBrowser/wrenchbrowse" target="_blank" rel="noopener noreferrer">build it yourself from source</a>.
             </p>
           </div>
 
           <dl class="download__specs">
-            <div><dt>Version</dt><dd>1.7.0 <span class="tag tag--new">Latest</span></dd></div>
-            <div><dt>File</dt><dd><code>WrenchBrowse-Setup-1.7.0.exe</code></dd></div>
-            <div><dt>Size</dt><dd>117 MB</dd></div>
-            <div><dt>System</dt><dd>Windows 10 / 11 &middot; 64-bit</dd></div>
-            <div><dt>License</dt><dd>MIT &middot; free forever</dd></div>
+            <div><dt>Version</dt><dd>1.8.0 <span class="tag tag--new">Latest</span></dd></div>
+            <div><dt>Windows file</dt><dd><code>WrenchBrowse-Setup-1.8.0.exe</code></dd></div>
+            <div><dt>Windows size</dt><dd>117 MB</dd></div>
             <div class="specs__sha">
-              <dt>SHA-256</dt>
-              <dd><code class="sha" id="shaText">e555a688710a5821f60a8def26770c2538eabcb57663022515bf2a4c06008232</code><button class="copy-btn" type="button" data-copy-target="shaText" aria-label="Copy SHA-256 checksum">Copy</button></dd>
+              <dt>Win SHA-256</dt>
+              <dd><code class="sha" id="shaText">0000000000000000000000000000000000000000000000000000000000000000</code><button class="copy-btn" type="button" data-copy-target="shaText" aria-label="Copy Windows installer SHA-256 checksum">Copy</button></dd>
             </div>
+            <div><dt>Android file</dt><dd><code>WrenchBrowse-Android-1.8.0.apk</code></dd></div>
+            <div><dt>Android size</dt><dd>3 MB</dd></div>
+            <div class="specs__sha">
+              <dt>APK SHA-256</dt>
+              <dd><code class="sha" id="androidShaText">0000000000000000000000000000000000000000000000000000000000000000</code><button class="copy-btn" type="button" data-copy-target="androidShaText" aria-label="Copy Android APK SHA-256 checksum">Copy</button></dd>
+            </div>
+            <div><dt>System</dt><dd>Windows 10 / 11 &middot; 64-bit<br />Android 10+</dd></div>
+            <div><dt>License</dt><dd>MIT &middot; free forever</dd></div>
           </dl>
         </div>
 
         <div class="whats-new reveal">
-          <h3>New in 1.7.0</h3>
+          <h3>New in 1.8.0</h3>
           <ul class="ticks">
-            <li><strong>Find in page</strong> — Ctrl+F opens a find bar with a live match counter. Enter and Shift+Enter, or F3 and Shift+F3, jump between matches with no network requests.</li>
-            <li><strong>Per-site zoom</strong> — Ctrl+= and Ctrl+- (or Ctrl + mouse wheel) zoom each website, Ctrl+0 resets it, and a toolbar badge shows the level. Saved per site in <code>zoom.json</code> on your PC.</li>
-            <li><strong>Faster tab handling</strong> — Ctrl+Shift+A opens a searchable tab switcher, Ctrl+Tab cycles tabs, Ctrl+1–9 jump to a tab, and Ctrl+Shift+T reopens the last closed tab. Alt+←/→ navigate history.</li>
-            <li><strong>Shortcuts &amp; About panel</strong> — press F1 for the full keyboard reference, version and source link. WrenchBrowse is created and maintained by <strong>slightlycrazyforyou on Discord (Owner)</strong>.</li>
+            <li><strong>WrenchBrowse for Android</strong> — a real multi-tab browser for Android 10+ built in Kotlin on Android's WebView. Tab switcher, history, bookmarks, local address-bar suggestions, find in page, per-site zoom, desktop site, downloads and a bundled 91,974-domain ad/tracker blocklist. No Google Safe Browsing lookups, no telemetry, no accounts, no ads.</li>
+            <li><strong>Private tabs on Windows</strong> — press Ctrl+Shift+N or click the 🕶 button in the tab strip. Private tabs skip history, password-save prompts, closed-tab reopen and saved zoom, and use a separate in-memory session. Closing the last private tab (or quitting) wipes its cookies, cache and site data.</li>
+            <li><strong>Bundled blocklist on Android</strong> — the blocklist is shipped inside the APK, so ad and tracker blocking works offline and nothing is fetched at runtime. The Support WrenchBrowse screen still opens on every launch and makes zero network requests.</li>
+            <li><strong>Same privacy promises</strong> — no telemetry, no analytics, no ads, no accounts on either platform. WrenchBrowse is created and maintained by <strong>slightlycrazyforyou on Discord (Owner)</strong>.</li>
           </ul>
         </div>
       </div>

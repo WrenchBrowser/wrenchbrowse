@@ -24,7 +24,14 @@ test('site version, structured data and CSP stay in sync with the app version', 
   assert.deepEqual([...new Set(installers)], [pkg.version], 'installer links must point at the current version');
   assert.ok(html.includes(`Download WrenchBrowse ${pkg.version}`));
   assert.ok(html.includes(`New in ${pkg.version}`));
-  // The displayed checksum must be a real full SHA-256, not a placeholder.
+  // Android APK links, size and checksum are shown alongside the Windows installer.
+  const apks = [...html.matchAll(/WrenchBrowse-Android-(\d+\.\d+\.\d+)\.apk/g)].map((m) => m[1]);
+  assert.ok(apks.length >= 2, 'expected static Android APK links on the landing page');
+  assert.deepEqual([...new Set(apks)], [pkg.version], 'Android links must point at the current version');
+  assert.ok(html.includes('WrenchBrowse-Android-' + pkg.version + '.apk'));
+  assert.match(html, /id="androidShaText">[0-9a-f]{64}<\/code>/, 'site must display a full lowercase SHA-256 for the Android APK');
+  assert.match(html, /Android size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the Android APK size');
+  // The displayed checksums must be real full SHA-256 values, not placeholders.
   assert.match(html, /id="shaText">[0-9a-f]{64}<\/code>/, 'site must display a full lowercase SHA-256 checksum');
   assert.match(html, /<dd>117 MB<\/dd>|Size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the installer size');
 

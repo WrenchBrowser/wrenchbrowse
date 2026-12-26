@@ -31,6 +31,9 @@ const dataFile = (n) => path.join(app.getPath('userData'), n);
 
 let win = null;
 let ses = null;
+let privateSes = null; // in-memory session shared by the open private tabs; destroyed when the last one closes
+let privateSeq = 0;
+let blocker = null; // ad/tracker blocker, enabled on both the normal and the private session
 let nextId = 1;
 let nextDl = 1;
 let activeId = null;
@@ -69,6 +72,37 @@ const sendFindResult = (matches, active) => {
 const isWeb = (u) => /^https?:\/\//i.test(String(u));
 const APP_VERSION = require('./package.json').version;
 const fromToolbar = (e) => !!win && !win.isDestroyed() && !!e && e.sender === win.webContents;
+const stripElectronUA = (ua) => String(ua || '').replace(/\s*Electron\/\S+/i, '').replace(/\s*wrenchbrowse\/\S+/i, '');
+
+// ---- private tabs: a separate, non-persistent ("no persist: prefix") Electron session ----
+function ensurePrivateSession() {
+  if (privateSes) return privateSes;
+  const s = session.fromPartition(`wb-private-${Date.now()}-${++privateSeq}`);
+  s.setUserAgent(stripElectronUA(s.getUserAgent()));
+  s.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'fullscreen'));
+  attachDownloads(s);
+  if (blocker) { try { blocker.enableBlockingInSession(s); } catch { /* keep browsing without the blocker */ } }
+  privateSes = s;
+  return s;
+}
+function teardownPrivateSession() {
+  const s = privateSes;
+  privateSes = null;
+  if (!s) return;
+  try { s.clearStorageData(); } catch { /* ignore */ }
+  try { s.clearCache(); } catch { /* ignore */ }
+  try { s.clearAuthCache(); } catch { /* ignore */ }
+  try { s.clearHostResolverCache(); } catch { /* ignore */ }
+  try { s.closeAllConnections(); } catch { /* ignore */ }
+}
+function maybeTeardownPrivate() {
+  for (const r of tabs.values()) if (r.private) return;
+  teardownPrivateSession();
+}
+function isPrivateWc(wc) {
+  for (const r of tabs.values()) if (r.view && r.view.webContents === wc) return !!r.private;
+  return false;
+}
 
 // ---- donations: local config only, validated so the donate page can never render anything unexpected ----
 const DONATE_PAGE = path.join(__dirname, 'donate.html');
@@ -162,6 +196,7 @@ function snapshot() {
       return {
         id,
         sleeping: !r.view,
+        private: !!r.private,
         title: (wc ? wc.getTitle() : r.title) || (wc ? wc.getURL() : r.url) || 'New tab',
         url: wc ? wc.getURL() : r.url,
         loading: !!wc && wc.isLoading(),
@@ -305,6 +340,7 @@ function handleKey(event, input) {
 
 function runCommand(cmd) {
   if (cmd === 'tab.new') return createTab();
+  if (cmd === 'tab.private') return createPrivateTab();
   if (cmd === 'tab.close') return closeTab(activeId);
   if (cmd === 'tab.reopen') return reopenClosedTab();
   if (cmd === 'tab.next') return cycleTab(1);
@@ -341,7 +377,7 @@ function selectTabNumber(n) {
 }
 
 function rememberClosed(rec) {
-  if (!rec) return;
+  if (!rec || rec.private) return; // private tabs are never remembered
   const wc = rec.view && rec.view.webContents;
   const url = (wc && wc.getURL()) || rec.url || '';
   const entry = { url, title: rec.title || '', internal: rec.internal || null };
@@ -430,7 +466,8 @@ function findStep(forward) {
 // ---- per-site zoom ----
 function applyStoredZoom(wc, url) {
   const key = zoom.originKey(url);
-  const factor = key && zoomMap[key] ? zoomMap[key] : 1;
+  // Private tabs always start at 100% and never read or write the saved per-site zoom map.
+  const factor = !isPrivateWc(wc) && key && zoomMap[key] ? zoomMap[key] : 1;
   try {
     if (Math.abs(wc.getZoomFactor() - factor) > 0.001) wc.setZoomFactor(factor);
   } catch { /* view gone */ }
@@ -439,6 +476,7 @@ function changeZoom(wc, factor) {
   if (!wc) return;
   const next = zoom.clamp(factor);
   try { wc.setZoomFactor(next); } catch { return; }
+  if (isPrivateWc(wc)) { pushState(); return; }
   const key = zoom.originKey(wc.getURL());
   if (key) {
     if (Math.abs(next - 1) < 0.001) delete zoomMap[key];
@@ -461,7 +499,7 @@ function makeView(rec) {
   const isDonate = rec.internal === 'donate';
   const view = new WebContentsView({
     webPreferences: {
-      session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false,
+      session: rec.private ? ensurePrivateSession() : ses, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false,
       preload: path.join(__dirname, isDonate ? 'donate-preload.js' : 'page-preload.js'),
     },
   });
@@ -470,13 +508,18 @@ function makeView(rec) {
     donateViews.add(wc.id);
     wc.once('destroyed', () => donateViews.delete(wc.id));
   }
-  wc.setWindowOpenHandler(({ url: u }) => { createTab(u); return { action: 'deny' }; });
+  // Pop-ups (window.open / target=_blank) open as tabs in the same mode as the page that asked for them.
+  wc.setWindowOpenHandler(({ url: u }) => { createTab(u, undefined, rec.private); return { action: 'deny' }; });
   wc.on('before-input-event', handleKey);
   wc.on('focus', () => send('url:abandon')); // the user clicked into the page: leave the address bar
   for (const ev of ['page-title-updated', 'did-navigate', 'did-navigate-in-page', 'did-start-loading', 'did-stop-loading']) {
     wc.on(ev, pushState);
   }
-  wc.on('did-navigate', (_e, u) => { rec.url = u; applyStoredZoom(wc, u); recordHistory(u, wc.getTitle()); });
+  wc.on('did-navigate', (_e, u) => {
+    rec.url = u;
+    applyStoredZoom(wc, u);
+    if (!rec.private) recordHistory(u, wc.getTitle());
+  });
   wc.on('did-navigate-in-page', (_e, u, isMain) => { if (isMain) rec.url = u; });
   wc.on('dom-ready', () => { const u = wc.getURL(); if (!u.startsWith('data:')) applyStoredZoom(wc, u); });
   wc.on('did-stop-loading', () => {
@@ -492,7 +535,7 @@ function makeView(rec) {
     event.preventDefault();
     changeZoom(wc, zoom.step(wc.getZoomFactor(), direction === 'in' ? 1 : -1));
   });
-  wc.on('page-title-updated', (_e, title) => { rec.title = title; updateHistoryTitle(wc.getURL(), title); });
+  wc.on('page-title-updated', (_e, title) => { rec.title = title; if (!rec.private) updateHistoryTitle(wc.getURL(), title); });
   wc.on('did-fail-load', (_e, code, desc, failedUrl, isMainFrame) => {
     if (isMainFrame && code !== -3 && !failedUrl.startsWith('data:')) {
       wc.loadURL(errorPage(`${desc} (${code})`, failedUrl));
@@ -503,14 +546,15 @@ function makeView(rec) {
   return view;
 }
 
-function createTab(url, internal) {
+function createTab(url, internal, isPrivate) {
   closeFind();
   closeOverlay();
   closeSuggest();
   const prev = tabs.get(activeId);
   if (prev) prev.last = Date.now();
   const id = nextId++;
-  const rec = { id, view: null, url: '', title: '', internal: internal === 'donate' ? 'donate' : null, last: Date.now() };
+  const priv = isPrivate === true && internal !== 'donate';
+  const rec = { id, view: null, url: '', title: '', internal: internal === 'donate' ? 'donate' : null, private: priv, last: Date.now() };
   tabs.set(id, rec);
   const view = makeView(rec);
   activeId = id;
@@ -521,6 +565,10 @@ function createTab(url, internal) {
   pushState();
   return id;
 }
+
+// Private tabs live in one in-memory session: no history, no saved passwords from forms, no saved zoom.
+// Closing the last private tab wipes that session's cookies, cache and site storage.
+function createPrivateTab(url) { return createTab(url, undefined, true); }
 
 // Our built-in "Support WrenchBrowse" page. Opened on every launch and from the menu.
 function openDonateTab() { return createTab(undefined, 'donate'); }
@@ -577,6 +625,7 @@ function closeTab(id, remember = true) {
   if (id === activeId) closeFind();
   if (rec.view) { win.contentView.removeChildView(rec.view); rec.view.webContents.close(); }
   tabs.delete(id);
+  if (rec.private) maybeTeardownPrivate();
   if (tabs.size === 0) { createTab(); return; }
   if (activeId === id) {
     activeId = [...tabs.keys()].pop();
@@ -657,9 +706,9 @@ function uniquePath(dir, name) {
   return p;
 }
 
-function registerDownloads() {
+function attachDownloads(s) {
   let lastPush = 0;
-  ses.on('will-download', (_e, item) => {
+  s.on('will-download', (_e, item) => {
     const entry = { id: nextDl++, name: path.basename(item.getFilename()), received: 0, total: item.getTotalBytes(), state: 'progressing', path: '' };
     item.setSavePath(uniquePath(app.getPath('downloads'), entry.name));
     downloads.push(entry);
@@ -719,7 +768,8 @@ function vaultGuard(fn) {
 function registerPasswordIpc() {
   ipcMain.on('pw:captured', (e, d) => {
     const tab = [...tabs.values()].find((r) => r.view && r.view.webContents === e.sender);
-    if (!tab || !e.senderFrame || e.senderFrame !== e.sender.mainFrame) return;
+    // Never offer to save passwords typed into a private tab.
+    if (!tab || tab.private || !e.senderFrame || e.senderFrame !== e.sender.mainFrame) return;
     if (!d || typeof d.password !== 'string' || typeof d.username !== 'string') return;
     if (!d.password || d.password.length > 1024 || d.username.length > 256) return;
     const email = typeof d.email === 'string' && d.email.length <= 256 ? d.email : '';
@@ -813,6 +863,7 @@ function registerIpc() {
   registerPasswordIpc();
   registerSuggestIpc();
   ipcMain.handle('tab:new', (_e, url) => createTab(url));
+  ipcMain.handle('tab:new-private', (_e, url) => createPrivateTab(url));
   ipcMain.handle('tab:close', (_e, id) => closeTab(id));
   ipcMain.handle('tab:select', (_e, id) => selectTab(id, quickTabsOpen));
   ipcMain.handle('tabs:search-close', (e) => {
@@ -929,7 +980,7 @@ function registerIpc() {
   });
 }
 
-app.on('before-quit', () => { flushHistory(); if (vault) vault.lock(); });
+app.on('before-quit', () => { flushHistory(); if (vault) vault.lock(); teardownPrivateSession(); });
 
 // Loaded after the window is up, and the compiled filter engine is cached on disk (refreshed weekly),
 // so startup no longer waits on the network.
@@ -947,7 +998,6 @@ async function initBlocker() {
       },
       write: (p, buf) => fs.promises.writeFile(p, buf),
     };
-    let blocker;
     try {
       blocker = await ElectronBlocker.fromPrebuiltAdsAndTracking(crossFetch, caching);
     } catch (err) {
@@ -955,6 +1005,7 @@ async function initBlocker() {
       blocker = await ElectronBlocker.deserialize(await fs.promises.readFile(cachePath));
     }
     blocker.enableBlockingInSession(ses);
+    if (privateSes) blocker.enableBlockingInSession(privateSes);
   } catch (err) {
     console.error('adblocker init failed, continuing without it:', err);
   }
@@ -964,7 +1015,7 @@ app.whenReady().then(async () => {
   if (process.platform === 'win32') app.setAppUserModelId('com.wrenchbrowse.app');
   ses = session.fromPartition('persist:main');
   // Google and others reject sign-in from user agents that name Electron.
-  ses.setUserAgent(ses.getUserAgent().replace(/\s*Electron\/\S+/i, '').replace(/\s*wrenchbrowse\/\S+/i, ''));
+  ses.setUserAgent(stripElectronUA(ses.getUserAgent()));
   ses.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'fullscreen'));
   try { fs.unlinkSync(dataFile('vpn.json')); } catch { /* VPN feature was removed; drop its old settings */ }
   const saved = readObj('settings.json', {});
@@ -976,7 +1027,7 @@ app.whenReady().then(async () => {
   rebuildIndex();
   vault = new Vault(dataFile('vault.json'));
   neverSites = readJson('pw-never.json', []);
-  registerDownloads();
+  attachDownloads(ses);
 
 
   win = new BrowserWindow({
@@ -992,7 +1043,7 @@ app.whenReady().then(async () => {
   createTab();
   // The support page opens on every launch as its own tab; close it or press "Start browsing" to dismiss it.
   openDonateTab();
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { win = null; teardownPrivateSession(); });
   setInterval(sleepIdleTabs, Math.min(60 * 1000, SLEEP_AFTER_MS)).unref();
   initBlocker();
 });

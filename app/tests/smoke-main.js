@@ -4,6 +4,14 @@
 // captures screenshots of each view. Run with: npm run smoke
 const path = require('node:path');
 const fs = require('node:fs');
+const http = require('node:http');
+
+// Local-only test server: lets the smoke test navigate tabs without touching the internet.
+const server = http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(`<!doctype html><title>${req.url === '/private-test' ? 'Private Test Page' : 'Regular Test Page'}</title><h1>WrenchBrowse smoke test</h1>`);
+});
+const listening = new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 
 const outDir = process.env.WB_SMOKE_OUT || path.join(__dirname, '..', '.smoke');
 const profile = path.join(outDir, 'profile');
@@ -64,16 +72,51 @@ app.whenReady().then(async () => {
     if (toolbar2) await shot(toolbar2, 'toolbar-newtab');
     if (newtab2) await shot(newtab2, 'newtab');
 
+    // ---- private tabs: open one, browse, confirm nothing lands in history, close it ----
+    const port = await listening;
+    const waitFor = async (toolbarWc, expr, ms = 6000) => {
+      const until = Date.now() + ms;
+      while (Date.now() < until) {
+        if (await toolbarWc.executeJavaScript(expr)) return true;
+        await sleep(150);
+      }
+      return false;
+    };
+    if (toolbar2) {
+      await toolbar2.executeJavaScript("document.querySelector('.pvadd').click(); true");
+      results.privateOpened = await waitFor(toolbar2, "window.api.getState().then(s => { const t = s.tabs.find(x => x.id === s.active); return !!(t && t.private); })");
+      results.privateChrome = await waitFor(toolbar2, "document.body.classList.contains('private') && !document.getElementById('privateBadge').hidden");
+      await shot(toolbar2, 'toolbar-private');
+      await toolbar2.executeJavaScript(`window.api.go('http://127.0.0.1:${port}/private-test'); true`);
+      results.privateNavigated = await waitFor(toolbar2, `window.api.getState().then(s => { const t = s.tabs.find(x => x.id === s.active); return !!(t && t.private && t.title === 'Private Test Page'); })`);
+      results.privateHistory = await toolbar2.executeJavaScript("window.api.historyGet('private-test')");
+      results.privateHistoryEmpty = Array.isArray(results.privateHistory) && results.privateHistory.length === 0;
+      const privState = await toolbar2.executeJavaScript("window.api.getState()");
+      const privTab = privState.tabs.find((t) => t.private);
+      results.privateTabShown = !!privTab;
+      if (privTab) await toolbar2.executeJavaScript(`window.api.closeTab(${Number(privTab.id)}); true`);
+      results.privateClosed = await waitFor(toolbar2, "window.api.getState().then(s => s.tabs.length > 0 && s.tabs.every(t => !t.private))");
+
+      // The regular tab that was underneath still records history as usual.
+      await toolbar2.executeJavaScript(`window.api.go('http://127.0.0.1:${port}/regular-test'); true`);
+      await waitFor(toolbar2, "window.api.getState().then(s => { const t = s.tabs.find(x => x.id === s.active); return !!(t && !t.private && t.title === 'Regular Test Page'); })");
+      results.regularHistory = await toolbar2.executeJavaScript("window.api.historyGet('regular-test')");
+      results.regularHistoryOk = Array.isArray(results.regularHistory) && results.regularHistory.length === 1 && results.regularHistory[0].url.endsWith('/regular-test');
+      results.privateOk = !!(results.privateOpened && results.privateChrome && results.privateNavigated
+        && results.privateHistoryEmpty && results.privateTabShown && results.privateClosed && results.regularHistoryOk);
+    }
+
     results.ok = !!(results.hasToolbar && results.hasDonate && results.hasNewtab
       && results.coins && results.coins.length === 3 && results.qrCount === 3
       && results.copyLabel && results.copyLabel.includes('Copied')
       && results.clipboard === 'bc1qcrc6m4xc68v5cr80fszk9257e5xe9pxqhgmu6h'
-      && results.donateClosed);
+      && results.donateClosed && results.privateOk);
   } catch (err) {
     results.error = String(err && err.stack || err);
     results.ok = false;
   }
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(results, null, 2));
   log(JSON.stringify(results, null, 2));
+  server.close();
   app.exit(results.ok ? 0 : 1);
 });

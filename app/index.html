@@ -10,6 +10,12 @@
   .tab { display: flex; align-items: center; gap: 6px; max-width: 200px; min-width: 90px; flex: 1; padding: 0 10px; background: #231f2d; border-radius: 8px 8px 0 0; cursor: pointer; }
   .tab.on { background: #332c44; }
   .tab.zz { opacity: .55; }
+  .tab.pv { background: #2b2140; }
+  .tab.pv.on { background: #45356b; }
+  .pvadd { flex: none; width: 34px; padding: 0; background: transparent; border-color: transparent; font-size: 15px; }
+  #privateBadge { flex: none; height: 26px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 999px; background: #4a3a7a; color: #e4dcff; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  body.private #bar { background: #382c5c; }
+  body.private #bm { background: #2c2445; }
   .tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .tab b { cursor: pointer; opacity: .6; }
   #bar { display: flex; height: 48px; padding: 8px; gap: 6px; background: #332c44; }
@@ -51,7 +57,7 @@
   .warn { background: #3a2f1c; border: 1px solid #7a6030; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; max-width: 520px; line-height: 1.4; }
   .msg { margin-top: 10px; min-height: 16px; color: #ffb3c7; word-break: break-word; }
   #pwForm { background: #231f2d; border-radius: 8px; padding: 4px 14px 14px; margin-bottom: 12px; display: none; }
-  button[hidden], #findbar[hidden], #tabSearch[hidden] { display: none; }
+  button[hidden], #findbar[hidden], #tabSearch[hidden], #privateBadge[hidden] { display: none; }
   #zoomBtn { flex: none; height: 26px; padding: 0 7px; font-size: 11.5px; color: #c4b5fd; background: #231f2d; }
   #findbar { display: flex; align-items: center; gap: 6px; height: 36px; padding: 4px 8px; background: #2a2438; border-top: 1px solid #3b3350; }
   #findbar input { flex: 1; max-width: 360px; height: 28px; }
@@ -84,6 +90,7 @@
 <div id="bar">
   <button id="back">←</button><button id="fwd">→</button><button id="rel">⟳</button>
   <input id="url" placeholder="Search or enter address" spellcheck="false" autocomplete="off">
+  <span id="privateBadge" hidden title="Private tab: history isn't saved, and cookies, cache and site data are wiped when the last private tab closes.">🕶 Private</span>
   <button id="zoomBtn" hidden title="Zoom level — click to reset (Ctrl+0)">100%</button>
   <button id="star" title="Bookmark this page (Ctrl+D)">☆</button>
   <button id="dlBtn" title="Downloads (Ctrl+J)">⬇</button>
@@ -174,6 +181,7 @@
       <div class="about-card">
         <div><strong>WrenchBrowse</strong><span class="ver" id="aboutVersion"></span></div>
         <p>A free, open-source, tracker-free desktop browser for Windows. No telemetry, no ads, no accounts.</p>
+        <p><strong>Private tabs</strong> (Ctrl+Shift+N or 🕶 in the tab strip) don't save history, password prompts or zoom, and use an in-memory session. Cookies, cache and site data are wiped when the last private tab closes. Downloads you start in a private tab are still saved to your Downloads folder.</p>
         <p>Created and maintained by <strong>slightlycrazyforyou on Discord (Owner)</strong>.</p>
         <p>MIT licensed. The full source code and issue tracker are on GitHub.</p>
         <div class="about-actions"><button id="openProject">View source on GitHub</button></div>
@@ -181,6 +189,7 @@
       <h3>Tabs</h3>
       <table class="keys">
         <tr><td>Ctrl+T</td><td>New tab</td></tr>
+        <tr><td>Ctrl+Shift+N</td><td>New private tab</td></tr>
         <tr><td>Ctrl+W</td><td>Close tab</td></tr>
         <tr><td>Ctrl+Shift+T</td><td>Reopen the last closed tab</td></tr>
         <tr><td>Ctrl+Tab / Ctrl+Shift+Tab</td><td>Next / previous tab</td></tr>

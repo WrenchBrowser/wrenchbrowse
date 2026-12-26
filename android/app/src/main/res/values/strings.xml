@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WrenchBrowse</string>
+    <string name="owner_credit">Created and maintained by slightlycrazyforyou on Discord (Owner).</string>
+
+    <!-- Support screen -->
+    <string name="support_badge">♥ Free forever · Open source</string>
+    <string name="support_title">This browser is free —\nand always will be.</string>
+    <string name="support_hi">Hi, I\'m Wrench. I\'m in college and built WrenchBrowse as a project so people can have a browser they can truly trust — no trackers, no telemetry, no ads, no nonsense.</string>
+    <string name="support_free">WrenchBrowse is and always will be free. Donations aren\'t required and never unlock anything — they just help me keep building and improving it. Want to help another way? It\'s open source: bug reports, ideas and pull requests are just as welcome.</string>
+    <string name="support_heading">Donate with crypto</string>
+    <string name="support_empty">Donation addresses haven\'t been published yet. Thanks for stopping by — enjoy the browser!</string>
+    <string name="support_start">Start browsing →</string>
+    <string name="support_help">Other ways to help: report bugs, share ideas, or send a pull request on GitHub.</string>
+    <string name="support_offline">This screen makes zero network requests.</string>
+    <string name="support_copy">Copy</string>
+    <string name="support_copied">Copied ✓</string>
+    <string name="support_open_wallet">Open in wallet app</string>
+    <string name="support_no_wallet">No wallet app found on this device.</string>
+    <string name="support_copied_toast">Address copied</string>
+    <string name="support_hint">Send only %1$s on the %2$s. Double-check the address before sending.</string>
+    <string name="support_version">v%1$s · MIT license</string>
+
+    <!-- Browser chrome -->
+    <string name="address_hint">Search or enter address</string>
+    <string name="back">Back</string>
+    <string name="forward">Forward</string>
+    <string name="reload">Reload</string>
+    <string name="stop">Stop loading</string>
+    <string name="new_tab">New tab</string>
+    <string name="tabs">Tabs</string>
+    <string name="menu">Menu</string>
+    <string name="find_hint">Find in page</string>
+    <string name="find_prev">Previous match</string>
+    <string name="find_next">Next match</string>
+    <string name="find_close">Close find bar</string>
+    <string name="close">Close</string>
+    <string name="dialog_page_says">This page says</string>
+    <string name="page_load_failed">Couldn\'t load that page.</string>
+    <string name="choose_file">Choose a file</string>
+
+    <!-- Lists, settings and about -->
+    <string name="history">History</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="settings">Settings</string>
+    <string name="clear">Clear</string>
+    <string name="search_history">Search history</string>
+    <string name="search_bookmarks">Search bookmarks</string>
+    <string name="empty_history">No history yet</string>
+    <string name="empty_history_search">No matching history</string>
+    <string name="empty_bookmarks">No bookmarks yet.\nOpen a page and choose ⋮ → ☆ Bookmark this page.</string>
+    <string name="empty_bookmarks_search">No matching bookmarks</string>
+    <string name="remove">Remove</string>
+    <string name="about">About &amp; help</string>
+    <string name="about_version">Version %1$s · MIT license</string>
+    <string name="about_tagline">A free, open-source, tracker-free browser for Android.</string>
+    <string name="about_body">No telemetry. No analytics. No ads. No accounts. No trackers.\n\nWrenchBrowse for Android is built on Android\'s WebView (Chromium) with a small native Kotlin interface. Ads and trackers are blocked with a bundled host blocklist — no filter-list downloads and no background calls. History, bookmarks, settings and zoom levels stay on your device in the app\'s private storage.\n\nNo private/incognito tabs yet: Android WebView shares one cookie jar across tabs, so this version says so plainly instead of pretending.\n\nThe Support WrenchBrowse screen opens on every launch and makes zero network requests. Donations are optional and never unlock anything.</string>
+    <string name="about_source">View source on GitHub</string>
+    <string name="about_issues">Report an issue</string>
+    <string name="about_credit_label">Owner</string>
+    <string name="about_blocklist">Blocklist: StevenBlack/hosts (MIT). WebView: Chromium (BSD-style).</string>
+</resources>

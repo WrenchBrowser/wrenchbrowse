@@ -5,6 +5,63 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.8.0] - 2026-12-26
+
+The "private tabs + Android" release.
+
+### Added
+
+- **WrenchBrowse for Android** (`android/`, package `com.wrenchbrowse.app`, version 1.8.0,
+  versionCode 10800, minSdk 29 / Android 10+, targetSdk 34). A native Kotlin app built on Android
+  WebView with standard Android views — no AndroidX, no Compose.
+  - Real multi-tab browsing: multiple tabs, tab switcher, new tab, close and reopen closed tab.
+  - History and bookmarks in a local SQLite database (`sites.db`), local address-bar suggestions,
+    find in page, per-site zoom, desktop site, downloads, file chooser and fullscreen video.
+  - Bundled ad/tracker blocklist (StevenBlack unified hosts, 91,974 domains, MIT) loaded into
+    memory at startup; matching subresources get an empty `204`, and main frames are never blocked.
+  - Support WrenchBrowse opens on every launch, reads addresses from the bundled
+    `app/donations.json` (copied into assets at build time) and makes **zero network requests**;
+    wallet intents are fired only on a user tap.
+  - Hardening: Google Safe Browsing disabled, permission requests denied, user agent stripped of
+    `wv`/`Version/4.0` and tagged `WrenchBrowse/<version>`, only the `INTERNET` permission.
+  - JUnit tests for the blocklist and URL/search helpers; the APK is built and signed in CI and
+    published on GitHub Releases as `WrenchBrowse-Android-1.8.0.apk` with no Google Play listing
+    yet.
+  - **Not included in 1.8.0:** private/incognito tabs on Android. WebView shares one cookie jar,
+    so the About screen says so honestly.
+- **Private tabs on Windows.** Press `Ctrl+Shift+N` or click the 🕶 button in the tab strip.
+  - Private tabs share one separate in-memory session (`wb-private-…`, not `persist:`), with its
+    own cookies and storage; regular and private tabs never mix.
+  - Private tabs don't write to history or suggestions, never trigger the save-password prompt,
+    are excluded from "reopen closed tab" and don't read or save per-site zoom.
+  - Closing the last private tab — or quitting the app — clears that session's storage, cache,
+    auth cache, host resolver cache and open connections.
+  - The toolbar gets a private badge and colour, each private tab is marked with 🕶, and the quick
+    tab switcher tags private tabs. The About panel and shortcut list document the feature.
+- Android job in CI (`testDebugUnitTest` + `assembleDebug` on JDK 17) and signed release APK
+  build + `apksigner` verification in the release workflow. `SHA256SUMS.txt` now lists both the
+  Windows installer and the Android APK.
+
+### Changed
+
+- Version bumped to **1.8.0** (`app/package.json`, `app/package-lock.json`, Android
+  `versionName`/`versionCode`, installer artifact `WrenchBrowse-Setup-1.8.0.exe`).
+- Website, README, `PRIVACY.md` and `llms.txt` now cover both platforms, the Android APK download
+  and its SHA-256, private tabs, and Android's on-device storage and permissions.
+- `PRIVACY.md` now credits the owner and documents what private tabs do and do not wipe
+  (downloads and explicitly saved bookmarks are kept), and that Android 1.8.0 has no private mode.
+- Desktop smoke test now also exercises a private tab: opens one, navigates, verifies it never
+  reaches history, closes it, and checks a regular tab still records history.
+
+### Kept
+
+- Zero telemetry, zero analytics, no accounts, no ads on both platforms.
+- Windows data (`history.json`, `bookmarks.json`, settings, `zoom.json`, vault, filter cache)
+  stays in `%APPDATA%\WrenchBrowse` and is picked up after an in-place upgrade.
+- The Windows installer remains unsigned pending a paid certificate; the Android APK is signed
+  with the project release key so future updates install over 1.8.0.
+- WrenchBrowse is created and maintained by **slightlycrazyforyou on Discord (Owner)**.
+
 ## [1.7.0] - 2026-12-25
 
 The "faster everyday browsing" release.

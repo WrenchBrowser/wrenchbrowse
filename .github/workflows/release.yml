@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Windows installer
+    name: Build Windows installer + Android APK
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -23,11 +23,18 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - name: Install dependencies
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Install desktop dependencies
         working-directory: app
         run: npm ci
 
-      - name: Run tests
+      - name: Run desktop tests
         working-directory: app
         run: npm test
 
@@ -35,15 +42,59 @@ jobs:
         working-directory: app
         run: npm run dist
 
+      - name: Run Android unit tests
+        working-directory: android
+        run: ./gradlew.bat testDebugUnitTest --no-daemon
+
+      - name: Decode Android release keystore
+        shell: pwsh
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if (-not $env:KEYSTORE_B64) { throw 'ANDROID_KEYSTORE_BASE64 secret is not set.' }
+          $dir = Join-Path $env:RUNNER_TEMP 'android-signing'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $path = Join-Path $dir 'release.jks'
+          [System.IO.File]::WriteAllBytes($path, [System.Convert]::FromBase64String($env:KEYSTORE_B64.Trim()))
+          "WB_KEYSTORE_PATH=$path" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build signed Android APK
+        working-directory: android
+        env:
+          WB_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          WB_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          WB_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew.bat assembleRelease --no-daemon
+
+      - name: Name release assets and verify Android signature
+        shell: pwsh
+        run: |
+          $version = (Get-Content app/package.json -Raw | ConvertFrom-Json).version
+          $apkSrc = 'android/app/build/outputs/apk/release/app-release.apk'
+          if (-not (Test-Path $apkSrc)) { throw 'Release APK was not built.' }
+          $apk = "release/WrenchBrowse-Android-$version.apk"
+          Copy-Item $apkSrc $apk -Force
+          $sdk = $env:ANDROID_HOME
+          if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
+          $signer = Get-ChildItem (Join-Path $sdk 'build-tools') -Directory |
+            Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName 'apksigner.bat' } |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+          if (-not $signer) { throw 'apksigner not found in the Android SDK.' }
+          & $signer verify --print-certs $apk
+          if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed.' }
+
       - name: Write SHA-256 checksums
         shell: pwsh
         run: |
           $exe = Get-ChildItem release/WrenchBrowse-Setup-*.exe | Where-Object { $_.Name -notmatch 'uninstaller' } | Select-Object -First 1
+          $apk = Get-ChildItem release/WrenchBrowse-Android-*.apk | Select-Object -First 1
           if (-not $exe) { throw 'Installer was not built.' }
-          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
-          $line = "$hash  $($exe.Name)"
-          [System.IO.File]::WriteAllText((Join-Path $PWD 'release/SHA256SUMS.txt'), $line + "`n", [System.Text.Encoding]::ASCII)
-          Write-Output $line
+          if (-not $apk) { throw 'Android APK was not built.' }
+          $lines = @($exe, $apk) | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'release/SHA256SUMS.txt'), ($lines -join "`n") + "`n", [System.Text.Encoding]::ASCII)
+          Write-Output $lines
           Get-Content release/SHA256SUMS.txt
 
       - name: Publish GitHub release
@@ -52,4 +103,5 @@ jobs:
           generate_release_notes: true
           files: |
             release/WrenchBrowse-Setup-*.exe
+            release/WrenchBrowse-Android-*.apk
             release/SHA256SUMS.txt

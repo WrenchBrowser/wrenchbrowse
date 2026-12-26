@@ -4,12 +4,13 @@
   "use strict";
 
   var CONFIG = {
-    version: "1.7.0",
+    version: "1.8.0",
     githubUser: "WrenchBrowser",
     repoName: "wrenchbrowse",
   };
   var REPO = "https://github.com/" + CONFIG.githubUser + "/" + CONFIG.repoName;
   var DOWNLOAD_URL = REPO + "/releases/latest/download/WrenchBrowse-Setup-" + CONFIG.version + ".exe";
+  var ANDROID_URL = REPO + "/releases/latest/download/WrenchBrowse-Android-" + CONFIG.version + ".apk";
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -107,6 +108,10 @@
     /* Download links + GitHub links (single source of truth: CONFIG) */
     $$("[data-download]").forEach(function (a) {
       a.href = DOWNLOAD_URL;
+      a.setAttribute("rel", "noopener");
+    });
+    $$("[data-android]").forEach(function (a) {
+      a.href = ANDROID_URL;
       a.setAttribute("rel", "noopener");
     });
     $$("[data-repo]").forEach(function (a) { a.href = REPO; });

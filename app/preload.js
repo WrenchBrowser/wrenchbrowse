@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
   newTab: (url) => ipcRenderer.invoke('tab:new', url),
+  newPrivateTab: (url) => ipcRenderer.invoke('tab:new-private', url),
   closeTab: (id) => ipcRenderer.invoke('tab:close', id),
   selectTab: (id) => ipcRenderer.invoke('tab:select', id),
   go: (input) => ipcRenderer.invoke('nav:go', input),

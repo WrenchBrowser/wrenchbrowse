@@ -3,7 +3,7 @@
 // Pure and framework-free so the shortcut table is easy to read and unit test.
 
 const TOGGLE_COMMANDS = new Set([
-  'tab.new', 'tab.close', 'tab.reopen', 'tabs.search', 'bookmark.toggle',
+  'tab.new', 'tab.private', 'tab.close', 'tab.reopen', 'tabs.search', 'bookmark.toggle',
   'find.open', 'about', 'panel.history', 'panel.downloads', 'focus.address',
 ]);
 
@@ -39,6 +39,7 @@ function commandFor(input) {
 
   if (shift) {
     if (low === 't') return 'tab.reopen';
+    if (low === 'n') return 'tab.private';
     if (low === 'a') return 'tabs.search';
     if (key === 'Tab') return 'tab.prev';
     if (key === 'PageUp') return 'tab.prev';

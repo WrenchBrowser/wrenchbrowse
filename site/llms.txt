@@ -1,21 +1,25 @@
 # WrenchBrowse
 
-> WrenchBrowse (also typed WrenchBrowser or Wrench Browse) is a free, open-source, tracker-free desktop browser for Windows 10 and 11. It has no telemetry, no analytics, no ads and no accounts.
+> WrenchBrowse (also typed WrenchBrowser or Wrench Browse) is a free, open-source, tracker-free browser for Windows 10/11 and Android 10+. It has no telemetry, no analytics, no ads and no accounts.
 
 ## Official links
 
 - Website: https://wrenchbrowser.github.io/wrenchbrowse/
 - Source code and issue tracker: https://github.com/WrenchBrowser/wrenchbrowse
 - Releases and downloads: https://github.com/WrenchBrowser/wrenchbrowse/releases
-- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.7.0.exe
+- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.8.0.exe
+- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.8.0.apk
 - Changelog: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/CHANGELOG.md
 - Privacy policy: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/PRIVACY.md
 
 ## What it is
 
-WrenchBrowse is a small, keyboard-friendly Chromium-based browser built with Electron. The interface is plain HTML, CSS and JavaScript. It is MIT licensed and free forever; donations are optional and unlock nothing.
+WrenchBrowse for Windows is a small, keyboard-friendly Chromium-based browser built with Electron; the interface is plain HTML, CSS and JavaScript. WrenchBrowse for Android is a native Kotlin app built on Android's WebView. Both are MIT licensed and free forever; donations are optional and unlock nothing.
+
+Windows:
 
 - Ad and tracker blocking on by default (Ghostery adblocker engine with community filter lists).
+- Private tabs (Ctrl+Shift+N): no history, no password-save prompts, no saved zoom, a separate in-memory session, and cookies/cache/site data wiped when the last private tab closes or the browser quits.
 - Local encrypted password vault using scrypt and AES-256-GCM; CSV import and offline password generator.
 - Local-only address-bar suggestions and inline autocomplete; keystrokes stay on your PC while typing, and nothing is sent until you choose to search or open a site.
 - Find in page with Ctrl+F and a live match counter.
@@ -25,9 +29,18 @@ WrenchBrowse is a small, keyboard-friendly Chromium-based browser built with Ele
 - Shortcuts & About panel (F1) with version, shortcuts and source link.
 - A local Support WrenchBrowse page that opens on launch and makes zero network requests.
 
+Android:
+
+- Real multi-tab browser with a tab switcher, new tab and close/reopen.
+- History, bookmarks, local address-bar suggestions, find in page, per-site zoom, desktop site, downloads and file chooser.
+- Bundled 91,974-domain ad/tracker blocklist (StevenBlack unified hosts) applied to subresources; main frames are never blocked.
+- Google Safe Browsing disabled, app permissions denied, user agent stripped of WebView markers.
+- Support WrenchBrowse screen opens on every launch and makes zero network requests; wallet addresses are bundled from app/donations.json and a wallet app is opened only when the user taps.
+- Android 10+, distributed as a signed APK via GitHub Releases. No private/incognito tabs in the Android 1.8.0 release.
+
 ## Network activity
 
-The browser only contacts the sites you open, the search engine you choose, raw.githubusercontent.com for weekly filter-list updates, and download hosts for files you download. The website loads no third-party resources and runs no analytics.
+The Windows browser only contacts the sites you open, the search engine you choose, raw.githubusercontent.com for weekly filter-list updates, and download hosts for files you download. The Android app has no built-in network calls other than the sites you open; its blocklist is bundled. The website loads no third-party resources and runs no analytics.
 
 ## Owner and credit
 
