@@ -12,26 +12,29 @@ object HomePage {
         .replace("\"", "&quot;")
         .replace("'", "&#39;")
 
-    fun build(context: Context, engine: SearchEngine, bookmarks: List<Bookmark>): String {
+    fun build(context: Context, engine: SearchEngine, bookmarks: List<Bookmark>, privateMode: Boolean = false): String {
         val engineName = JSONObject.quote(engine.name)
         val searchUrl = JSONObject.quote(engine.url)
-        val tiles = bookmarks.filter { BrowserUtils.isWebUrl(it.url) }.take(6).joinToString("") { b ->
+        // A private new-tab page stays plain: no history, no bookmark tiles, clear private notice.
+        val tiles = if (privateMode) "" else bookmarks.filter { BrowserUtils.isWebUrl(it.url) }.take(6).joinToString("") { b ->
             val title = b.title.ifBlank { BrowserUtils.displayUrl(b.url) }
             val letter = title.trim().take(1).uppercase().ifBlank { "•" }
             """<a class="tile" href="${esc(b.url)}"><span class="ico">${esc(letter)}</span><span class="lbl">${esc(title)}</span></a>"""
         }
-        val tilesHtml = if (tiles.isEmpty()) {
-            """<div class="hint">Bookmark pages and they'll show up here.</div>"""
-        } else {
-            """<div class="tiles">$tiles</div>"""
+        val tilesHtml = when {
+            privateMode -> ""
+            tiles.isEmpty() -> """<div class="hint">Bookmark pages and they'll show up here.</div>"""
+            else -> """<div class="tiles">$tiles</div>"""
         }
+        val pageTitle = if (privateMode) "Private Tab" else "New Tab"
+        val privacyLabel = if (privateMode) "🕶 Private tab · not saved to history" else "No trackers on this page"
         return """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'">
-<title>New Tab</title>
+<title>$pageTitle</title>
 <style>
   :root { color-scheme: dark; --bg:#13131a; --surface:#1c1c26; --line:#2c2c3d; --text:#ece9f6; --muted:#9895b0; --accent:#8b5cf6; --soft:#c4b5fd; }
   * { box-sizing: border-box; }
@@ -88,7 +91,7 @@ object HomePage {
   $tilesHtml
   <div class="privacy">
     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/></svg>
-    No trackers on this page
+    $privacyLabel
   </div>
   <footer>Created and maintained by <strong>slightlycrazyforyou on Discord (Owner)</strong>.</footer>
 <script>

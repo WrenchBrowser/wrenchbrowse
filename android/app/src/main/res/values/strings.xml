@@ -38,6 +38,8 @@
     <string name="dialog_page_says">This page says</string>
     <string name="page_load_failed">Couldn\'t load that page.</string>
     <string name="choose_file">Choose a file</string>
+    <string name="private_mode">Private browsing</string>
+    <string name="private_banner">🕶 Private browsing · not saved to history · downloads kept</string>
 
     <!-- Lists, settings and about -->
     <string name="history">History</string>
@@ -54,7 +56,7 @@
     <string name="about">About &amp; help</string>
     <string name="about_version">Version %1$s · MIT license</string>
     <string name="about_tagline">A free, open-source, tracker-free browser for Android.</string>
-    <string name="about_body">No telemetry. No analytics. No ads. No accounts. No trackers.\n\nWrenchBrowse for Android is built on Android\'s WebView (Chromium) with a small native Kotlin interface. Ads and trackers are blocked with a bundled host blocklist — no filter-list downloads and no background calls. History, bookmarks, settings and zoom levels stay on your device in the app\'s private storage.\n\nNo private/incognito tabs yet: Android WebView shares one cookie jar across tabs, so this version says so plainly instead of pretending.\n\nThe Support WrenchBrowse screen opens on every launch and makes zero network requests. Donations are optional and never unlock anything.</string>
+    <string name="about_body">No telemetry. No analytics. No ads. No accounts. No trackers.\n\nWrenchBrowse for Android is built on Android\'s WebView (Chromium) with a small native Kotlin interface. Ads and trackers are blocked with a bundled host blocklist — no filter-list downloads and no background calls. History, bookmarks, settings and zoom levels stay on your device in the app\'s private storage.\n\nPrivate tabs (⋮ → New private tab, or the tab switcher) run in a separate process with their own WebView profile, isolated from normal tabs. They don\'t save history, suggestions or zoom, and aren\'t remembered in \"reopen closed tab\". Closing the last private tab wipes their cookies, site data, cache and HTTP auth and ends the private process. Downloads you start and bookmarks you explicitly save are kept.\n\nThe Support WrenchBrowse screen opens on every launch and makes zero network requests. Donations are optional and never unlock anything.</string>
     <string name="about_source">View source on GitHub</string>
     <string name="about_issues">Report an issue</string>
     <string name="about_credit_label">Owner</string>

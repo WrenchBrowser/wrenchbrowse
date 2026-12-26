@@ -14,9 +14,9 @@
 WrenchBrowse is a small browser for Windows 10 and 11 built on Electron and Chromium, plus a native
 Kotlin app for Android 10+ built on Android's WebView. It was started as a college project with one
 simple idea: a browser should just show you the web and stay out of your way. It ships with ad and
-tracker blocking on by default, private tabs on Windows, a local encrypted password vault, sleeping
-background tabs, address-bar suggestions that never leave your device, find-in-page, per-site zoom
-and a keyboard-first tab switcher.
+tracker blocking on by default, private tabs on Windows and Android, a local encrypted password
+vault on Windows, sleeping background tabs, address-bar suggestions that never leave your device,
+find-in-page, per-site zoom and a keyboard-first tab switcher.
 
 You may also see it typed as **WrenchBrowser** — it's the same browser and the same repository.
 
@@ -31,7 +31,7 @@ Grab the latest installer or APK from the [Releases page](https://github.com/Wre
 
 **Windows**
 
-- **File:** `WrenchBrowse-Setup-1.8.0.exe`
+- **File:** `WrenchBrowse-Setup-1.8.1.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
 - **Upgrades:** install over an older version — your bookmarks, history, settings and vault are kept
@@ -44,15 +44,14 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Android**
 
-- **File:** `WrenchBrowse-Android-1.8.0.apk` (signed release build, about 3 MB)
+- **File:** `WrenchBrowse-Android-1.8.1.apk` (signed release build, about 3 MB)
 - **System:** Android 10 or newer (minSdk 29); ARM64 or x86-64 devices
 - **Install:** copy the APK to your phone or download it there, open it, and allow installs from
   that browser or file manager when Android asks (Settings → Apps → Special access → Install unknown
   apps). It is distributed on GitHub Releases for now; there is no Google Play listing.
 - **Package:** `com.wrenchbrowse.app`
-- **Upgrades:** install over an older version signed with the same key — tabs, history, bookmarks
-  and settings are kept. Android 1.8.0 does **not** have private/incognito tabs (WebView shares one
-  cookie jar); that is documented honestly on the About screen.
+- **Upgrades:** install over an older version signed with the same key — history, bookmarks and
+  settings are kept, and private tabs are included.
 - **No permissions requested** beyond `INTERNET`.
 
 ## Features
@@ -78,12 +77,14 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Keyboard-first tabs.** Ctrl+Shift+A opens a searchable switcher for your open tabs, Ctrl+Tab and
   Ctrl+Shift+Tab cycle through them, Ctrl+1 to Ctrl+9 jump straight to a tab (9 is the last tab),
   and Ctrl+Shift+T reopens the last closed tab (the last 20 are remembered while the app is open).
-- **Private tabs (Windows).** Press Ctrl+Shift+N or click the 🕶 button in the tab strip. Private
-  tabs use a separate in-memory session that is shared only with other private tabs. They don't
-  write to history, don't offer to save passwords, aren't remembered for reopen and don't read or
-  save per-site zoom. Closing the last private tab — or quitting the app — wipes its cookies,
-  cache, auth cache and site storage. Downloads you start are still saved to your Downloads folder,
-  and bookmarks you choose to save are kept.
+- **Private tabs on Windows and Android.** On Windows, press Ctrl+Shift+N or click the 🕶 button in
+  the tab strip. On Android, tap ⋮ → **New private tab** or the **🕶 New private tab** button in the
+  tab switcher. Private tabs don't write to history or suggestions, never offer to save passwords,
+  aren't remembered for reopen and don't read or save per-site zoom. On Windows they share one
+  separate in-memory session; on Android they run in their own process with a separate WebView
+  profile, shown with a purple private banner. Cookies, cache, site data and HTTP auth are wiped
+  when the last private tab closes (or when the browser quits on Windows). Downloads you start are
+  still saved, and bookmarks you explicitly save are kept.
 - **Shortcuts & About panel.** Press F1 or choose **Shortcuts & About** in the side panel for a
   full keyboard reference, the app version, a link to the source and the project credits.
 - **Minimal by design.** Tabs, an address bar, a bookmarks bar and a side panel with Bookmarks,
@@ -103,6 +104,11 @@ Android views — no AndroidX, no Compose, no trackers, no accounts and no ads.
 
 - **Real tabs.** Open tabs from the menu or the tab switcher, switch between them, close them, and
   reopen the most recently closed tab.
+- **Private tabs.** Open one from ⋮ → New private tab or the 🕶 New private tab button in the tab
+  switcher. Private tabs run in a separate process with their own WebView profile, carry a purple
+  private banner, skip history, suggestions, saved zoom and reopen-closed-tab memory, and wipe their
+  cookies, site data, cache and HTTP auth when the last private tab closes. Downloads you start are
+  still saved to your Downloads folder; bookmarks you explicitly save are kept.
 - **Ad and tracker blocking on by default.** A bundled blocklist of 91,974 domains (StevenBlack
   unified hosts, MIT licensed) is loaded into memory at startup and blocks matching subresources
   with an empty `204` response. The main page you navigate to is never blocked. The blocklist ships
@@ -119,8 +125,6 @@ Android views — no AndroidX, no Compose, no trackers, no accounts and no ads.
   (camera, microphone, geolocation, …) are denied, and the user agent is stripped of the `wv` and
   `Version/4.0` WebView markers and appends `WrenchBrowse/<version>`.
 - **Owner credit.** The About and Support screens show **slightlycrazyforyou on Discord (Owner)**.
-- **Not included yet:** private/incognito tabs. Android WebView shares a single cookie jar across
-  tabs, so 1.8.0 honestly says so on the About screen instead of pretending otherwise.
 
 ## Privacy
 
@@ -139,7 +143,8 @@ out of. The only network traffic the desktop browser itself makes is:
 History, bookmarks, quick links, settings, per-site zoom levels and the password vault are stored
 only on your PC in `%APPDATA%\WrenchBrowse`; on Android, history and bookmarks stay in the app's
 private storage and settings in its private SharedPreferences (there is no vault and no cloud
-sync). Find in page and the tab switcher are local UI features and make no network requests.
+sync). Android private tabs use a separate WebView profile that is wiped when the last private tab
+closes. Find in page and the tab switcher are local UI features and make no network requests.
 Read the full [Privacy Policy](PRIVACY.md) for every file the app
 writes and every host it contacts.
 
@@ -200,7 +205,7 @@ your real `%APPDATA%\WrenchBrowse` data.
 
 ```powershell
 cd app
-npm run dist       # -> ../release/WrenchBrowse-Setup-1.8.0.exe
+npm run dist       # -> ../release/WrenchBrowse-Setup-1.8.1.exe
 ```
 
 The build is unsigned unless you configure a code-signing certificate for `electron-builder`.
@@ -267,7 +272,7 @@ WrenchBrowse/
 │  ├─ build/                 app icon sources (svg, png, ico)
 │  └─ tests/                 node:test unit tests + Electron smoke test
 ├─ android/                  native Kotlin Android app (Gradle project)
-│  ├─ app/src/main/java/com/wrenchbrowse/app/  MainActivity, SupportActivity, history/bookmarks/settings
+│  ├─ app/src/main/java/com/wrenchbrowse/app/  BrowserActivity, MainActivity, PrivateActivity, SupportActivity, history/bookmarks/settings
 │  ├─ app/src/main/assets/   bundled blocklist + license, donations.json copied at build time
 │  ├─ app/src/test/          JUnit tests for blocklist and URL/search helpers
 │  └─ build.gradle.kts · settings.gradle.kts · gradle/  Android build configuration

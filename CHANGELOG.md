@@ -5,6 +5,47 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.8.1] - 2026-12-26
+
+The "private tabs on Android" release.
+
+### Added
+
+- **Private tabs on Android.** Open one from ⋮ → **New private tab** or the **🕶 New private tab**
+  button in the tab switcher.
+  - Private tabs run in a dedicated `:private` process with their own WebView data directory
+    (`app_webview_private`), so cookies, localStorage, IndexedDB, cache and HTTP auth are fully
+    isolated from regular tabs.
+  - Closing the last private tab, **Close all private tabs**, or backing out of private mode clears
+    cookies, site data, cache and HTTP auth, deletes the private profile directory and ends the
+    private process. Stale private data left by a crash or task swipe is removed on the next app
+    start.
+  - Private tabs skip history, address-bar suggestions, saved per-site zoom and
+    reopen-closed-tab memory; Android autofill is disabled for them. Downloads are still saved to
+    the Downloads folder and bookmarks you explicitly save are kept.
+  - Distinct private chrome: purple top and bottom bars, a "🕶 Private browsing · not saved to
+    history · downloads kept" banner, a private new-tab page, a "🕶 Private tabs" switcher title and
+    private-tagged tab rows.
+  - The About screen now explains Android private tabs instead of saying they don't exist yet.
+- Unit tests for private-process detection and the private WebView profile directory name.
+
+### Changed
+
+- Version bumped to **1.8.1** (`app/package.json`, `app/package-lock.json`, Android
+  `versionName`/`versionCode` 10801, artifacts `WrenchBrowse-Setup-1.8.1.exe` and
+  `WrenchBrowse-Android-1.8.1.apk`).
+- README, `PRIVACY.md`, `llms.txt` and the website document Android private tabs and the separate
+  private profile.
+- The Android browser UI is shared by `BrowserActivity`, with `MainActivity` (regular tabs) and
+  `PrivateActivity` (private tabs) as thin subclasses.
+
+### Kept
+
+- Zero telemetry, zero analytics, no accounts, no ads on both platforms.
+- Windows 1.8.1 keeps everything from 1.8.0; your data in `%APPDATA%\WrenchBrowse` is kept on
+  upgrade.
+- WrenchBrowse is created and maintained by **slightlycrazyforyou on Discord (Owner)**.
+
 ## [1.8.0] - 2026-12-26
 
 The "private tabs + Android" release.

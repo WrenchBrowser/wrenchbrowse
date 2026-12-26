@@ -7,8 +7,8 @@
 - Website: https://wrenchbrowser.github.io/wrenchbrowse/
 - Source code and issue tracker: https://github.com/WrenchBrowser/wrenchbrowse
 - Releases and downloads: https://github.com/WrenchBrowser/wrenchbrowse/releases
-- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.8.0.exe
-- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.8.0.apk
+- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.8.1.exe
+- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.8.1.apk
 - Changelog: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/CHANGELOG.md
 - Privacy policy: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/PRIVACY.md
 
@@ -32,11 +32,12 @@ Windows:
 Android:
 
 - Real multi-tab browser with a tab switcher, new tab and close/reopen.
+- Private tabs: open from the menu (New private tab) or the tab switcher (New private tab button). They run in a separate process with their own WebView profile (`app_webview_private`), show purple private chrome and a banner, skip history, suggestions, saved zoom and reopen-closed-tab memory, and wipe cookies, site data, cache and HTTP auth when the last private tab closes, choosing Close all private tabs, or backing out. Downloads and explicitly saved bookmarks are kept.
 - History, bookmarks, local address-bar suggestions, find in page, per-site zoom, desktop site, downloads and file chooser.
 - Bundled 91,974-domain ad/tracker blocklist (StevenBlack unified hosts) applied to subresources; main frames are never blocked.
 - Google Safe Browsing disabled, app permissions denied, user agent stripped of WebView markers.
 - Support WrenchBrowse screen opens on every launch and makes zero network requests; wallet addresses are bundled from app/donations.json and a wallet app is opened only when the user taps.
-- Android 10+, distributed as a signed APK via GitHub Releases. No private/incognito tabs in the Android 1.8.0 release.
+- Android 10+, distributed as a signed APK via GitHub Releases.
 
 ## Network activity
 

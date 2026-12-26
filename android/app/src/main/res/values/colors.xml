@@ -17,4 +17,10 @@
     <color name="icon_bg">#8B7CE8</color>
     <color name="icon_ink">#14131F</color>
     <color name="scrim">#E6080810</color>
+    <!-- Private browsing chrome -->
+    <color name="private_surface">#231A3D</color>
+    <color name="private_bar">#33255C</color>
+    <color name="private_line">#5B46A8</color>
+    <color name="private_accent">#B794FF</color>
+    <color name="private_text">#E6DCFF</color>
 </resources>

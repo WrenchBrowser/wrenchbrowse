@@ -60,7 +60,7 @@ class BookmarksActivity : Activity() {
                     when (which) {
                         0 -> {
                             startActivity(Intent(this, MainActivity::class.java)
-                                .putExtra(MainActivity.EXTRA_OPEN_URL, b.url)
+                                .putExtra(BrowserActivity.EXTRA_OPEN_URL, b.url)
                                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                             finish()
                         }
@@ -103,7 +103,7 @@ class BookmarksActivity : Activity() {
     private fun openBookmark(b: Bookmark) {
         startActivity(
             Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_OPEN_URL, b.url)
+                .putExtra(BrowserActivity.EXTRA_OPEN_URL, b.url)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
         finish()
@@ -120,7 +120,7 @@ class BookmarksActivity : Activity() {
                 setPadding(dp(18), dp(11), dp(18), dp(11))
                 layoutParams = AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             }
-            root.addView(label("★ " + b.title.ifBlank { BrowserUtils.displayUrl(b.url) }, 15f, appColor(R.color.text)).apply {
+            root.addView(label("â˜… " + b.title.ifBlank { BrowserUtils.displayUrl(b.url) }, 15f, appColor(R.color.text)).apply {
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
             })

@@ -124,7 +124,7 @@ class HistoryActivity : Activity() {
     private fun openEntry(e: HistoryEntry) {
         startActivity(
             Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_OPEN_URL, e.url)
+                .putExtra(BrowserActivity.EXTRA_OPEN_URL, e.url)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
         finish()
@@ -156,8 +156,8 @@ class HistoryActivity : Activity() {
             val meta = buildString {
                 append(BrowserUtils.displayUrl(e.url))
                 val rel = DateUtils.getRelativeTimeSpanString(e.visitedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, 0)
-                append(" · ").append(rel)
-                if (e.visits > 1) append(" · ").append(e.visits).append(" visits")
+                append(" Â· ").append(rel)
+                if (e.visits > 1) append(" Â· ").append(e.visits).append(" visits")
             }
             root.addView(label(meta, 12f, appColor(R.color.muted)).apply {
                 maxLines = 1

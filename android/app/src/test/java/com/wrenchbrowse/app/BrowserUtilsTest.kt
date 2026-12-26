@@ -109,4 +109,15 @@ class BrowserUtilsTest {
         assertEquals(500, BrowserUtils.clampZoom(9999))
         assertEquals("125%", BrowserUtils.formatZoom(125))
     }
+
+    @Test
+    fun privateProcessAndProfileAreIsolatedFromMain() {
+        assertTrue(BrowserUtils.isPrivateProcessName("com.wrenchbrowse.app:private", "com.wrenchbrowse.app"))
+        assertFalse(BrowserUtils.isPrivateProcessName("com.wrenchbrowse.app", "com.wrenchbrowse.app"))
+        assertFalse(BrowserUtils.isPrivateProcessName("com.wrenchbrowse.app:private", "com.wrenchbrowse.app.debug"))
+        assertFalse(BrowserUtils.isPrivateProcessName(null, "com.wrenchbrowse.app"))
+        assertFalse(BrowserUtils.isPrivateProcessName("com.wrenchbrowse.app:private", ""))
+        assertEquals("app_webview_private", BrowserUtils.webViewDataDirName(true))
+        assertEquals("app_webview", BrowserUtils.webViewDataDirName(false))
+    }
 }

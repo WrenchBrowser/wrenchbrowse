@@ -33,6 +33,15 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Private tabs run in their own process with an isolated, wiped-on-exit WebView profile. -->
+        <activity
+            android:name=".PrivateActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="@string/private_mode"
+            android:process=":private"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity android:name=".HistoryActivity" android:exported="false" />
         <activity android:name=".BookmarksActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />

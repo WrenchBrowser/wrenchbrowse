@@ -9,6 +9,8 @@ data class SearchEngine(val id: String, val name: String, val url: String)
 object BrowserUtils {
     const val NEW_TAB_URL = "wrenchbrowse://newtab/"
     const val DEFAULT_ENGINE = "brave"
+    const val PRIVATE_PROCESS_SUFFIX = ":private"
+    const val PRIVATE_WEBVIEW_DIR_SUFFIX = "private"
 
     val ENGINES = listOf(
         SearchEngine("brave", "Brave Search", "https://search.brave.com/search?q=%s"),
@@ -113,4 +115,14 @@ object BrowserUtils {
     }
 
     fun formatZoom(v: Int): String = "${clampZoom(v)}%"
+
+    /** True only for the app's dedicated private-browsing process (`<package>:private`). */
+    fun isPrivateProcessName(processName: String?, packageName: String): Boolean {
+        if (processName.isNullOrBlank() || packageName.isBlank()) return false
+        return processName == packageName + PRIVATE_PROCESS_SUFFIX
+    }
+
+    /** WebView data directory name; private mode gets its own profile so it never shares cookies. */
+    fun webViewDataDirName(privateMode: Boolean): String =
+        if (privateMode) "app_webview_$PRIVATE_WEBVIEW_DIR_SUFFIX" else "app_webview"
 }

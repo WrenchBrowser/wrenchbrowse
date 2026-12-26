@@ -45,17 +45,25 @@ only when you tap an address and opens that wallet's own `bitcoin:` / `litecoin:
 link. Donations are processed entirely by the blockchain networks you choose to use, not by
 WrenchBrowse.
 
-## Private tabs (Windows)
+## Private tabs
 
-Private tabs use a separate, in-memory browser session that is not written to disk and is shared
-only with other private tabs. Private tabs do not appear in history, are not used for suggestions,
-are not remembered for closed-tab reopen, do not read or save per-site zoom, and never trigger the
-"save this login?" prompt. Closing the last private tab (or quitting the app) clears that session's
-cookies, cache, auth cache and site data. Files you download from a private tab are saved to your
-Downloads folder like any other download; bookmarks you explicitly save are kept.
+**Windows.** Private tabs (Ctrl+Shift+N or the 🕶 button) use a separate, in-memory browser session
+that is not written to disk and is shared only with other private tabs. Private tabs do not appear
+in history, are not used for suggestions, are not remembered for closed-tab reopen, do not read or
+save per-site zoom, and never trigger the "save this login?" prompt. Closing the last private tab
+(or quitting the app) clears that session's cookies, cache, auth cache and site data.
 
-Android 1.8.0 does not have private/incognito tabs. Android WebView shares a single cookie jar
-across tabs, so the app says so plainly on the About screen instead of pretending.
+**Android.** Open a private tab with ⋮ → **New private tab** or the **🕶 New private tab** button in
+the tab switcher. Private tabs run in a separate process with their own WebView profile
+(`app_webview_private`), isolated from regular tabs, and Android autofill is turned off for them.
+They do not appear in history or suggestions, are not remembered for "reopen closed tab", and do
+not read or save per-site zoom. Closing the last private tab, choosing **Close all private tabs**,
+or backing out of private mode clears the private session's cookies, site data, cache and HTTP auth,
+deletes the private profile directory, and ends the private process. Any leftover private profile
+from a crash or task swipe is deleted the next time the app starts.
+
+On both platforms, files you download from a private tab are still saved to your Downloads folder
+like any other download, and bookmarks you explicitly save are kept.
 
 ## Data stored on your computer
 
@@ -86,6 +94,7 @@ normal device):
 | SQLite database `sites.db` | History (URL, title, time) and bookmarks |
 | SharedPreferences `wrenchbrowse` | Search engine choice, custom search URL, whether ad blocking is on, and per-site zoom levels |
 | WebView storage (`app_webview`) | Standard WebView cookies, cache and site storage for the sites you visit, plus downloads you start |
+| Private WebView storage (`app_webview_private`) | Only while a private session is open; wiped and deleted when the last private tab closes or private mode is exited |
 
 You can clear history, bookmarks, cookies or all browsing data from the app's menu and Settings,
 or wipe everything by clearing the app's storage in Android Settings or uninstalling it. Nothing
