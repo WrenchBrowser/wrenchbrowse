@@ -4,7 +4,7 @@
   "use strict";
 
   var CONFIG = {
-    version: "1.8.1",
+    version: "1.8.2",
     githubUser: "WrenchBrowser",
     repoName: "wrenchbrowse",
   };

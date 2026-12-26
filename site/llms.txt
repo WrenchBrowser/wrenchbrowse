@@ -7,8 +7,8 @@
 - Website: https://wrenchbrowser.github.io/wrenchbrowse/
 - Source code and issue tracker: https://github.com/WrenchBrowser/wrenchbrowse
 - Releases and downloads: https://github.com/WrenchBrowser/wrenchbrowse/releases
-- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.8.1.exe
-- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.8.1.apk
+- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.8.2.exe
+- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.8.2.apk
 - Changelog: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/CHANGELOG.md
 - Privacy policy: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/PRIVACY.md
 

@@ -106,9 +106,9 @@ class SupportActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val (sym, symColor) = when (c.id) {
-            "btc" -> "â‚¿" to appColor(R.color.gold)
-            "ltc" -> "Å" to appColor(R.color.silver)
-            "eth" -> "Îž" to appColor(R.color.lavender)
+            "btc" -> "₿" to appColor(R.color.gold)
+            "ltc" -> "Ł" to appColor(R.color.silver)
+            "eth" -> "Ξ" to appColor(R.color.lavender)
             else -> c.ticker.take(1) to appColor(R.color.accent_soft)
         }
         val symView = label(sym, 19f, appColor(R.color.icon_ink), bold = true).apply {

@@ -156,8 +156,8 @@ class HistoryActivity : Activity() {
             val meta = buildString {
                 append(BrowserUtils.displayUrl(e.url))
                 val rel = DateUtils.getRelativeTimeSpanString(e.visitedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, 0)
-                append(" Â· ").append(rel)
-                if (e.visits > 1) append(" Â· ").append(e.visits).append(" visits")
+                append(" · ").append(rel)
+                if (e.visits > 1) append(" · ").append(e.visits).append(" visits")
             }
             root.addView(label(meta, 12f, appColor(R.color.muted)).apply {
                 maxLines = 1

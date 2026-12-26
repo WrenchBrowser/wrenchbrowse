@@ -31,7 +31,7 @@ Grab the latest installer or APK from the [Releases page](https://github.com/Wre
 
 **Windows**
 
-- **File:** `WrenchBrowse-Setup-1.8.1.exe`
+- **File:** `WrenchBrowse-Setup-1.8.2.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
 - **Upgrades:** install over an older version — your bookmarks, history, settings and vault are kept
@@ -44,7 +44,7 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Android**
 
-- **File:** `WrenchBrowse-Android-1.8.1.apk` (signed release build, about 3 MB)
+- **File:** `WrenchBrowse-Android-1.8.2.apk` (signed release build, about 3 MB)
 - **System:** Android 10 or newer (minSdk 29); ARM64 or x86-64 devices
 - **Install:** copy the APK to your phone or download it there, open it, and allow installs from
   that browser or file manager when Android asks (Settings → Apps → Special access → Install unknown
@@ -205,7 +205,7 @@ your real `%APPDATA%\WrenchBrowse` data.
 
 ```powershell
 cd app
-npm run dist       # -> ../release/WrenchBrowse-Setup-1.8.1.exe
+npm run dist       # -> ../release/WrenchBrowse-Setup-1.8.2.exe
 ```
 
 The build is unsigned unless you configure a code-signing certificate for `electron-builder`.

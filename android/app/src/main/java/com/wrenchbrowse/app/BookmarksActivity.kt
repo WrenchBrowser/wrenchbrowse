@@ -120,7 +120,7 @@ class BookmarksActivity : Activity() {
                 setPadding(dp(18), dp(11), dp(18), dp(11))
                 layoutParams = AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             }
-            root.addView(label("â˜… " + b.title.ifBlank { BrowserUtils.displayUrl(b.url) }, 15f, appColor(R.color.text)).apply {
+            root.addView(label("★ " + b.title.ifBlank { BrowserUtils.displayUrl(b.url) }, 15f, appColor(R.color.text)).apply {
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
             })

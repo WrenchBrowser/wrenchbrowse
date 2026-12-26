@@ -5,6 +5,35 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.8.2] - 2026-12-26
+
+The "clean glyphs on Android" release — a small fix for garbled symbols in the 1.8.1 Android app.
+
+### Fixed
+
+- **Support screen currency symbols on Android.** The Bitcoin, Litecoin and Ethereum badges
+  showed garbled double-encoded characters instead of **₿**, **Ł** and **Ξ**. The strings are
+  restored to proper UTF-8, so the Support WrenchBrowse screen renders the real glyphs again.
+- **Bookmark star and History separators on Android.** The bookmark row prefix now shows **★**
+  and History entries use a proper middle dot (**·**) between the URL, time and visit count
+  instead of garbled characters.
+- Added an Android unit test (`EncodingTest`) that scans every Kotlin source and XML resource for
+  common double-encoded UTF-8 sequences and checks the Support screen coin glyphs, so this class
+  of corruption fails CI instead of reaching a build.
+
+### Changed
+
+- Version bumped to **1.8.2** (`app/package.json`, `app/package-lock.json`, Android
+  `versionName`/`versionCode` 10802, artifacts `WrenchBrowse-Setup-1.8.2.exe` and
+  `WrenchBrowse-Android-1.8.2.apk`).
+- No behavioural changes: everything from 1.8.1 — Android private tabs in their own process and
+  WebView profile, private tabs on Windows, the bundled Android blocklist, zero telemetry and the
+  zero-request Support screen — is unchanged.
+
+### Kept
+
+- WrenchBrowse is created and maintained by **slightlycrazyforyou on Discord (Owner)**.
+
 ## [1.8.1] - 2026-12-26
 
 The "private tabs on Android" release.
