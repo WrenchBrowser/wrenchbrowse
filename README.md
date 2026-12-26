@@ -54,6 +54,14 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
   settings are kept, and private tabs are included.
 - **No permissions requested** beyond `INTERNET`.
 
+> **Chrome says "File might be harmful" when downloading the APK?** That's Chrome's standard Safe
+> Browsing warning for any APK installed outside Google Play — it is not a virus detection on
+> WrenchBrowse. Tap **Download anyway**, allow installs from your browser or file manager when
+> Android asks, and if Play Protect says the app is unknown, tap **More details → Install anyway**.
+> WrenchBrowse is not listed on Google Play, so sideloading is the only way to install it. Verify
+> the APK's SHA-256 against the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download)
+> or `SHA256SUMS.txt` before installing.
+
 ## Features
 
 - **Blockers on from the start.** Ads and trackers are filtered by default with the open-source

@@ -37,7 +37,7 @@ Android:
 - Bundled 91,974-domain ad/tracker blocklist (StevenBlack unified hosts) applied to subresources; main frames are never blocked.
 - Google Safe Browsing disabled, app permissions denied, user agent stripped of WebView markers.
 - Support WrenchBrowse screen opens on every launch and makes zero network requests; wallet addresses are bundled from app/donations.json and a wallet app is opened only when the user taps.
-- Android 10+, distributed as a signed APK via GitHub Releases.
+- Android 10+, distributed as a signed APK via GitHub Releases. Chrome may show its standard "File might be harmful" warning for any APK outside Google Play; it is not a virus detection on WrenchBrowse. Tap Download anyway, allow installs from the browser or file manager, and verify the SHA-256 checksum from the release page.
 
 ## Network activity
 

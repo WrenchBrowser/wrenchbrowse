@@ -30,6 +30,13 @@ test('site version, structured data and CSP stay in sync with the app version', 
   assert.deepEqual([...new Set(apks)], [pkg.version], 'Android links must point at the current version');
   assert.ok(html.includes('WrenchBrowse-Android-' + pkg.version + '.apk'));
   assert.match(html, /Android size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the Android APK size');
+  assert.ok(html.includes('File might be harmful'), 'site must explain the Chrome Android sideload warning');
+  const androidButtons = [...html.matchAll(/<a class="([^"]+)"[^>]*data-android/g)].map((m) => m[1]);
+  assert.ok(androidButtons.length >= 2, 'expected Android download buttons in hero and download section');
+  assert.ok(
+    androidButtons.every((cls) => cls.split(/\s+/).includes('btn--primary')),
+    'Android download buttons must use the same primary style as the Windows download button'
+  );
   // The displayed checksums must be real full SHA-256 values, not placeholders.
   const winSha = html.match(/id="shaText">([0-9a-f]{64})<\/code>/);
   const apkSha = html.match(/id="androidShaText">([0-9a-f]{64})<\/code>/);

@@ -603,6 +603,11 @@ code {
 }
 .download__note strong { color: var(--text); }
 .download__note a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.download__note--android {
+  margin-top: 10px;
+  background: rgba(139, 92, 246, 0.08);
+  border-color: rgba(139, 92, 246, 0.32);
+}
 
 .download__specs {
   display: flex; flex-direction: column; gap: 0;
