@@ -31,7 +31,10 @@
   button:disabled { opacity: .4; cursor: default; }
   #url { flex: 1; }
   #star.on { color: #ffd166; }
+  #readerBtn.on { background: #3b2f62; border-color: #6d5bb0; color: #e4dcff; }
   #dlBtn.busy { background: #2d4a6b; }
+  #toast { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 30; max-width: min(520px, 90vw); padding: 9px 14px; border-radius: 10px; background: #2b243d; border: 1px solid #4a4160; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); color: #eee; font-size: 12.5px; pointer-events: none; }
+  #toast[hidden] { display: none; }
   #panel { display: none; position: absolute; left: 0; right: 0; top: 120px; bottom: 0; z-index: 5; background: #1c1825; }
   #side { width: 170px; padding: 12px 8px; background: #231f2d; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
   #side button { text-align: left; height: 34px; border-color: transparent; background: transparent; }
@@ -92,6 +95,7 @@
   <input id="url" placeholder="Search or enter address" spellcheck="false" autocomplete="off">
   <span id="privateBadge" hidden title="Private tab: history isn't saved, and cookies, cache and site data are wiped when the last private tab closes.">🕶 Private</span>
   <button id="zoomBtn" hidden title="Zoom level — click to reset (Ctrl+0)">100%</button>
+  <button id="readerBtn" hidden title="Reader view (F9)">📖</button>
   <button id="star" title="Bookmark this page (Ctrl+D)">☆</button>
   <button id="dlBtn" title="Downloads (Ctrl+J)">⬇</button>
   <button id="keyBtn" title="Passwords">🔑</button>
@@ -117,6 +121,7 @@
     <button data-sec="bookmarks">Bookmarks</button>
     <button data-sec="history">History (Ctrl+H)</button>
     <button data-sec="downloads">Downloads (Ctrl+J)</button>
+    <button data-sec="saved">Saved articles</button>
     <button data-sec="passwords">Passwords</button>
     <button data-sec="settings">Settings</button>
     <button data-sec="about">Shortcuts &amp; About</button>
@@ -137,6 +142,12 @@
     <div class="sec" id="sec-downloads">
       <h2>Downloads</h2>
       <div id="dList"></div>
+    </div>
+    <div class="sec" id="sec-saved">
+      <h2>Saved articles</h2>
+      <div class="tools"><span style="opacity:.6;font-size:12px">Text-only snapshots stored on this PC. Read them offline anytime; never uploaded.</span></div>
+      <div id="savedList"></div>
+      <div class="msg" id="savedMsg"></div>
     </div>
     <div class="sec form" id="sec-passwords">
       <h2>Passwords</h2>
@@ -182,6 +193,7 @@
         <div><strong>WrenchBrowse</strong><span class="ver" id="aboutVersion"></span></div>
         <p>A free, open-source, tracker-free desktop browser for Windows. No telemetry, no ads, no accounts.</p>
         <p><strong>Private tabs</strong> (Ctrl+Shift+N or 🕶 in the tab strip) don't save history, password prompts or zoom, and use an in-memory session. Cookies, cache and site data are wiped when the last private tab closes. Downloads you start in a private tab are still saved to your Downloads folder.</p>
+        <p><strong>Reader view</strong> (F9 or 📖 in the toolbar) strips a page down to its title and text, with no scripts, ads or trackers. <strong>Save offline</strong> keeps a text-only snapshot on this PC under Saved articles. Private tabs can use Reader view, but articles are never saved from them.</p>
         <p>Created and maintained by <strong>slightlycrazyforyou on Discord (Owner)</strong>.</p>
         <p>MIT licensed. The full source code and issue tracker are on GitHub.</p>
         <div class="about-actions"><button id="openProject">View source on GitHub</button></div>
@@ -202,6 +214,7 @@
         <tr><td>Ctrl+F</td><td>Find in page (Enter / Shift+Enter, or F3 / Shift+F3)</td></tr>
         <tr><td>Ctrl+R or F5</td><td>Reload</td></tr>
         <tr><td>Ctrl+D</td><td>Bookmark this page</td></tr>
+        <tr><td>F9</td><td>Reader view on / off</td></tr>
         <tr><td>Ctrl+= / Ctrl+-</td><td>Zoom in / out for this site (also Ctrl + mouse wheel)</td></tr>
         <tr><td>Ctrl+0</td><td>Reset zoom to 100%</td></tr>
         <tr><td>Alt+← / Alt+→</td><td>Back / forward</td></tr>
@@ -212,6 +225,7 @@
     </div>
   </div>
 </div>
+<div id="toast" role="status" hidden></div>
 <script src="renderer.js"></script>
 </body>
 </html>

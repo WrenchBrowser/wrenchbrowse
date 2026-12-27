@@ -1,6 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
-const SECTIONS = ['bookmarks', 'history', 'downloads', 'passwords', 'settings', 'about'];
+const SECTIONS = ['bookmarks', 'history', 'downloads', 'saved', 'passwords', 'settings', 'about'];
 let state = null;
 let urlFocused = false;
 let panelOpen = false;
@@ -10,6 +10,20 @@ let pwEntries = [];
 let saveAfterUnlock = false;
 let tabSearchOpen = false;
 let tabSearchSel = 0;
+let savedRows = [];
+let toastTimer = null;
+let lastRenderedPrivate = false;
+
+function activeTab() {
+  return state ? state.tabs.find((t) => t.id === state.active) : null;
+}
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2800);
+}
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -114,6 +128,49 @@ function renderDownloads(s) {
   }
 }
 
+/* ---------- saved articles (Offline Reader) ---------- */
+async function loadSaved() {
+  const list = $('savedList');
+  list.textContent = '';
+  $('savedMsg').textContent = '';
+  const cur = activeTab();
+  if (cur && cur.private) {
+    savedRows = [];
+    emptyNote(list, 'Saved articles aren\'t available in private tabs.');
+    return;
+  }
+  const rows = await window.api.readerList();
+  savedRows = Array.isArray(rows) ? rows : [];
+  if (section !== 'saved' || !panelOpen) return;
+  if (!savedRows.length) {
+    emptyNote(list, 'No saved articles yet. Open a page, choose 📖 Reader view, then Save offline.');
+    return;
+  }
+  for (const a of savedRows) {
+    const when = new Date(a.savedAt).toLocaleString();
+    const sub = [a.site || a.url, 'Saved ' + when].filter(Boolean).join('  ·  ');
+    const made = item(a.title || a.url, sub, async () => {
+      const r = await window.api.readerOpen(a.id);
+      if (!r || !r.ok) { $('savedMsg').textContent = (r && r.error) || 'Could not open that article.'; return; }
+      closePanel();
+    });
+    let armed = false;
+    const del = btn('Remove', async () => {
+      if (!armed) {
+        armed = true;
+        del.textContent = 'Sure?';
+        setTimeout(() => { armed = false; del.textContent = 'Remove'; }, 3000);
+        return;
+      }
+      const r = await window.api.readerDelete(a.id);
+      if (!r || !r.ok) { $('savedMsg').textContent = 'Could not remove that article.'; return; }
+      loadSaved();
+    });
+    made.row.append(del);
+    list.append(made.row);
+  }
+}
+
 async function loadHistory() {
   const rows = await window.api.historyGet($('hq').value);
   const list = $('hList');
@@ -204,6 +261,7 @@ function showSection() {
   for (const b of document.querySelectorAll('#side button[data-sec]')) b.classList.toggle('on', b.dataset.sec === section);
   for (const s of document.querySelectorAll('.sec')) s.style.display = s.id === 'sec-' + section ? 'block' : 'none';
   if (section === 'history') loadHistory();
+  if (section === 'saved') loadSaved();
   if (section === 'settings') fillSettings();
   if (section === 'passwords') refreshPw();
   if (state) { renderBookmarksList(state); renderDownloads(state); }
@@ -230,6 +288,10 @@ function render(s) {
   const cur = s.tabs.find((t) => t.id === s.active);
   if (cur && !urlFocused) $('url').value = /^(data|file):/.test(cur.url) ? '' : cur.url;
   const priv = !!(cur && cur.private);
+  if (priv !== lastRenderedPrivate) {
+    lastRenderedPrivate = priv;
+    if (panelOpen && section === 'saved') loadSaved();
+  }
   document.body.classList.toggle('private', priv);
   $('privateBadge').hidden = !priv;
   $('url').placeholder = priv ? 'Search privately or enter address' : 'Search or enter address';
@@ -238,6 +300,10 @@ function render(s) {
   $('fwd').disabled = !cur || !cur.canForward;
   $('star').textContent = s.bookmarked ? '★' : '☆';
   $('star').className = s.bookmarked ? 'on' : '';
+  const rd = s.reader || { available: false, active: false };
+  $('readerBtn').hidden = !rd.available;
+  $('readerBtn').classList.toggle('on', !!rd.active);
+  $('readerBtn').title = rd.active ? 'Reader view is on — click or press F9 for the original page' : 'Reader view (F9)';
   const zoomPct = s.zoom || 100;
   $('zoomBtn').hidden = zoomPct === 100;
   $('zoomBtn').textContent = zoomPct + '%';
@@ -324,6 +390,7 @@ $('back').onclick = () => window.api.back();
 $('fwd').onclick = () => window.api.forward();
 $('rel').onclick = () => window.api.reload();
 $('star').onclick = () => window.api.toggleBookmark();
+$('readerBtn').onclick = () => window.api.toggleReader();
 $('dlBtn').onclick = () => (panelOpen && section === 'downloads' ? closePanel() : openPanel('downloads'));
 $('keyBtn').onclick = () => (panelOpen && section === 'passwords' ? closePanel() : openPanel('passwords'));
 $('menu').onclick = () => (panelOpen ? closePanel() : openPanel('bookmarks'));
@@ -522,6 +589,7 @@ window.api.onCmd((c) => {
   else if (c === 'find:closed') closeFindBar();
   else if (c === 'tabs:search') openTabSearch();
   else if (c === 'tabs:search-close') hideTabSearch();
+  else if (c.startsWith('toast:')) toast(c.slice(6));
 });
 window.api.onFindResult((r) => showFindResult(r && r.matches, r && r.active));
 window.api.onState(render);

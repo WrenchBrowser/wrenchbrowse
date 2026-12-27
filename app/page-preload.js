@@ -1,6 +1,6 @@
 'use strict';
-// Runs in an isolated world inside every tab's top frame. It exposes nothing to the page.
-const { ipcRenderer } = require('electron');
+// Runs in an isolated world inside every tab's top frame. It exposes nothing to web pages.
+const { contextBridge, ipcRenderer } = require('electron');
 
 const TEXT_TYPES = new Set(['text', 'email', 'tel', 'search', '']);
 const usable = (el) => !el.disabled && !el.readOnly && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -104,3 +104,15 @@ document.addEventListener('keydown', (ev) => {
 }, true);
 
 ipcRenderer.on('pw:fill', (_e, d) => fill(d));
+
+// The bundled local reader page is the only document that gets the reader bridge. Main-process
+// handlers still verify the sender is a tab currently showing the reader before doing anything.
+try {
+  if (location.protocol === 'file:' && /\/reader\.html$/i.test(location.pathname)) {
+    contextBridge.exposeInMainWorld('readerApi', {
+      get: () => ipcRenderer.invoke('reader:get'),
+      save: () => ipcRenderer.invoke('reader:save'),
+      close: () => ipcRenderer.invoke('reader:close'),
+    });
+  }
+} catch { /* not available in some frames */ }

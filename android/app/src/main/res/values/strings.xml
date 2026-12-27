@@ -53,10 +53,23 @@
     <string name="empty_bookmarks">No bookmarks yet.\nOpen a page and choose ⋮ → ☆ Bookmark this page.</string>
     <string name="empty_bookmarks_search">No matching bookmarks</string>
     <string name="remove">Remove</string>
+
+    <!-- Offline Reader Mode and saved articles -->
+    <string name="saved_articles">Saved articles</string>
+    <string name="search_saved">Search saved articles</string>
+    <string name="empty_saved">No saved articles yet.\nOpen a page, choose ⋮ → 📖 Reader view, then Save offline.</string>
+    <string name="empty_saved_search">No matching saved articles</string>
+    <string name="open">Open</string>
+    <string name="copy_link">Copy link</string>
+    <string name="remove_saved_title">Remove saved article?</string>
+    <string name="reader_unavailable">Reader view isn\'t available on this page.</string>
+    <string name="reader_saved">Article saved offline</string>
+    <string name="reader_save_failed">Couldn\'t save this article.</string>
+    <string name="reader_private_save">Private tabs don\'t save articles.</string>
     <string name="about">About &amp; help</string>
     <string name="about_version">Version %1$s · MIT license</string>
     <string name="about_tagline">A free, open-source, tracker-free browser for Android.</string>
-    <string name="about_body">No telemetry. No analytics. No ads. No accounts. No trackers.\n\nWrenchBrowse for Android is built on Android\'s WebView (Chromium) with a small native Kotlin interface. Ads and trackers are blocked with a bundled host blocklist — no filter-list downloads and no background calls. History, bookmarks, settings and zoom levels stay on your device in the app\'s private storage.\n\nPrivate tabs (⋮ → New private tab, or the tab switcher) run in a separate process with their own WebView profile, isolated from normal tabs. They don\'t save history, suggestions or zoom, and aren\'t remembered in \"reopen closed tab\". Closing the last private tab wipes their cookies, site data, cache and HTTP auth and ends the private process. Downloads you start and bookmarks you explicitly save are kept.\n\nThe Support WrenchBrowse screen opens on every launch and makes zero network requests. Donations are optional and never unlock anything.</string>
+    <string name="about_body">No telemetry. No analytics. No ads. No accounts. No trackers.\n\nWrenchBrowse for Android is built on Android\'s WebView (Chromium) with a small native Kotlin interface. Ads and trackers are blocked with a bundled host blocklist — no filter-list downloads and no background calls. History, bookmarks, settings and zoom levels stay on your device in the app\'s private storage.\n\nReader view (⋮ → 📖 Reader view) strips a page down to its title and text, with no scripts, ads or trackers. Save offline keeps a text-only snapshot on this device under Saved articles, which you can read anytime without a connection. Private tabs can use Reader view, but articles are never saved from them and Saved articles isn\'t available in private mode.\n\nPrivate tabs (⋮ → New private tab, or the tab switcher) run in a separate process with their own WebView profile, isolated from normal tabs. They don\'t save history, suggestions or zoom, and aren\'t remembered in \"reopen closed tab\". Closing the last private tab wipes their cookies, site data, cache and HTTP auth and ends the private process. Downloads you start and bookmarks you explicitly save are kept.\n\nThe Support WrenchBrowse screen opens on every launch and makes zero network requests. Donations are optional and never unlock anything.</string>
     <string name="about_source">View source on GitHub</string>
     <string name="about_issues">Report an issue</string>
     <string name="about_credit_label">Owner</string>

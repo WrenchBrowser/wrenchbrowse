@@ -14,9 +14,10 @@
 WrenchBrowse is a small browser for Windows 10 and 11 built on Electron and Chromium, plus a native
 Kotlin app for Android 10+ built on Android's WebView. It was started as a college project with one
 simple idea: a browser should just show you the web and stay out of your way. It ships with ad and
-tracker blocking on by default, private tabs on Windows and Android, a local encrypted password
-vault on Windows, sleeping background tabs, address-bar suggestions that never leave your device,
-find-in-page, per-site zoom and a keyboard-first tab switcher.
+tracker blocking on by default, private tabs on Windows and Android, Offline Reader Mode with
+locally saved articles on both platforms, a local encrypted password vault on Windows, sleeping
+background tabs, address-bar suggestions that never leave your device, find-in-page, per-site zoom
+and a keyboard-first tab switcher.
 
 You may also see it typed as **WrenchBrowser** — it's the same browser and the same repository.
 
@@ -31,10 +32,10 @@ Grab the latest installer or APK from the [Releases page](https://github.com/Wre
 
 **Windows**
 
-- **File:** `WrenchBrowse-Setup-1.8.2.exe`
+- **File:** `WrenchBrowse-Setup-1.9.0.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
-- **Upgrades:** install over an older version — your bookmarks, history, settings and vault are kept
+- **Upgrades:** install over an older version — your bookmarks, history, saved articles, settings and vault are kept
 - **License:** MIT
 
 The installer is **not code-signed** with a paid certificate yet, so Windows SmartScreen may show
@@ -44,14 +45,14 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Android**
 
-- **File:** `WrenchBrowse-Android-1.8.2.apk` (signed release build, about 3 MB)
+- **File:** `WrenchBrowse-Android-1.9.0.apk` (signed release build, about 3 MB)
 - **System:** Android 10 or newer (minSdk 29); ARM64 or x86-64 devices
 - **Install:** copy the APK to your phone or download it there, open it, and allow installs from
   that browser or file manager when Android asks (Settings → Apps → Special access → Install unknown
   apps). It is distributed on GitHub Releases for now; there is no Google Play listing.
 - **Package:** `com.wrenchbrowse.app`
-- **Upgrades:** install over an older version signed with the same key — history, bookmarks and
-  settings are kept, and private tabs are included.
+- **Upgrades:** install over an older version signed with the same key — history, bookmarks, saved
+  articles and settings are kept, and private tabs are included.
 - **No permissions requested** beyond `INTERNET`.
 
 > **Chrome says "File might be harmful" when downloading the APK?** That's Chrome's standard Safe
@@ -85,6 +86,14 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Keyboard-first tabs.** Ctrl+Shift+A opens a searchable switcher for your open tabs, Ctrl+Tab and
   Ctrl+Shift+Tab cycle through them, Ctrl+1 to Ctrl+9 jump straight to a tab (9 is the last tab),
   and Ctrl+Shift+T reopens the last closed tab (the last 20 are remembered while the app is open).
+- **Offline Reader Mode & saved articles.** Press **F9** or click 📖 in the toolbar to strip a page
+  down to its title and text — no scripts, ads or trackers. The reader page is local, allows no
+  scripts or remote assets, and renders every block as escaped plain text. **Save offline** stores a
+  text-only snapshot on your PC (at most 200 articles, 8,000,000 characters) under **Saved articles**
+  in the side panel, where you can reopen or remove it without a connection. Text size adjusts with
+  A− / A+. Private tabs can use Reader view in memory, but never save articles and can't open the
+  Saved articles library. On Android the same features live under ⋮ → **📖 Reader view**,
+  **Save offline** and **Saved articles**, stored in the app's local `sites.db` database.
 - **Private tabs on Windows and Android.** On Windows, press Ctrl+Shift+N or click the 🕶 button in
   the tab strip. On Android, tap ⋮ → **New private tab** or the **🕶 New private tab** button in the
   tab switcher. Private tabs don't write to history or suggestions, never offer to save passwords,
@@ -96,7 +105,8 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Shortcuts & About panel.** Press F1 or choose **Shortcuts & About** in the side panel for a
   full keyboard reference, the app version, a link to the source and the project credits.
 - **Minimal by design.** Tabs, an address bar, a bookmarks bar and a side panel with Bookmarks,
-  History, Downloads, Passwords, Settings and Shortcuts & About. Nothing else until you open it.
+  Saved articles, History, Downloads, Passwords, Settings and Shortcuts & About. Nothing else until
+  you open it.
 - **Search your way.** Brave Search, DuckDuckGo, Mojeek, Ecosia, Google, Bing — or plug in your own
   search URL with `%s` as the query placeholder.
 - **Bookmark import & export.** Back up your bookmarks to a plain JSON file and move them to any PC.
@@ -117,6 +127,11 @@ Android views — no AndroidX, no Compose, no trackers, no accounts and no ads.
   private banner, skip history, suggestions, saved zoom and reopen-closed-tab memory, and wipe their
   cookies, site data, cache and HTTP auth when the last private tab closes. Downloads you start are
   still saved to your Downloads folder; bookmarks you explicitly save are kept.
+- **Reader view & saved articles.** Open ⋮ → **📖 Reader view** on any article page to show a clean,
+  text-only snapshot with adjustable text size (A− / A+). **Save offline** keeps it on the device under
+  ⋮ → **Saved articles**, where you can search, reopen or remove saved articles without a connection.
+  The reader page is static HTML with a strict no-script, no-network Content-Security-Policy.
+  Private tabs can use Reader view in memory, but never save articles and can't open Saved articles.
 - **Ad and tracker blocking on by default.** A bundled blocklist of 91,974 domains (StevenBlack
   unified hosts, MIT licensed) is loaded into memory at startup and blocks matching subresources
   with an empty `204` response. The main page you navigate to is never blocked. The blocklist ships
@@ -124,8 +139,8 @@ Android views — no AndroidX, no Compose, no trackers, no accounts and no ads.
 - **Support WrenchBrowse opens on every launch.** The screen reads donation addresses from the
   bundled `app/donations.json` (copied into assets at build time) and makes **zero network
   requests**. A wallet app is opened only when you tap an address.
-- **History, bookmarks and local suggestions.** Stored in a local SQLite database (`sites.db`);
-  address-bar suggestions are ranked on-device. Nothing is sent anywhere while you type.
+- **History, bookmarks, saved articles and local suggestions.** Stored in a local SQLite database
+  (`sites.db`); address-bar suggestions are ranked on-device. Nothing is sent anywhere while you type.
 - **Everyday tools.** Find in page, per-site zoom (local only), desktop site toggle, downloads,
   file chooser, fullscreen video, cookies toggle, clear browsing data, six search engines plus a
   custom URL.
@@ -148,11 +163,13 @@ out of. The only network traffic the desktop browser itself makes is:
 4. **Downloads you start** — saved to your Downloads folder (or the device's Downloads folder on
    Android).
 
-History, bookmarks, quick links, settings, per-site zoom levels and the password vault are stored
-only on your PC in `%APPDATA%\WrenchBrowse`; on Android, history and bookmarks stay in the app's
-private storage and settings in its private SharedPreferences (there is no vault and no cloud
-sync). Android private tabs use a separate WebView profile that is wiped when the last private tab
-closes. Find in page and the tab switcher are local UI features and make no network requests.
+History, bookmarks, saved articles, quick links, settings, per-site zoom levels and the password
+vault are stored only on your PC in `%APPDATA%\WrenchBrowse`; on Android, history, bookmarks and
+saved articles stay in the app's private storage and settings in its private SharedPreferences
+(there is no vault and no cloud sync). Reader view and saved articles work from plain text stored
+locally — the reader pages make no network requests, and saved articles are never uploaded. Android
+private tabs use a separate WebView profile that is wiped when the last private tab closes. Find in
+page and the tab switcher are local UI features and make no network requests.
 Read the full [Privacy Policy](PRIVACY.md) for every file the app
 writes and every host it contacts.
 
@@ -203,7 +220,7 @@ npm start
 ```powershell
 cd app
 npm test           # unit tests (Node's built-in test runner, no Electron needed)
-npm run smoke      # boots the real app with a temporary profile, checks the Support tab, copies an address
+npm run smoke      # boots the real app with a temporary profile, checks the Support tab, copies an address, exercises Reader view and saved articles
 ```
 
 `npm run smoke` writes its temporary profile and `report.json` to `app/.smoke/` and never touches
@@ -213,7 +230,7 @@ your real `%APPDATA%\WrenchBrowse` data.
 
 ```powershell
 cd app
-npm run dist       # -> ../release/WrenchBrowse-Setup-1.8.2.exe
+npm run dist       # -> ../release/WrenchBrowse-Setup-1.9.0.exe
 ```
 
 The build is unsigned unless you configure a code-signing certificate for `electron-builder`.
@@ -225,7 +242,7 @@ wrapper in `android/` downloads it for you).
 
 ```powershell
 cd android
-./gradlew.bat testDebugUnitTest      # unit tests (blocklist + URL/search helpers)
+./gradlew.bat testDebugUnitTest      # unit tests (blocklist, URL/search helpers, reader rendering)
 ./gradlew.bat assembleDebug          # debug APK with package id com.wrenchbrowse.app.debug
 ./gradlew.bat assembleRelease        # signed release APK, needs the signing env vars below
 ```
@@ -247,7 +264,9 @@ decodes the base64 keystore into the runner's temp directory, builds
 The blocklist in `android/app/src/main/assets/blocklist.txt` is the StevenBlack unified hosts file
 (`blocklist.LICENSE.txt` next to it holds the MIT license). Donation addresses are copied from
 `app/donations.json` into the Android assets by the Gradle `syncDonationsAssets` task at build time,
-so there is still a single source of truth.
+so there is still a single source of truth. Reader view bundles Mozilla's Readability.js 0.6.0
+(Apache-2.0, `readability.LICENSE.txt` next to it) plus the shared `reader-extract.js` extractor,
+which is copied verbatim from `app/reader-extract.js` (a unit test keeps both copies identical).
 
 ### Update donations
 
@@ -271,18 +290,22 @@ WrenchBrowse/
 │  ├─ renderer.js / index.html  browser chrome: tabs, toolbar, find bar, tab switcher, side panel
 │  ├─ newtab.html            new tab page: clock, search, quick links
 │  ├─ donate.html/.js/-preload.js  local Support WrenchBrowse page
+│  ├─ reader.js              Reader article normalization + saved-articles list helpers (pure, unit tested)
+│  ├─ reader.html / reader-page.js  local script-free article reader (textContent only)
+│  ├─ reader-extract.js      shared DOM -> plain-text blocks extractor (also bundled in Android assets)
 │  ├─ vault.js               encrypted vault (scrypt + AES-256-GCM), CSV import, password generator
 │  ├─ suggest.js / suggest-* address-bar suggestions & inline autocomplete (local only)
 │  ├─ shortcuts.js           keyboard shortcut table (pure, unit tested)
 │  ├─ zoom.js                per-site zoom levels (pure, unit tested)
 │  ├─ donations.json         donation addresses shown in the app
 │  ├─ vendor/qrcode.js       vendored qrcode-generator 2.0.4 (MIT)
+│  ├─ vendor/readability/    vendored Mozilla Readability.js 0.6.0 (Apache-2.0)
 │  ├─ build/                 app icon sources (svg, png, ico)
 │  └─ tests/                 node:test unit tests + Electron smoke test
 ├─ android/                  native Kotlin Android app (Gradle project)
-│  ├─ app/src/main/java/com/wrenchbrowse/app/  BrowserActivity, MainActivity, PrivateActivity, SupportActivity, history/bookmarks/settings
-│  ├─ app/src/main/assets/   bundled blocklist + license, donations.json copied at build time
-│  ├─ app/src/test/          JUnit tests for blocklist and URL/search helpers
+│  ├─ app/src/main/java/com/wrenchbrowse/app/  BrowserActivity, MainActivity, PrivateActivity, Reader, SavedArticlesActivity, SupportActivity, history/bookmarks/settings
+│  ├─ app/src/main/assets/   bundled blocklist + license, readability.js + license, reader-extract.js, donations.json copied at build time
+│  ├─ app/src/test/          JUnit tests for blocklist, URL/search helpers, encoding guard and reader rendering
 │  └─ build.gradle.kts · settings.gradle.kts · gradle/  Android build configuration
 ├─ site/                     static landing page, ready for GitHub Pages (zero trackers)
 ├─ scripts/                  sync-donations.mjs, vendor-qr.mjs
@@ -298,6 +321,7 @@ WrenchBrowse/
   tracker blocking on Windows
 - **Android:** Kotlin 2.0.21, Android Gradle Plugin 8.7.3, Android WebView, minSdk 29,
   compileSdk 35, targetSdk 34, standard Android views (no AndroidX, no Compose); JUnit tests
+- [Mozilla Readability](https://github.com/mozilla/readability) 0.6.0 (Apache-2.0) for local article extraction
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) for offline QR codes
 - [Inter](https://rsms.me/inter/) (SIL OFL 1.1, self-hosted) on the website
 - Plain HTML, CSS and JavaScript for the Windows UI and the website — no framework, no build step
@@ -325,5 +349,7 @@ Contributions of every size are welcome — bug reports, ideas, docs fixes and p
 [MIT](LICENSE) © 2026 Wrench — created and maintained by slightlycrazyforyou on Discord (Owner).
 
 Bundled third-party components keep their own licenses: `qrcode-generator` (MIT,
-`app/vendor/qrcode.LICENSE.txt`), the Inter font (SIL OFL 1.1, `site/assets/fonts/OFL.txt`), and the
-npm dependencies listed in `app/package.json`.
+`app/vendor/qrcode.LICENSE.txt`), `Readability.js` 0.6.0 (Apache-2.0,
+`app/vendor/readability/LICENSE.md` and `android/app/src/main/assets/readability.LICENSE.txt`), the
+Inter font (SIL OFL 1.1, `site/assets/fonts/OFL.txt`), and the npm dependencies listed in
+`app/package.json`.

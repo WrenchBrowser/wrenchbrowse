@@ -7,8 +7,8 @@
 - Website: https://wrenchbrowser.github.io/wrenchbrowse/
 - Source code and issue tracker: https://github.com/WrenchBrowser/wrenchbrowse
 - Releases and downloads: https://github.com/WrenchBrowser/wrenchbrowse/releases
-- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.8.2.exe
-- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.8.2.apk
+- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.9.0.exe
+- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.9.0.apk
 - Changelog: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/CHANGELOG.md
 - Privacy policy: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/PRIVACY.md
 
@@ -20,6 +20,8 @@ Windows:
 
 - Ad and tracker blocking on by default (Ghostery adblocker engine with community filter lists).
 - Private tabs (Ctrl+Shift+N): no history, no password-save prompts, no saved zoom, a separate in-memory session, and cookies/cache/site data wiped when the last private tab closes or the browser quits.
+- Reader view (F9 or the 📖 toolbar button): extracts a page into a clean, text-only reading pane with adjustable text size and no scripts, ads or trackers. Save offline stores a text-only snapshot on the PC under Saved articles (side panel) for reading without a connection. Private tabs can use Reader view but never save articles and cannot open Saved articles.
+- Offline Saved articles are kept locally in saved-articles.json (at most 200 articles and 8,000,000 characters, newest first); nothing is uploaded or synced.
 - Local encrypted password vault using scrypt and AES-256-GCM; CSV import and offline password generator.
 - Local-only address-bar suggestions and inline autocomplete; keystrokes stay on your PC while typing, and nothing is sent until you choose to search or open a site.
 - Find in page with Ctrl+F and a live match counter.
@@ -33,7 +35,8 @@ Android:
 
 - Real multi-tab browser with a tab switcher, new tab and close/reopen.
 - Private tabs: open from the menu (New private tab) or the tab switcher (New private tab button). They run in a separate process with their own WebView profile (`app_webview_private`), show purple private chrome and a banner, skip history, suggestions, saved zoom and reopen-closed-tab memory, and wipe cookies, site data, cache and HTTP auth when the last private tab closes, choosing Close all private tabs, or backing out. Downloads and explicitly saved bookmarks are kept.
-- History, bookmarks, local address-bar suggestions, find in page, per-site zoom, desktop site, downloads and file chooser.
+- Reader view (⋮ → 📖 Reader view): text-only reading pane with no scripts or remote assets. Save offline keeps a text-only snapshot on the device; open saved articles anytime from ⋮ → Saved articles, which works fully offline. Private tabs can use Reader view in memory but never save articles and cannot open Saved articles.
+- History, bookmarks, saved articles, local address-bar suggestions, find in page, per-site zoom, desktop site, downloads and file chooser.
 - Bundled 91,974-domain ad/tracker blocklist (StevenBlack unified hosts) applied to subresources; main frames are never blocked.
 - Google Safe Browsing disabled, app permissions denied, user agent stripped of WebView markers.
 - Support WrenchBrowse screen opens on every launch and makes zero network requests; wallet addresses are bundled from app/donations.json and a wallet app is opened only when the user taps.
@@ -41,7 +44,7 @@ Android:
 
 ## Network activity
 
-The Windows browser only contacts the sites you open, the search engine you choose, raw.githubusercontent.com for weekly filter-list updates, and download hosts for files you download. The Android app has no built-in network calls other than the sites you open; its blocklist is bundled. The website loads no third-party resources and runs no analytics.
+The Windows browser only contacts the sites you open, the search engine you choose, raw.githubusercontent.com for weekly filter-list updates, and download hosts for files you download. The Android app has no built-in network calls other than the sites you open; its blocklist is bundled. Reader view and saved articles are rendered locally from plain text: the reader page allows no scripts, images or network requests, and saved articles are never uploaded or synced. The website loads no third-party resources and runs no analytics.
 
 ## Owner and credit
 

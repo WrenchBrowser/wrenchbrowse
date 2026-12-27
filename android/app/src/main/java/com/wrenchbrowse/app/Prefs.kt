@@ -18,6 +18,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("adblock", true)
         set(value) { sp.edit().putBoolean("adblock", value).apply() }
 
+    /** Reader text size in CSS pixels; only used by regular tabs (private tabs keep it in memory). */
+    var readerFontSize: Int
+        get() = Reader.clampFont(sp.getInt("readerFont", Reader.DEFAULT_FONT))
+        set(value) { sp.edit().putInt("readerFont", Reader.clampFont(value)).apply() }
+
     fun engine(): SearchEngine = BrowserUtils.engineFor(engineId, customEngine)
 
     fun setEngine(id: String, custom: String = customEngine) {

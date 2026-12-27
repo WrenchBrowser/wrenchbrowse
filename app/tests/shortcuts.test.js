@@ -34,6 +34,9 @@ test('find, zoom and help shortcuts', () => {
   assert.equal(commandFor(key('F3', { shift: true })), 'find.prev');
   assert.equal(commandFor(key('F1')), 'about');
   assert.equal(commandFor(key('F5')), 'reload');
+  assert.equal(commandFor(key('F9')), 'reader.toggle');
+  assert.equal(commandFor(key('F9', { shift: true })), null);
+  assert.equal(commandFor(key('F9', { control: true })), null);
   assert.equal(commandFor(key('=', { control: true })), 'zoom.in');
   assert.equal(commandFor(key('+', { control: true, shift: true })), 'zoom.in');
   assert.equal(commandFor(key('', { control: true }, { code: 'NumpadAdd' })), 'zoom.in');
@@ -70,4 +73,5 @@ test('repeatable commands are only zoom and find steps', () => {
   assert.equal(isRepeatable('tab.new'), false);
   assert.equal(isRepeatable('tab.private'), false);
   assert.equal(isRepeatable('tab.close'), false);
+  assert.equal(isRepeatable('reader.toggle'), false);
 });

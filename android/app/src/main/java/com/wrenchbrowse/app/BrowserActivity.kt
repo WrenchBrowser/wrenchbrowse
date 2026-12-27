@@ -49,6 +49,8 @@ import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.ArrayDeque
 import java.util.Locale
@@ -61,6 +63,7 @@ import java.util.Locale
 open class BrowserActivity : Activity() {
     companion object {
         const val EXTRA_OPEN_URL = "com.wrenchbrowse.app.OPEN_URL"
+        const val EXTRA_OPEN_SAVED = "com.wrenchbrowse.app.OPEN_SAVED"
         private const val MAX_CLOSED = 20
         private const val REQ_FILE_CHOOSER = 4201
         private const val MENU_NEW_TAB = 1
@@ -77,6 +80,9 @@ open class BrowserActivity : Activity() {
         private const val MENU_SUPPORT = 12
         private const val MENU_ABOUT = 13
         private const val MENU_CLOSE_PRIVATE = 14
+        private const val MENU_READER = 15
+        private const val MENU_SAVE_READER = 16
+        private const val MENU_SAVED = 17
     }
 
     /** True inside [PrivateActivity]. Overridden with a getter so it is safe during construction. */
@@ -89,6 +95,11 @@ open class BrowserActivity : Activity() {
         var desktop: Boolean = false
         var loading: Boolean = false
         var failed: Boolean = false
+        // Offline Reader Mode state. Live readers can exit back to the page; saved readers cannot save.
+        var isReader: Boolean = false
+        var readerLive: Boolean = false
+        var readerArticle: ReaderArticle? = null
+        var pendingScrollY: Int = 0
     }
 
     private data class ClosedTab(val url: String, val title: String)
@@ -128,6 +139,8 @@ open class BrowserActivity : Activity() {
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var readerScriptCache: String? = null
+    private var privateReaderFont: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -139,8 +152,13 @@ open class BrowserActivity : Activity() {
         suggestionsList.adapter = suggestionAdapter
         setupListeners()
         if (privateMode) applyPrivateStyling()
-        val open = intent.getStringExtra(EXTRA_OPEN_URL)?.takeIf { BrowserUtils.isWebUrl(it) }
-        createTab(open, select = true)
+        val savedId = intent.getLongExtra(EXTRA_OPEN_SAVED, -1L)
+        if (savedId > 0 && !privateMode) {
+            openSavedArticleTab(savedId)
+        } else {
+            val open = intent.getStringExtra(EXTRA_OPEN_URL)?.takeIf { BrowserUtils.isWebUrl(it) }
+            createTab(open, select = true)
+        }
     }
 
     /** Distinct purple chrome + banner so a private tab can never be mistaken for a normal one. */
@@ -214,7 +232,7 @@ open class BrowserActivity : Activity() {
         tab.webView.setOnLongClickListener { handleLongPress(tab) }
     }
 
-    private fun createTab(url: String? = null, select: Boolean = true): Tab {
+    private fun newTab(): Tab {
         val web = WebView(this)
         web.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         web.setBackgroundColor(appColor(R.color.bg))
@@ -227,6 +245,12 @@ open class BrowserActivity : Activity() {
                 findCount.text = if (total <= 0) "0/0" else "${activeMatch + 1}/$total"
             }
         }
+        return tab
+    }
+
+    private fun createTab(url: String? = null, select: Boolean = true): Tab {
+        val tab = newTab()
+        val web = tab.webView
         val webUrl = url?.takeIf { BrowserUtils.isWebUrl(it) }
         if (webUrl != null) {
             tab.isHome = false
@@ -244,6 +268,9 @@ open class BrowserActivity : Activity() {
 
     private fun loadHome(tab: Tab) {
         tab.isHome = true
+        tab.isReader = false
+        tab.readerLive = false
+        tab.readerArticle = null
         tab.url = BrowserUtils.NEW_TAB_URL
         tab.title = getString(R.string.new_tab)
         tab.webView.settings.textZoom = 100
@@ -279,8 +306,9 @@ open class BrowserActivity : Activity() {
         val index = tabs.indexOf(tab)
         if (index < 0) return
         if (findOpen && tab === active) closeFindBar()
-        // Private tabs are never remembered for "reopen closed tab".
-        if (!privateMode && !tab.isHome && BrowserUtils.isWebUrl(tab.url)) {
+        // Private tabs and saved-article reader tabs are never remembered for "reopen closed tab".
+        val isSavedReader = tab.isReader && !tab.readerLive
+        if (!privateMode && !isSavedReader && !tab.isHome && BrowserUtils.isWebUrl(tab.url)) {
             if (closedTabs.size >= MAX_CLOSED) closedTabs.removeFirst()
             closedTabs.addLast(ClosedTab(tab.url, tab.title))
         }
@@ -326,8 +354,202 @@ open class BrowserActivity : Activity() {
     }
 
     private fun applyZoom(tab: Tab) {
-        val host = if (tab.isHome) "" else BrowserUtils.webHost(tab.url)
-        tab.webView.settings.textZoom = zoomFor(host)
+        // Reader pages have their own text-size control; site zoom only applies to live pages.
+        val level = if (tab.isHome || tab.isReader) 100 else zoomFor(BrowserUtils.webHost(tab.url))
+        tab.webView.settings.textZoom = level
+    }
+
+    // ---------------- Offline Reader Mode ----------------
+
+    private fun readerFont(): Int =
+        if (privateMode) privateReaderFont ?: Reader.DEFAULT_FONT else prefs.readerFontSize
+
+    private fun setReaderFont(value: Int) {
+        val v = Reader.clampFont(value)
+        if (privateMode) privateReaderFont = v else prefs.readerFontSize = v
+    }
+
+    private fun readAsset(name: String): String = try {
+        assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }
+    } catch (_: Exception) {
+        ""
+    }
+
+    /** Bundled Readability + the shared plain-text extractor, evaluated inside the page. */
+    private fun readerExtractScript(): String {
+        readerScriptCache?.let { return it }
+        val readability = readAsset("readability.js")
+        val extract = readAsset("reader-extract.js")
+        if (readability.isEmpty() || extract.isEmpty()) return ""
+        val script = "(function(){\nvar module;\n$readability;\nreturn (\n$extract\n);\n})()"
+        readerScriptCache = script
+        return script
+    }
+
+    private fun parseExtractedArticle(value: String?, fallbackUrl: String, fallbackTitle: String): ReaderArticle? {
+        val raw = value?.trim().orEmpty()
+        if (raw.isEmpty() || raw == "null") return null
+        return try {
+            val o = JSONObject(raw)
+            val blocks = ArrayList<ReaderBlock>()
+            val arr = o.optJSONArray("blocks")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val b = arr.optJSONObject(i) ?: continue
+                    blocks.add(ReaderBlock(b.optString("t"), b.optString("text")))
+                }
+            }
+            val url = o.optString("url").takeIf { BrowserUtils.isWebUrl(it) } ?: fallbackUrl
+            Reader.normalizeArticle(
+                url = url,
+                title = o.optString("title"),
+                byline = o.optString("byline"),
+                site = o.optString("site"),
+                excerpt = o.optString("excerpt"),
+                blocks = blocks,
+                fallbackTitle = fallbackTitle,
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun renderReader(tab: Tab, keepScroll: Boolean = false) {
+        val article = tab.readerArticle ?: return
+        if (keepScroll) tab.pendingScrollY = tab.webView.scrollY
+        val saved = !tab.readerLive || (!privateMode && store.isArticleSaved(article.url))
+        val html = Reader.renderHtml(
+            article,
+            Reader.RenderOptions(
+                live = tab.readerLive,
+                privateMode = privateMode,
+                saved = saved,
+                fontSize = readerFont(),
+            ),
+        )
+        tab.webView.settings.textZoom = 100
+        tab.webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+    }
+
+    private fun enterReader(tab: Tab) {
+        if (tab.isReader) return
+        if (tab.isHome || !BrowserUtils.isWebUrl(tab.url)) {
+            Toast.makeText(this, R.string.reader_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val script = readerExtractScript()
+        if (script.isEmpty()) {
+            Toast.makeText(this, R.string.reader_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val requestedUrl = tab.url
+        val requestedTitle = tab.title
+        val view = tab.webView
+        view.evaluateJavascript(script) { value ->
+            // The page may have navigated, closed, or entered reader view while extracting.
+            if (tab.isReader || tab.isHome || tab.url != requestedUrl || tabs.indexOf(tab) < 0 || tab.webView !== view) {
+                return@evaluateJavascript
+            }
+            val article = parseExtractedArticle(value, requestedUrl, requestedTitle)
+            if (article == null) {
+                Toast.makeText(this, R.string.reader_unavailable, Toast.LENGTH_SHORT).show()
+                return@evaluateJavascript
+            }
+            tab.readerArticle = article
+            tab.readerLive = true
+            tab.isReader = true
+            tab.isHome = false
+            tab.failed = false
+            tab.loading = false
+            tab.url = article.url
+            tab.title = article.title
+            tab.pendingScrollY = 0
+            closeFindBar()
+            renderReader(tab)
+            if (tab === active) updateToolbar()
+            if (switcherOpen) rebuildTabSwitcher()
+        }
+    }
+
+    private fun exitReader(tab: Tab) {
+        if (!tab.isReader) return
+        if (!tab.readerLive) {
+            // A saved-article tab has no live page to go back to; closing it returns to the browser.
+            closeTab(tab)
+            return
+        }
+        val url = tab.readerArticle?.url ?: tab.url
+        tab.isReader = false
+        tab.readerLive = false
+        tab.readerArticle = null
+        tab.pendingScrollY = 0
+        tab.loading = false
+        tab.failed = false
+        tab.url = url
+        closeFindBar()
+        if (tab === active) updateToolbar()
+        if (switcherOpen) rebuildTabSwitcher()
+        if (BrowserUtils.isWebUrl(url)) tab.webView.loadUrl(url)
+    }
+
+    private fun saveReaderArticle(tab: Tab) {
+        val article = tab.readerArticle ?: return
+        if (privateMode) {
+            Toast.makeText(this, R.string.reader_private_save, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!tab.readerLive) return
+        if (!store.saveArticle(article)) {
+            Toast.makeText(this, R.string.reader_save_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, R.string.reader_saved, Toast.LENGTH_SHORT).show()
+        renderReader(tab, keepScroll = true)
+        if (switcherOpen) rebuildTabSwitcher()
+    }
+
+    private fun handleReaderAction(tab: Tab, url: String) {
+        if (!tab.isReader) return
+        val action = url.removePrefix(Reader.SCHEME_PREFIX).substringBefore('/').substringBefore('?').lowercase(Locale.ROOT)
+        when (action) {
+            "exit" -> exitReader(tab)
+            "save" -> saveReaderArticle(tab)
+            "smaller" -> {
+                setReaderFont(readerFont() - 1)
+                renderReader(tab, keepScroll = true)
+            }
+            "larger" -> {
+                setReaderFont(readerFont() + 1)
+                renderReader(tab, keepScroll = true)
+            }
+        }
+    }
+
+    private fun openSavedArticleTab(id: Long) {
+        val article = try {
+            if (privateMode) null else store.savedArticle(id)
+        } catch (_: Exception) {
+            null
+        }
+        if (article == null) {
+            Toast.makeText(this, R.string.reader_unavailable, Toast.LENGTH_SHORT).show()
+            createTab(null, select = true)
+            return
+        }
+        val tab = newTab()
+        tab.isHome = false
+        tab.isReader = true
+        tab.readerLive = false
+        tab.readerArticle = article
+        tab.url = article.url
+        tab.title = article.title
+        tab.loading = false
+        tab.failed = false
+        tabs.add(tab)
+        selectTab(tab)
+        renderReader(tab)
+        updateToolbar()
+        if (switcherOpen) rebuildTabSwitcher()
     }
 
     private fun startPrivateMode() {
@@ -347,8 +569,8 @@ open class BrowserActivity : Activity() {
         updateTabCount()
         val tab = active ?: return
         if (!addressFocused) addressBar.setText(if (tab.isHome) "" else BrowserUtils.displayUrl(tab.url))
-        backBtn.isEnabled = tab.webView.canGoBack()
-        forwardBtn.isEnabled = tab.webView.canGoForward()
+        backBtn.isEnabled = tab.isReader || tab.webView.canGoBack()
+        forwardBtn.isEnabled = !tab.isReader && tab.webView.canGoForward()
         reloadBtn.setImageResource(if (tab.loading) R.drawable.ic_close else R.drawable.ic_refresh)
         reloadBtn.contentDescription = getString(if (tab.loading) R.string.stop else R.string.reload)
         progressBar.visibility = if (tab.loading) View.VISIBLE else View.GONE
@@ -370,6 +592,9 @@ open class BrowserActivity : Activity() {
         addressBar.clearFocus()
         hideKeyboard(addressBar)
         t.isHome = false
+        t.isReader = false
+        t.readerLive = false
+        t.readerArticle = null
         t.url = url
         t.webView.loadUrl(url)
         updateToolbar()
@@ -381,7 +606,7 @@ open class BrowserActivity : Activity() {
         return when (scheme) {
             "http", "https" -> false
             // Internal / local schemes are never loadable from page content.
-            "about", "javascript", "data", "blob", "file", "content", "wrenchbrowse" -> true
+            "about", "javascript", "data", "blob", "file", "content", "wrenchbrowse", "wrenchbrowse-reader" -> true
             "intent" -> {
                 openIntentUri(uri.toString())
                 true
@@ -606,6 +831,8 @@ open class BrowserActivity : Activity() {
                 ellipsize = TextUtils.TruncateAt.END
             })
             val sub = when {
+                privateMode && tab.isReader -> "🕶 Private · Reader · " + BrowserUtils.displayUrl(tab.url)
+                tab.isReader -> "Reader · " + BrowserUtils.displayUrl(tab.url)
                 privateMode && tab.isHome -> "🕶 Private · not saved to history"
                 privateMode -> "🕶 Private · " + BrowserUtils.displayUrl(tab.url)
                 tab.isHome -> getString(R.string.address_hint)
@@ -647,11 +874,18 @@ open class BrowserActivity : Activity() {
         }
         val webUrl = if (tab.isHome) "" else tab.url.takeIf { BrowserUtils.isWebUrl(it) } ?: ""
         if (webUrl.isNotEmpty()) {
-            val marked = store.isBookmarked(webUrl)
+            val marked = if (privateMode) false else store.isBookmarked(webUrl)
             add(MENU_BOOKMARK, if (marked) "★ Remove bookmark" else "☆ Bookmark this page")
+        }
+        if (tab.isReader) {
+            add(MENU_READER, "Exit reader view")
+            if (tab.readerLive && !privateMode && !store.isArticleSaved(tab.url)) add(MENU_SAVE_READER, "Save offline")
+        } else if (webUrl.isNotEmpty()) {
+            add(MENU_READER, "📖 Reader view")
         }
         add(MENU_BOOKMARKS, "Bookmarks")
         if (!privateMode) add(MENU_HISTORY, "History")
+        if (!privateMode) add(MENU_SAVED, "Saved articles")
         add(MENU_FIND, "Find in page")
         add(MENU_DESKTOP, if (tab.desktop) "Desktop site: On" else "Desktop site: Off")
         val zoom = if (tab.isHome) 100 else zoomFor(BrowserUtils.webHost(tab.url))
@@ -667,6 +901,9 @@ open class BrowserActivity : Activity() {
                 MENU_CLOSE_PRIVATE -> finish()
                 MENU_REOPEN -> reopenLastClosed()
                 MENU_BOOKMARK -> toggleBookmark(tab, webUrl)
+                MENU_READER -> if (tab.isReader) exitReader(tab) else enterReader(tab)
+                MENU_SAVE_READER -> saveReaderArticle(tab)
+                MENU_SAVED -> startActivity(Intent(this, SavedArticlesActivity::class.java))
                 MENU_BOOKMARKS -> startActivity(Intent(this, BookmarksActivity::class.java))
                 MENU_HISTORY -> startActivity(Intent(this, HistoryActivity::class.java))
                 MENU_FIND -> openFindBar()
@@ -801,9 +1038,27 @@ open class BrowserActivity : Activity() {
     // ---------------- WebView clients ----------------
 
     private inner class TabClient(private val tab: Tab) : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = handleUrl(request.url)
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val url = request.url?.toString() ?: return true
+            if (url.startsWith(Reader.SCHEME_PREFIX)) {
+                handleReaderAction(tab, url)
+                return true
+            }
+            // The reader page is self-contained; it never navigates to external sites.
+            if (tab.isReader) return true
+            return handleUrl(request.url)
+        }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            if (tab.isReader) {
+                // loadDataWithBaseURL (reader.html / saved articles): keep the article's URL and title.
+                tab.loading = false
+                if (tab === active) {
+                    progressBar.visibility = View.GONE
+                    updateToolbar()
+                }
+                return
+            }
             if (BrowserUtils.isHomeUrl(url)) {
                 tab.isHome = true
                 tab.url = BrowserUtils.NEW_TAB_URL
@@ -822,6 +1077,17 @@ open class BrowserActivity : Activity() {
         }
 
         override fun onPageFinished(view: WebView, url: String) {
+            if (tab.isReader) {
+                tab.loading = false
+                // Reader pages replace the current entry; Back should exit reader mode, not walk data URLs.
+                try { view.clearHistory() } catch (_: Exception) {}
+                val y = tab.pendingScrollY
+                tab.pendingScrollY = 0
+                if (y > 0) view.post { view.scrollTo(0, y) }
+                if (tab === active) updateToolbar()
+                if (switcherOpen) rebuildTabSwitcher()
+                return
+            }
             tab.loading = false
             if (BrowserUtils.isHomeUrl(url)) {
                 tab.isHome = true
@@ -843,6 +1109,7 @@ open class BrowserActivity : Activity() {
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            if (tab.isReader) return
             if (BrowserUtils.isHomeUrl(url)) {
                 tab.isHome = true
                 tab.url = BrowserUtils.NEW_TAB_URL
@@ -854,6 +1121,7 @@ open class BrowserActivity : Activity() {
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (tab.isReader) return
             if (request.isForMainFrame) {
                 tab.loading = false
                 tab.failed = true
@@ -890,7 +1158,7 @@ open class BrowserActivity : Activity() {
         }
 
         override fun onReceivedTitle(view: WebView, title: String?) {
-            if (!title.isNullOrBlank() && !tab.isHome) {
+            if (!title.isNullOrBlank() && !tab.isHome && !tab.isReader) {
                 tab.title = title
                 if (switcherOpen) rebuildTabSwitcher()
             }
@@ -1008,6 +1276,12 @@ open class BrowserActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val savedId = intent.getLongExtra(EXTRA_OPEN_SAVED, -1L)
+        if (savedId > 0 && !privateMode) {
+            openSavedArticleTab(savedId)
+            hideTabSwitcher()
+            return
+        }
         val url = intent.getStringExtra(EXTRA_OPEN_URL)?.takeIf { BrowserUtils.isWebUrl(it) }
         if (url != null) {
             val tab = active
@@ -1096,6 +1370,10 @@ open class BrowserActivity : Activity() {
             return
         }
         val tab = active
+        if (tab != null && tab.isReader) {
+            exitReader(tab)
+            return
+        }
         if (tab != null && tab.webView.canGoBack()) {
             tab.webView.goBack()
             return
@@ -1108,7 +1386,9 @@ open class BrowserActivity : Activity() {
     private fun setupListeners() {
         reloadBtn.setOnClickListener {
             val tab = active ?: return@setOnClickListener
-            if (tab.loading) {
+            if (tab.isReader) {
+                renderReader(tab, keepScroll = true)
+            } else if (tab.loading) {
                 tab.webView.stopLoading()
                 tab.loading = false
                 updateToolbar()
@@ -1117,8 +1397,12 @@ open class BrowserActivity : Activity() {
             }
         }
         backBtn.setOnClickListener {
-            val tab = active
-            if (tab != null && tab.webView.canGoBack()) tab.webView.goBack()
+            val tab = active ?: return@setOnClickListener
+            if (tab.isReader) {
+                exitReader(tab)
+            } else if (tab.webView.canGoBack()) {
+                tab.webView.goBack()
+            }
         }
         forwardBtn.setOnClickListener {
             val tab = active

@@ -5,6 +5,55 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] - 2026-12-27
+
+The "read it your way" release — Offline Reader Mode and a local Saved articles library on Windows
+and Android.
+
+### Added
+
+- **Reader view on Windows.** Press **F9** or click 📖 in the toolbar to open a clean, text-only
+  reading pane in the current tab. Title, byline, site, headings, paragraphs, quotes, lists and code
+  blocks are extracted locally with Mozilla Readability 0.6.0 (Apache-2.0, vendored) and rendered
+  as escaped plain text — no page HTML, scripts, images, ads or trackers. A− / A+ adjust text size
+  (15–28 px, saved locally), and Back (or F9 / the ← Page button) returns to the original page live.
+- **Save offline & Saved articles on Windows.** Save a text-only snapshot to `saved-articles.json`
+  in the app's data folder and reopen or remove it any time from the new **Saved articles** side
+  panel — no connection needed. Up to 200 articles / 8,000,000 characters; saving the same URL again
+  updates its snapshot.
+- **Reader view on Android.** ⋮ → **📖 Reader view** renders the same sanitized text blocks in a
+  static, script-free reader page with a strict `default-src 'none'` Content-Security-Policy,
+  adjustable text size (in-memory for private tabs), and Back or ← Page to return to the live page.
+- **Save offline & Saved articles on Android.** ⋮ → **Save offline** writes a text-only snapshot to
+  a new `saved_articles` table in the local `sites.db` (database upgraded from v1 to v2 without
+  touching existing history or bookmarks). ⋮ → **Saved articles** opens a searchable local library
+  where you can tap to read, long-press to copy the link or remove. Saved-article tabs never enter
+  history or reopen-closed-tab memory.
+- **Privacy guardrails.** Private tabs can use Reader view, but never save articles; the Saved
+  articles library is hidden/unavailable in private mode. Windows IPC for reader save/list/open/
+  delete is restricted to the toolbar and rejects private tabs; the desktop reader API is only
+  exposed to local `reader.html`. Android's reader page allows no scripts, images or network
+  requests, and reader schemes are blocked from regular pages.
+- Unit tests for the desktop reader normalization/saved-list helpers and the F9 shortcut, a desktop
+  smoke pass over Reader view, Save offline, Saved articles and private tabs, and Android JVM tests
+  for reader block sanitization, article normalization, HTML escaping and reader actions.
+
+### Changed
+
+- Android's shared `reader-extract.js` is copied byte-for-byte from the desktop extractor; a unit
+  test fails if the copies drift.
+- Version bumped to **1.9.0** (`app/package.json`, `app/package-lock.json`, Android
+  `versionName`/`versionCode` 10900, artifacts `WrenchBrowse-Setup-1.9.0.exe` and
+  `WrenchBrowse-Android-1.9.0.apk`).
+- README, `PRIVACY.md`, `llms.txt` and the website document Reader view, saved articles, the local
+  storage they use and the vendored Readability license.
+
+### Kept
+
+- WrenchBrowse is created and maintained by **slightlycrazyforyou on Discord (Owner)**.
+- No telemetry, analytics, trackers, ads, accounts or cloud sync; no new Android permissions beyond
+  `INTERNET`; the Support WrenchBrowse screen still makes zero network requests.
+
 ## [1.8.2] - 2026-12-26
 
 The "clean glyphs on Android" release — a small fix for garbled symbols in the 1.8.1 Android app.

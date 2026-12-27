@@ -6,9 +6,29 @@ const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
 
+// A readable local fixture for Offline Reader Mode (enough text for Readability to extract).
+const ARTICLE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Reader Test Article</title></head>
+<body>
+<header><nav><a href="/">Home</a> <a href="/about">About</a></nav></header>
+<main><article>
+<h1>Reader Test Article</h1>
+<p class="byline">By Smoke Tester</p>
+<p>This is the first paragraph of a fairly long local test article. It exists only so Reader view has enough real text to find and extract, without touching the internet at all.</p>
+<p>The second paragraph adds more sentences and a few extra details, so the extraction threshold is comfortably reached and the reading pane has something meaningful to show.</p>
+<h2>A subheading inside the story</h2>
+<p>The third paragraph rounds things out with a closing thought, some extra words, and a simple structure that Readability should keep together for offline reading.</p>
+<ul><li>First list item in the article</li><li>Second list item in the article</li></ul>
+</article></main>
+<footer>Footer junk that should not appear in the reader.</footer>
+</body></html>`;
+
 // Local-only test server: lets the smoke test navigate tabs without touching the internet.
 const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  if (req.url && req.url.startsWith('/article-test')) {
+    res.end(ARTICLE_HTML);
+    return;
+  }
   res.end(`<!doctype html><title>${req.url === '/private-test' ? 'Private Test Page' : 'Regular Test Page'}</title><h1>WrenchBrowse smoke test</h1>`);
 });
 const listening = new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
@@ -104,13 +124,120 @@ app.whenReady().then(async () => {
       results.regularHistoryOk = Array.isArray(results.regularHistory) && results.regularHistory.length === 1 && results.regularHistory[0].url.endsWith('/regular-test');
       results.privateOk = !!(results.privateOpened && results.privateChrome && results.privateNavigated
         && results.privateHistoryEmpty && results.privateTabShown && results.privateClosed && results.regularHistoryOk);
+
+      // ---- Offline Reader Mode + saved articles (regular and private tabs) ----
+      const waitReader = async (pred, ms = 7000) => {
+        const until = Date.now() + ms;
+        while (Date.now() < until) {
+          for (const wc of webContents.getAllWebContents()) {
+            if (!/\/reader\.html$/i.test(wc.getURL())) continue;
+            try {
+              if (await wc.executeJavaScript(pred)) return wc;
+            } catch { /* page is still loading */ }
+          }
+          await sleep(150);
+        }
+        return null;
+      };
+      await toolbar2.executeJavaScript(`window.api.go('http://127.0.0.1:${port}/article-test'); true`);
+      results.readerPageLoaded = await waitFor(toolbar2, "window.api.getState().then(s => { const t = s.tabs.find(x => x.id === s.active); return !!(t && !t.private && /\\/article-test$/.test(t.url) && t.title === 'Reader Test Article' && s.reader && s.reader.available && !s.reader.active); })", 8000);
+      await sleep(250);
+      await toolbar2.executeJavaScript("document.getElementById('readerBtn').click(); true");
+      results.readerOn = await waitFor(toolbar2, "window.api.getState().then(s => { const t = s.tabs.find(x => x.id === s.active); return !!(t && s.reader && s.reader.active && !t.private && /\\/article-test$/.test(t.url) && t.title === 'Reader Test Article'); })", 8000);
+      const readerWc = await waitReader("(() => { const a = document.getElementById('article'); const m = document.getElementById('modeTag'); return !!(a && a.textContent.length > 0 && (!m || m.hidden)); })()");
+      results.readerRendered = false;
+      if (readerWc) {
+        const info = await readerWc.executeJavaScript(`({
+          title: document.getElementById('title').textContent,
+          text: document.getElementById('article').textContent,
+          tags: document.querySelectorAll('#article script, #article img, #article iframe').length,
+          saveVisible: !document.getElementById('saveBtn').hidden,
+          backVisible: !document.getElementById('backBtn').hidden,
+          note: document.getElementById('note').textContent,
+        })`);
+        results.readerInfo = { title: info.title, tags: info.tags, saveVisible: info.saveVisible, backVisible: info.backVisible, note: info.note };
+        results.readerRendered = info.title === 'Reader Test Article'
+          && info.text.includes('third paragraph rounds things out')
+          && info.tags === 0 && info.saveVisible && info.backVisible && info.note === '';
+        await shot(readerWc, 'reader');
+        await readerWc.executeJavaScript("document.getElementById('saveBtn').click(); true");
+        results.readerSavedUi = false;
+        const until = Date.now() + 5000;
+        while (Date.now() < until) {
+          const label = await readerWc.executeJavaScript("document.getElementById('saveBtn').textContent");
+          if (label.includes('Saved')) { results.readerSavedUi = true; break; }
+          await sleep(150);
+        }
+      }
+      results.readerSavedList = await toolbar2.executeJavaScript("window.api.readerList()");
+      const savedRow = Array.isArray(results.readerSavedList) && results.readerSavedList.find((a) => a.title === 'Reader Test Article');
+      results.readerSavedDisk = (() => {
+        try {
+          const j = JSON.parse(fs.readFileSync(path.join(profile, 'saved-articles.json'), 'utf8'));
+          return Array.isArray(j) && j.some((a) => a.title === 'Reader Test Article' && Array.isArray(a.blocks) && a.blocks.length > 0);
+        } catch { return false; }
+      })();
+
+      // Open the saved copy in its own tab; it must render as an offline snapshot with no Save/Back buttons.
+      if (savedRow) {
+        results.readerOpenResult = await toolbar2.executeJavaScript(`window.api.readerOpen(${JSON.stringify(savedRow.id)})`);
+        const savedWc = await waitReader("(() => { const m = document.getElementById('modeTag'); const a = document.getElementById('article'); return !!(m && !m.hidden && a && a.textContent.length > 0); })()");
+        results.readerSavedView = !!savedWc && await savedWc.executeJavaScript(`(() => {
+          const save = document.getElementById('saveBtn');
+          const back = document.getElementById('backBtn');
+          return document.getElementById('article').textContent.includes('third paragraph rounds things out')
+            && save.hidden && back.hidden && document.getElementById('modeTag').textContent === 'Saved article';
+        })()`);
+        const savedState = await toolbar2.executeJavaScript("window.api.getState()");
+        results.readerSavedTab = savedState.tabs.some((t) => t.id === savedState.active && /\/article-test$/.test(t.url) && t.title === 'Reader Test Article');
+        if (savedWc) await shot(savedWc, 'reader-saved');
+        await toolbar2.executeJavaScript(`window.api.closeTab(${Number(savedState.active)}); true`);
+        await sleep(500);
+      }
+
+      // Go back to the original live reader tab and exit reader view.
+      const afterSavedClose = await toolbar2.executeJavaScript("window.api.getState()");
+      const liveReaderTab = afterSavedClose.tabs.find((t) => !t.private && /\/article-test$/.test(t.url));
+      if (liveReaderTab) {
+        await toolbar2.executeJavaScript(`window.api.selectTab(${Number(liveReaderTab.id)}); true`);
+        await sleep(300);
+        // Back (or its shortcut) leaves Reader view and reloads the original page live.
+        await toolbar2.executeJavaScript("window.api.back(); true");
+      }
+      results.readerOff = await waitFor(toolbar2, "window.api.getState().then(s => { const t = s.tabs.find(x => x.id === s.active); return !!(t && s.reader && !s.reader.active && /\\/article-test$/.test(t.url)); })", 8000);
+
+      // Private tab: Reader view works in memory, never offers Save, and the saved library is hidden.
+      await toolbar2.executeJavaScript(`window.api.newPrivateTab('http://127.0.0.1:${port}/article-test'); true`);
+      results.privateReaderReady = await waitFor(toolbar2, "window.api.getState().then(s => { const t = s.tabs.find(x => x.id === s.active); return !!(t && t.private && /\\/article-test$/.test(t.url) && t.title === 'Reader Test Article'); })", 8000);
+      await sleep(250);
+      await toolbar2.executeJavaScript("document.getElementById('readerBtn').click(); true");
+      results.privateReaderOn = await waitFor(toolbar2, "window.api.getState().then(s => { const t = s.tabs.find(x => x.id === s.active); return !!(t && t.private && s.reader && s.reader.active); })", 8000);
+      const privReaderWc = await waitReader("(() => { const n = document.getElementById('note'); const a = document.getElementById('article'); return !!(a && a.textContent.length > 0 && n && n.textContent.includes('Private')); })()");
+      results.privateReaderInfo = !!privReaderWc && await privReaderWc.executeJavaScript(`({
+        saveHidden: document.getElementById('saveBtn').hidden,
+        note: document.getElementById('note').textContent,
+        textOk: document.getElementById('article').textContent.includes('third paragraph rounds things out'),
+      })`);
+      results.privateReaderList = await toolbar2.executeJavaScript("window.api.readerList()");
+      const privNow = await toolbar2.executeJavaScript("window.api.getState()");
+      const privReaderTab = privNow.tabs.find((t) => t.id === privNow.active);
+      if (privReaderTab) await toolbar2.executeJavaScript(`window.api.closeTab(${Number(privReaderTab.id)}); true`);
+      results.privateReaderClosed = await waitFor(toolbar2, "window.api.getState().then(s => { const t = s.tabs.find(x => x.id === s.active); return !!(t && !t.private); })");
+      results.readerListAfterPrivate = await toolbar2.executeJavaScript("window.api.readerList()");
+      results.readerOk = !!(results.readerPageLoaded && results.readerOn && results.readerRendered && results.readerSavedUi
+        && savedRow && results.readerSavedDisk && results.readerOpenResult && results.readerOpenResult.ok && results.readerSavedView
+        && results.readerSavedTab && results.readerOff && results.privateReaderReady && results.privateReaderOn
+        && results.privateReaderInfo && results.privateReaderInfo.saveHidden && results.privateReaderInfo.textOk
+        && results.privateReaderInfo.note.includes('Private')
+        && Array.isArray(results.privateReaderList) && results.privateReaderList.length === 0
+        && results.privateReaderClosed && Array.isArray(results.readerListAfterPrivate) && results.readerListAfterPrivate.length === 1);
     }
 
     results.ok = !!(results.hasToolbar && results.hasDonate && results.hasNewtab
       && results.coins && results.coins.length === 3 && results.qrCount === 3
       && results.copyLabel && results.copyLabel.includes('Copied')
       && results.clipboard === 'bc1qcrc6m4xc68v5cr80fszk9257e5xe9pxqhgmu6h'
-      && results.donateClosed && results.privateOk);
+      && results.donateClosed && results.privateOk && results.readerOk);
   } catch (err) {
     results.error = String(err && err.stack || err);
     results.ok = false;

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: December 26, 2026**
+**Last updated: December 27, 2026**
 
 WrenchBrowse is a browser for Windows and Android. This policy explains, in plain language, what
 the browsers and the website do with your data. The short version: **nothing is collected, and
@@ -65,6 +65,27 @@ from a crash or task swipe is deleted the next time the app starts.
 On both platforms, files you download from a private tab are still saved to your Downloads folder
 like any other download, and bookmarks you explicitly save are kept.
 
+Private tabs can use **Reader view** in memory, but articles are never saved from them, and the
+**Saved articles** library and its delete action are unavailable in private mode.
+
+## Reader view and saved articles
+
+**Reader view** runs entirely on your device. When you open it, the browser reads the page already
+loaded in the current tab and extracts the title, byline/site, excerpt and plain-text blocks. The
+reader page is local, has no access to Node APIs on Windows, carries a Content-Security-Policy that
+forbids scripts, images, frames and network requests (`default-src 'none'` on Android; local script
+only on Windows), and displays every block as escaped plain text. No page HTML, scripts, styles,
+images or cookies are kept.
+
+**Save offline** stores a text-only snapshot on your device: URL, title, byline, site name, excerpt,
+the plain-text blocks, the save time and a character count. It is never HTML, never includes scripts
+or images, and is never uploaded, synced or shared. On Windows it is written to
+`saved-articles.json` in `%APPDATA%\WrenchBrowse`; on Android it is stored in the `saved_articles`
+table of the app's private `sites.db` database. Each platform keeps at most 200 saved articles and
+8,000,000 characters in total, dropping the oldest snapshots first. The text-size setting is kept
+locally (Windows: browser `Local Storage`; Android: SharedPreferences for regular tabs, in-memory
+only for private tabs).
+
 ## Data stored on your computer
 
 Everything WrenchBrowse remembers lives in your Windows user profile, under
@@ -74,6 +95,7 @@ Everything WrenchBrowse remembers lives in your Windows user profile, under
 | --- | --- |
 | `history.json` | Pages you visited (URL, title, time), so history and local suggestions work |
 | `bookmarks.json` | Bookmarks you saved |
+| `saved-articles.json` | Text-only snapshots of articles you saved for offline reading (URL, title, byline, site, excerpt, plain-text blocks, time; at most 200 articles and 8,000,000 characters) |
 | `settings.json` | Your selected search engine and custom search URL |
 | `zoom.json` | Per-site zoom levels, keyed by website origin (for example `https://example.com: 1.25`). Nothing is stored for pages at 100%. |
 | `vault.json` | Your password vault. Entries are encrypted with AES-256-GCM using a key derived from your master password with scrypt. Passwords and usernames are never written in plaintext; without the master password the file cannot be decrypted. |
@@ -91,8 +113,8 @@ normal device):
 
 | Storage | Contents |
 | --- | --- |
-| SQLite database `sites.db` | History (URL, title, time) and bookmarks |
-| SharedPreferences `wrenchbrowse` | Search engine choice, custom search URL, whether ad blocking is on, and per-site zoom levels |
+| SQLite database `sites.db` | History (URL, title, time), bookmarks, and saved articles (text-only snapshots: URL, title, byline, site, excerpt, plain-text blocks, save time; at most 200 articles and 8,000,000 characters) |
+| SharedPreferences `wrenchbrowse` | Search engine choice, custom search URL, whether ad blocking is on, per-site zoom levels, and the Reader view text size |
 | WebView storage (`app_webview`) | Standard WebView cookies, cache and site storage for the sites you visit, plus downloads you start |
 | Private WebView storage (`app_webview_private`) | Only while a private session is open; wiped and deleted when the last private tab closes or private mode is exited |
 

@@ -2,10 +2,12 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, session, dialog, shell, clipboard } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { suggest } = require('./suggest');
 const { Vault, importCsvEntries, generatePassword, siteMatches, hostKey, parseWebUrl, MIN_MASTER } = require('./vault');
 const { commandFor, isRepeatable } = require('./shortcuts');
 const zoom = require('./zoom');
+const reader = require('./reader');
 
 // Keep the data directory at %APPDATA%\WrenchBrowse regardless of how the app was packaged,
 // so bookmarks, history and the password vault survive upgrades.
@@ -28,6 +30,18 @@ const MAX_HISTORY = 5000;
 const MAX_BOOKMARKS = 5000;
 const MAX_CLOSED_TABS = 20;
 const dataFile = (n) => path.join(app.getPath('userData'), n);
+const READER_PAGE = path.join(__dirname, 'reader.html');
+// Bundled Readability + our plain-text block extractor, run inside the page when Reader is opened.
+const READER_EXTRACT_SRC = (() => {
+  try {
+    const readability = fs.readFileSync(path.join(__dirname, 'vendor', 'readability', 'Readability.js'), 'utf8');
+    const extract = fs.readFileSync(path.join(__dirname, 'reader-extract.js'), 'utf8');
+    return '(function(){\nvar module;\n' + readability + ';\nreturn (\n' + extract + '\n);\n})()';
+  } catch (err) {
+    console.error('reader extractor unavailable', err);
+    return '';
+  }
+})();
 
 let win = null;
 let ses = null;
@@ -54,6 +68,7 @@ let pushTimer = null;
 let settings = { engine: 'brave', custom: '' };
 let bookmarks = [];
 let history = [];
+let savedArticles = []; // Offline Reader snapshots: { id, url, title, byline, site, excerpt, blocks, savedAt }
 let downloads = [];
 let historyTimer = null;
 let vault = null;
@@ -186,9 +201,52 @@ function normalize(input) {
   return searchTemplate().replace('%s', encodeURIComponent(s));
 }
 
+function isReaderPageUrl(u) {
+  try {
+    const x = new URL(String(u));
+    if (x.protocol !== 'file:') return false;
+    return decodeURIComponent(x.pathname).replace(/\\/g, '/').toLowerCase().endsWith('/reader.html');
+  } catch { return false; }
+}
+function recForWc(wc) {
+  for (const r of tabs.values()) if (r.view && r.view.webContents === wc) return r;
+  return null;
+}
+const activeRec = () => tabs.get(activeId) || null;
+const isReaderRec = (r) => !!r && (r.readerMode === true || r.internal === 'saved');
+// Address/title shown for a tab: reader tabs keep the original article's URL instead of reader.html.
+function tabUrl(r) {
+  if (!r) return '';
+  if (isReaderRec(r)) return r.url || '';
+  const wc = r.view && r.view.webContents;
+  return (wc && wc.getURL()) || r.url || '';
+}
+function tabTitle(r) {
+  if (!r) return '';
+  if (isReaderRec(r) && r.readerArticle && r.readerArticle.title) return r.readerArticle.title;
+  const wc = r.view && r.view.webContents;
+  return (wc ? wc.getTitle() : r.title) || (wc ? wc.getURL() : r.url) || 'New tab';
+}
+function readerState(r) {
+  if (!r) return { available: false, active: false };
+  return {
+    available: !!(r.view && r.internal !== 'donate' && r.internal !== 'saved' && isWeb(tabUrl(r))),
+    active: isReaderRec(r),
+  };
+}
+function saveReaderArticle(article) {
+  try {
+    const out = reader.upsertSaved(savedArticles, article, { id: 's' + crypto.randomUUID(), now: Date.now() });
+    savedArticles = out.list;
+    writeJson('saved-articles.json', savedArticles);
+    return out;
+  } catch { return null; }
+}
+
 function snapshot() {
-  const cur = active();
-  const curUrl = cur ? cur.webContents.getURL() : '';
+  const curRec = activeRec();
+  const cur = curRec ? curRec.view : null;
+  const curUrl = tabUrl(curRec);
   return {
     active: activeId,
     tabs: [...tabs.entries()].map(([id, r]) => {
@@ -197,15 +255,16 @@ function snapshot() {
         id,
         sleeping: !r.view,
         private: !!r.private,
-        title: (wc ? wc.getTitle() : r.title) || (wc ? wc.getURL() : r.url) || 'New tab',
-        url: wc ? wc.getURL() : r.url,
+        title: tabTitle(r),
+        url: tabUrl(r),
         loading: !!wc && wc.isLoading(),
-        canBack: canGoBack(wc),
-        canForward: canGoForward(wc),
+        canBack: isReaderRec(r) ? r.internal !== 'saved' : canGoBack(wc),
+        canForward: !isReaderRec(r) && canGoForward(wc),
       };
     }),
     bookmarks,
     bookmarked: isWeb(curUrl) && bookmarks.some((b) => b.url === curUrl),
+    reader: readerState(curRec),
     zoom: Math.round((cur && cur.webContents ? Math.max(0.01, cur.webContents.getZoomFactor()) : 1) * 100),
     version: APP_VERSION,
     downloads: downloads.map((d) => ({ id: d.id, name: d.name, received: d.received, total: d.total, state: d.state, canShow: !!d.path })),
@@ -241,6 +300,21 @@ function goForward(wc) {
     const h = wc && wc.navigationHistory;
     if (h && canGoForward(wc)) h.goToOffset(1);
   } catch { /* view gone */ }
+}
+// Reader pages are not part of the tab's navigation history: Back leaves reader mode (reloading the
+// article live), and Forward is ignored while a reader is showing.
+function desktopBack() {
+  const rec = activeRec();
+  if (rec && isReaderRec(rec)) {
+    if (rec.internal !== 'saved') exitReader(rec);
+    return;
+  }
+  goBack(activeWc());
+}
+function desktopForward() {
+  const rec = activeRec();
+  if (rec && isReaderRec(rec)) return;
+  goForward(activeWc());
 }
 
 // Many page events fire in bursts; send the toolbar one snapshot per ~40 ms instead of one per event.
@@ -285,13 +359,17 @@ function errorPage(desc, url) {
 }
 
 function toggleBookmark() {
-  const wc = active()?.webContents;
-  if (!wc) return;
-  const url = wc.getURL();
+  const rec = activeRec();
+  const wc = rec?.view?.webContents;
+  if (!rec || !wc) return;
+  const url = tabUrl(rec);
   if (!isWeb(url)) return;
   const i = bookmarks.findIndex((b) => b.url === url);
   if (i >= 0) bookmarks.splice(i, 1);
-  else if (bookmarks.length < MAX_BOOKMARKS) bookmarks.push({ url, title: wc.getTitle() || url });
+  else if (bookmarks.length < MAX_BOOKMARKS) {
+    const title = (isReaderRec(rec) && rec.readerArticle && rec.readerArticle.title) || wc.getTitle() || url;
+    bookmarks.push({ url, title });
+  }
   writeJson('bookmarks.json', bookmarks);
   pushState();
 }
@@ -349,9 +427,10 @@ function runCommand(cmd) {
   if (cmd === 'tabs.search') return toggleQuickTabs();
   if (cmd === 'focus.address') { closeOverlay(); closeSuggest(); win.webContents.focus(); send('focus-url'); return; }
   if (cmd === 'bookmark.toggle') return toggleBookmark();
+  if (cmd === 'reader.toggle') return toggleReader();
   if (cmd === 'reload') { activeWc()?.reload(); return; }
-  if (cmd === 'back') { goBack(activeWc()); return; }
-  if (cmd === 'forward') { goForward(activeWc()); return; }
+  if (cmd === 'back') { desktopBack(); return; }
+  if (cmd === 'forward') { desktopForward(); return; }
   if (cmd === 'panel.history') return openPanelCmd('history');
   if (cmd === 'panel.downloads') return openPanelCmd('downloads');
   if (cmd === 'about') return openPanelCmd('about');
@@ -377,10 +456,14 @@ function selectTabNumber(n) {
 }
 
 function rememberClosed(rec) {
-  if (!rec || rec.private) return; // private tabs are never remembered
+  if (!rec || rec.private || rec.internal === 'saved') return; // private tabs and saved readers are never remembered
   const wc = rec.view && rec.view.webContents;
-  const url = (wc && wc.getURL()) || rec.url || '';
-  const entry = { url, title: rec.title || '', internal: rec.internal || null };
+  const url = tabUrl(rec) || (wc && wc.getURL()) || rec.url || '';
+  const entry = {
+    url,
+    title: ((isReaderRec(rec) && rec.readerArticle && rec.readerArticle.title) || rec.title || ''),
+    internal: rec.internal === 'donate' ? 'donate' : null,
+  };
   if (entry.internal !== 'donate' && !isWeb(url)) return;
   closedTabs.push(entry);
   if (closedTabs.length > MAX_CLOSED_TABS) closedTabs.splice(0, closedTabs.length - MAX_CLOSED_TABS);
@@ -516,12 +599,27 @@ function makeView(rec) {
     wc.on(ev, pushState);
   }
   wc.on('did-navigate', (_e, u) => {
+    if (isReaderPageUrl(u)) {
+      if (isReaderRec(rec)) {
+        // A reader replaces the tab's history: reader.html must never be reachable via Back/Forward.
+        try { wc.navigationHistory.clear(); } catch { /* ignore */ }
+      }
+      pushState();
+      return;
+    }
+    if (rec.readerMode) { rec.readerMode = false; rec.readerArticle = null; }
+    if (rec.internal === 'saved') rec.internal = null;
     rec.url = u;
     applyStoredZoom(wc, u);
     if (!rec.private) recordHistory(u, wc.getTitle());
   });
-  wc.on('did-navigate-in-page', (_e, u, isMain) => { if (isMain) rec.url = u; });
-  wc.on('dom-ready', () => { const u = wc.getURL(); if (!u.startsWith('data:')) applyStoredZoom(wc, u); });
+  wc.on('did-navigate-in-page', (_e, u, isMain) => {
+    if (isMain && !isReaderPageUrl(u) && !rec.readerMode && rec.internal !== 'saved') rec.url = u;
+  });
+  wc.on('dom-ready', () => {
+    const u = wc.getURL();
+    if (!u.startsWith('data:') && !isReaderPageUrl(u)) applyStoredZoom(wc, u);
+  });
   wc.on('did-stop-loading', () => {
     if (findState.open && findState.query && wc === activeWc()) startFind(wc, findState.query);
   });
@@ -535,9 +633,12 @@ function makeView(rec) {
     event.preventDefault();
     changeZoom(wc, zoom.step(wc.getZoomFactor(), direction === 'in' ? 1 : -1));
   });
-  wc.on('page-title-updated', (_e, title) => { rec.title = title; if (!rec.private) updateHistoryTitle(wc.getURL(), title); });
+  wc.on('page-title-updated', (_e, title) => {
+    rec.title = title;
+    if (!rec.private && !rec.readerMode && rec.internal !== 'saved') updateHistoryTitle(wc.getURL(), title);
+  });
   wc.on('did-fail-load', (_e, code, desc, failedUrl, isMainFrame) => {
-    if (isMainFrame && code !== -3 && !failedUrl.startsWith('data:')) {
+    if (isMainFrame && code !== -3 && !failedUrl.startsWith('data:') && !isReaderPageUrl(failedUrl)) {
       wc.loadURL(errorPage(`${desc} (${code})`, failedUrl));
     }
   });
@@ -573,19 +674,142 @@ function createPrivateTab(url) { return createTab(url, undefined, true); }
 // Our built-in "Support WrenchBrowse" page. Opened on every launch and from the menu.
 function openDonateTab() { return createTab(undefined, 'donate'); }
 
+// ---- Offline Reader Mode (local reader.html in the same tab view) ----
+function readerTabFor(e) {
+  if (!e || !e.senderFrame || e.senderFrame !== e.sender.mainFrame) return null;
+  const rec = recForWc(e.sender);
+  if (!rec || !isReaderRec(rec)) return null;
+  if (!isReaderPageUrl(e.sender.getURL())) return null;
+  return rec;
+}
+async function enterReader(rec) {
+  if (!rec || !rec.view || rec.readerMode || rec.internal === 'saved') return;
+  const wc = rec.view.webContents;
+  const fromUrl = tabUrl(rec);
+  if (!isWeb(fromUrl) || !READER_EXTRACT_SRC) {
+    send('toast:Reader view isn\'t available on this page.');
+    return;
+  }
+  let raw = null;
+  try { raw = await wc.executeJavaScript(READER_EXTRACT_SRC, true); } catch { raw = null; }
+  if (!tabs.has(rec.id) || !rec.view || rec.view.webContents !== wc) return;
+  if (rec.readerMode || tabUrl(rec) !== fromUrl) return;
+  const article = reader.normalizeArticle(raw, { url: fromUrl, title: wc.getTitle() });
+  if (!article) {
+    send('toast:Reader view isn\'t available on this page.');
+    return;
+  }
+  rec.readerArticle = article;
+  rec.readerMode = true;
+  rec.url = article.url;
+  rec.title = article.title;
+  try { await wc.loadFile(READER_PAGE); } catch { /* tab may have been closed */ }
+  pushState();
+}
+function exitReader(rec) {
+  if (!rec || !rec.readerMode || rec.internal === 'saved' || !rec.view) return;
+  rec.readerMode = false;
+  rec.readerArticle = null;
+  closeFind();
+  try { rec.view.webContents.loadURL(rec.url); } catch { /* ignore */ }
+  pushState();
+}
+function toggleReader() {
+  const rec = activeRec();
+  if (!rec || rec.internal === 'saved') return;
+  if (rec.readerMode) exitReader(rec);
+  else enterReader(rec);
+}
+function createSavedTab(article) {
+  closeFind();
+  closeOverlay();
+  closeSuggest();
+  const prev = tabs.get(activeId);
+  if (prev) prev.last = Date.now();
+  const id = nextId++;
+  const rec = {
+    id, view: null, url: article.url, title: article.title, internal: 'saved', private: false,
+    last: Date.now(), readerMode: true, readerArticle: article,
+  };
+  tabs.set(id, rec);
+  const view = makeView(rec);
+  activeId = id;
+  layout();
+  view.webContents.loadFile(READER_PAGE).catch(() => {});
+  pushState();
+  return id;
+}
+function registerReaderIpc() {
+  ipcMain.handle('reader:toggle', (e) => {
+    if (!fromToolbar(e)) return { ok: false };
+    toggleReader();
+    return { ok: true };
+  });
+  ipcMain.handle('reader:get', (e) => {
+    const rec = readerTabFor(e);
+    if (!rec || !rec.readerArticle) return { ok: false };
+    const article = rec.readerArticle;
+    const saved = !rec.private && savedArticles.some((x) => x.url === article.url);
+    return {
+      ok: true,
+      live: rec.internal !== 'saved',
+      article,
+      private: !!rec.private,
+      canSave: rec.internal !== 'saved' && !rec.private,
+      saved,
+    };
+  });
+  ipcMain.handle('reader:save', (e) => {
+    const rec = readerTabFor(e);
+    if (!rec) return { ok: false, error: 'Not a reader page.' };
+    if (rec.private) return { ok: false, error: 'Private tabs never save articles.' };
+    if (rec.internal === 'saved') return { ok: true, saved: true, id: rec.readerArticle.id };
+    const out = saveReaderArticle(rec.readerArticle);
+    if (!out) return { ok: false, error: 'Could not save this article.' };
+    rec.readerArticle = out.article;
+    pushState();
+    return { ok: true, saved: true, id: out.article.id, updated: out.updated };
+  });
+  ipcMain.handle('reader:close', (e) => {
+    const rec = readerTabFor(e);
+    if (!rec || rec.internal === 'saved') return { ok: false };
+    exitReader(rec);
+    return { ok: true };
+  });
+  ipcMain.handle('reader:list', (e) => (fromToolbar(e) && !(activeRec() && activeRec().private) ? savedArticles.map(reader.meta) : []));
+  ipcMain.handle('reader:open', (e, id) => {
+    if (!fromToolbar(e) || (activeRec() && activeRec().private)) return { ok: false };
+    const a = savedArticles.find((x) => x.id === String(id));
+    if (!a) return { ok: false, error: 'Saved article not found.' };
+    createSavedTab(a);
+    return { ok: true, id: a.id };
+  });
+  ipcMain.handle('reader:delete', (e, id) => {
+    if (!fromToolbar(e) || (activeRec() && activeRec().private)) return { ok: false };
+    const key = String(id);
+    const before = savedArticles.length;
+    savedArticles = savedArticles.filter((x) => x.id !== key);
+    if (savedArticles.length !== before) writeJson('saved-articles.json', savedArticles);
+    return { ok: true, removed: before - savedArticles.length };
+  });
+}
+
 // A sleeping tab keeps its place, title and address but has no renderer process, so it costs almost nothing.
 function wakeTab(rec) {
   if (rec.view) return;
   const view = makeView(rec);
   if (rec.internal === 'donate') view.webContents.loadFile(DONATE_PAGE);
+  else if (rec.internal === 'saved' || (rec.readerMode && rec.readerArticle)) view.webContents.loadFile(READER_PAGE);
   else if (!rec.url || /newtab\.html/.test(rec.url)) loadNewTab(view.webContents);
   else view.webContents.loadURL(rec.url);
 }
 function sleepTab(rec) {
   if (!rec.view || rec.id === activeId) return;
   const wc = rec.view.webContents;
-  rec.url = wc.getURL() || rec.url;
-  rec.title = wc.getTitle() || rec.title;
+  if (!isReaderRec(rec)) {
+    rec.url = wc.getURL() || rec.url;
+    rec.title = wc.getTitle() || rec.title;
+  }
   win.contentView.removeChildView(rec.view);
   wc.close();
   rec.view = null;
@@ -801,7 +1025,7 @@ function registerPasswordIpc() {
     return { ok: true };
   }));
   ipcMain.handle('pw:list', vaultGuard(async () => {
-    const url = active()?.webContents.getURL() || '';
+    const url = tabUrl(activeRec());
     const entries = vault.list().map((x) => ({ ...x, match: siteMatches(x.url, url) }));
     entries.sort((a, b) => (b.match - a.match) || a.title.localeCompare(b.title));
     return { ok: true, entries };
@@ -862,6 +1086,7 @@ function registerPasswordIpc() {
 function registerIpc() {
   registerPasswordIpc();
   registerSuggestIpc();
+  registerReaderIpc();
   ipcMain.handle('tab:new', (_e, url) => createTab(url));
   ipcMain.handle('tab:new-private', (_e, url) => createPrivateTab(url));
   ipcMain.handle('tab:close', (_e, id) => closeTab(id));
@@ -880,10 +1105,10 @@ function registerIpc() {
     shell.openExternal(PROJECT_URL);
     return { ok: true };
   });
-  ipcMain.handle('nav:go', (_e, input) => { closeSuggest(); closeOverlay(); layout(); active()?.webContents.loadURL(normalize(input)); });
-  ipcMain.handle('nav:search', (_e, q) => { closeSuggest(); closeOverlay(); layout(); active()?.webContents.loadURL(searchTemplate().replace('%s', encodeURIComponent(String(q)))); });
-  ipcMain.handle('nav:back', () => goBack(activeWc()));
-  ipcMain.handle('nav:forward', () => goForward(activeWc()));
+  ipcMain.handle('nav:go', (_e, input) => { closeSuggest(); closeOverlay(); layout(); activeRec()?.view?.webContents.loadURL(normalize(input)); });
+  ipcMain.handle('nav:search', (_e, q) => { closeSuggest(); closeOverlay(); layout(); activeRec()?.view?.webContents.loadURL(searchTemplate().replace('%s', encodeURIComponent(String(q)))); });
+  ipcMain.handle('nav:back', () => desktopBack());
+  ipcMain.handle('nav:forward', () => desktopForward());
   ipcMain.handle('nav:reload', () => { active()?.webContents.reload(); });
   ipcMain.handle('state:get', () => snapshot());
   ipcMain.handle('settings:set', (e, x) => {
@@ -1024,6 +1249,7 @@ app.whenReady().then(async () => {
   zoomMap = zoom.sanitize(readObj('zoom.json', {}));
   bookmarks = readJson('bookmarks.json', []);
   history = readJson('history.json', []);
+  savedArticles = reader.sanitizeSavedList(readJson('saved-articles.json', []));
   rebuildIndex();
   vault = new Vault(dataFile('vault.json'));
   neverSites = readJson('pw-never.json', []);

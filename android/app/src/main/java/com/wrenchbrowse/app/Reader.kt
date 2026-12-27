@@ -1,0 +1,242 @@
+package com.wrenchbrowse.app
+
+import java.util.Locale
+
+/** One plain-text block from an article. Type is one of p, h, q, li or pre. */
+data class ReaderBlock(val type: String, val text: String)
+
+/** A text-only article snapshot. HTML is never stored or rendered; only escaped text blocks are. */
+data class ReaderArticle(
+    val url: String,
+    val title: String,
+    val byline: String = "",
+    val site: String = "",
+    val excerpt: String = "",
+    val blocks: List<ReaderBlock>,
+)
+
+/**
+ * Pure helpers for Offline Reader Mode: the plain-text block model, size limits and the static
+ * reader page. No Android dependencies, so everything here runs in plain JVM unit tests.
+ */
+object Reader {
+    const val SCHEME_PREFIX = "wrenchbrowse-reader://"
+    const val MIN_FONT = 15
+    const val MAX_FONT = 28
+    const val DEFAULT_FONT = 19
+    const val MAX_SAVED = 200
+    const val MAX_SAVED_CHARS = 8000000
+    const val MAX_BLOCKS = 2000
+    const val MAX_BLOCK_CHARS = 20000
+    const val MAX_TOTAL_CHARS = 300000
+    const val MAX_TITLE = 300
+    const val MAX_BYLINE = 200
+    const val MAX_SITE = 120
+    const val MAX_EXCERPT = 500
+
+    private val BLOCK_TYPES = setOf("p", "h", "q", "li", "pre")
+    private val SPACES = Regex("[\\s\\u00A0]+")
+    private val CONTROLS = Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]")
+    private val LINE_TRAIL = Regex("[ \\t]+\\n")
+    private val MANY_NEWLINES = Regex("\\n{3,}")
+
+    fun clampFont(v: Int): Int = v.coerceIn(MIN_FONT, MAX_FONT)
+
+    fun clean(raw: String?, max: Int): String {
+        if (raw.isNullOrEmpty() || max <= 0) return ""
+        val s = SPACES.replace(CONTROLS.replace(raw.replace('\u00A0', ' '), ""), " ").trim()
+        return if (s.length > max) s.substring(0, max).trimEnd() else s
+    }
+
+    fun cleanPre(raw: String?, max: Int): String {
+        if (raw.isNullOrEmpty() || max <= 0) return ""
+        var s = raw.replace("\r\n", "\n").replace('\r', '\n')
+        s = CONTROLS.replace(s, "")
+        s = MANY_NEWLINES.replace(LINE_TRAIL.replace(s, "\n"), "\n\n").trim()
+        return if (s.length > max) s.substring(0, max).trimEnd() else s
+    }
+
+    fun normalizeBlocks(raw: List<ReaderBlock>): List<ReaderBlock> {
+        val out = ArrayList<ReaderBlock>()
+        var total = 0
+        for (b in raw) {
+            if (out.size >= MAX_BLOCKS || total >= MAX_TOTAL_CHARS) break
+            val type = b.type.trim().lowercase(Locale.ROOT)
+            if (type !in BLOCK_TYPES) continue
+            val room = minOf(MAX_BLOCK_CHARS, MAX_TOTAL_CHARS - total)
+            val text = if (type == "pre") cleanPre(b.text, room) else clean(b.text, room)
+            if (text.isEmpty()) continue
+            out.add(ReaderBlock(type, text))
+            total += text.length
+        }
+        return out
+    }
+
+    /** Returns a sanitized article, or null when there is no usable http(s) URL or text. */
+    fun normalizeArticle(
+        url: String?,
+        title: String?,
+        byline: String?,
+        site: String?,
+        excerpt: String?,
+        blocks: List<ReaderBlock>,
+        fallbackTitle: String? = null,
+    ): ReaderArticle? {
+        val u = url?.trim().orEmpty()
+        if (!BrowserUtils.isWebUrl(u) || u.length > 4096) return null
+        var cleanBlocks = normalizeBlocks(blocks)
+        if (cleanBlocks.isEmpty()) return null
+        val host = BrowserUtils.hostFromUrl(u).removePrefix("www.")
+        val t = clean(title, MAX_TITLE)
+            .ifBlank { clean(fallbackTitle, MAX_TITLE) }
+            .ifBlank { host }
+            .ifBlank { u }
+        if (cleanBlocks[0].type == "h" && cleanBlocks[0].text == t) {
+            cleanBlocks = cleanBlocks.drop(1)
+            if (cleanBlocks.isEmpty()) return null
+        }
+        val by = clean(byline, MAX_BYLINE)
+        val st = clean(site, MAX_SITE).ifBlank { host }
+        val ex = clean(excerpt, MAX_EXCERPT).ifBlank { clean(cleanBlocks[0].text, MAX_EXCERPT) }
+        return ReaderArticle(u, t, by, st, ex, cleanBlocks)
+    }
+
+    fun chars(article: ReaderArticle): Int {
+        var n = 0
+        for (b in article.blocks) n += b.text.length
+        return n
+    }
+
+    fun escapeHtml(raw: String?): String {
+        val s = raw ?: return ""
+        val sb = StringBuilder(s.length + 16)
+        for (ch in s) {
+            when (ch) {
+                '&' -> sb.append("&amp;")
+                '<' -> sb.append("&lt;")
+                '>' -> sb.append("&gt;")
+                '"' -> sb.append("&quot;")
+                '\'' -> sb.append("&#39;")
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    data class RenderOptions(
+        val live: Boolean,
+        val privateMode: Boolean,
+        val saved: Boolean,
+        val fontSize: Int = DEFAULT_FONT,
+    )
+
+    /**
+     * Builds the reader document. Every article field is HTML-escaped and the page allows no
+     * scripts, images or network requests; its only links are local wrenchbrowse-reader:// actions.
+     */
+    fun renderHtml(article: ReaderArticle, opts: RenderOptions): String {
+        val size = clampFont(opts.fontSize)
+        val title = escapeHtml(article.title.ifBlank { "Reader" })
+
+        val meta = StringBuilder()
+        fun addMeta(text: String, cls: String = "") {
+            if (text.isEmpty()) return
+            if (meta.isNotEmpty()) meta.append("<span class=\"dot\">·</span>")
+            if (cls.isEmpty()) meta.append(escapeHtml(text))
+            else meta.append("<span class=\"").append(cls).append("\">").append(escapeHtml(text)).append("</span>")
+        }
+        addMeta(article.byline)
+        addMeta(article.site)
+        if (!opts.live || opts.saved) addMeta("Saved offline", "saved")
+
+        val bar = StringBuilder()
+        if (opts.live) bar.append("<a class=\"btn\" href=\"${SCHEME_PREFIX}exit\">← Page</a>")
+        else bar.append("<a class=\"btn\" href=\"${SCHEME_PREFIX}exit\">← Close</a>")
+        if (!opts.live) bar.append("<span class=\"pill\">Saved article</span>")
+        if (opts.privateMode) {
+            bar.append("<span class=\"note\">Private tab · not saved</span>")
+        } else if (opts.saved) {
+            bar.append("<span class=\"pill\">Saved ✓</span>")
+        } else {
+            bar.append("<a class=\"btn primary\" href=\"${SCHEME_PREFIX}save\">Save offline</a>")
+        }
+        bar.append("<span class=\"spacer\"></span>")
+        bar.append("<a class=\"btn small\" href=\"${SCHEME_PREFIX}smaller\" aria-label=\"Smaller text\">A−</a>")
+        bar.append("<a class=\"btn small\" href=\"${SCHEME_PREFIX}larger\" aria-label=\"Larger text\">A+</a>")
+
+        val body = StringBuilder()
+        var inList = false
+        for (b in article.blocks) {
+            if (b.type == "li") {
+                if (!inList) {
+                    body.append("<ul>")
+                    inList = true
+                }
+                body.append("<li>").append(escapeHtml(b.text)).append("</li>")
+                continue
+            }
+            if (inList) {
+                body.append("</ul>")
+                inList = false
+            }
+            when (b.type) {
+                "h" -> body.append("<h2>").append(escapeHtml(b.text)).append("</h2>")
+                "q" -> body.append("<blockquote>").append(escapeHtml(b.text)).append("</blockquote>")
+                "pre" -> body.append("<pre>").append(escapeHtml(b.text)).append("</pre>")
+                else -> body.append("<p>").append(escapeHtml(b.text)).append("</p>")
+            }
+        }
+        if (inList) body.append("</ul>")
+
+        return """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; form-action 'none'; base-uri 'none'">
+<title>$title — WrenchBrowse Reader</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #13131a; color: #ece9f6; }
+  body { font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+  .bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 10px; background: rgba(28, 28, 38, .97); border-bottom: 1px solid #2c2c3d; }
+  .bar .spacer { flex: 1; }
+  .btn { display: inline-block; padding: 5px 10px; border: 1px solid #2c2c3d; border-radius: 8px; background: #242433; color: #ece9f6; text-decoration: none; font-size: 13px; font-weight: 600; line-height: 1.4; }
+  .btn:active { opacity: .75; }
+  .btn.primary { background: #5b46a8; border-color: #8b5cf6; color: #fff; }
+  .btn.small { padding: 5px 9px; }
+  .pill { color: #c4b5fd; font-size: 12px; font-weight: 600; padding: 4px 8px; border: 1px solid #3a3157; border-radius: 999px; }
+  .note { color: #b794ff; font-size: 12px; font-weight: 600; }
+  .page { max-width: 700px; margin: 0 auto; padding: 22px 18px 64px; }
+  h1 { margin: 0 0 10px; font: 700 27px/1.24 Georgia, "Noto Serif", "Droid Serif", serif; letter-spacing: -.01em; overflow-wrap: break-word; }
+  .meta { color: #9895b0; font-size: 12.5px; margin-bottom: 20px; overflow-wrap: break-word; }
+  .meta .dot { padding: 0 5px; opacity: .6; }
+  .meta .saved { color: #c4b5fd; }
+  .article { font: ${size}px/1.72 Georgia, "Noto Serif", "Droid Serif", serif; overflow-wrap: break-word; }
+  .article p { margin: 0 0 1.05em; white-space: pre-wrap; }
+  .article h2 { margin: 1.6em 0 .55em; font-size: 1.28em; line-height: 1.3; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .article blockquote { margin: 1.2em 0; padding: .1em 0 .1em 1.05em; border-left: 3px solid #8b5cf6; color: #d9d2ee; font-style: italic; white-space: pre-wrap; }
+  .article ul { margin: 0 0 1.15em; padding-left: 1.35em; }
+  .article li { margin: 0 0 .45em; white-space: pre-wrap; }
+  .article pre { margin: 0 0 1.15em; padding: 10px 12px; overflow-x: auto; border: 1px solid #2c2c3d; border-radius: 10px; background: #1c1c26; font: .76em/1.55 ui-monospace, monospace; white-space: pre; color: #dcd6ef; }
+  .foot { margin-top: 36px; padding-top: 12px; border-top: 1px solid #2c2c3d; color: #9895b0; font-size: 12px; overflow-wrap: anywhere; }
+  .foot .url { margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="bar">$bar</div>
+<div class="page">
+  <h1>$title</h1>
+  <div class="meta">$meta</div>
+  <div class="article">$body</div>
+  <div class="foot">
+    <div>WrenchBrowse Reader · text only · no scripts, ads or trackers</div>
+    <div class="url">${escapeHtml(article.url)}</div>
+  </div>
+</div>
+</body>
+</html>
+"""
+    }
+}

@@ -4,7 +4,7 @@
 
 const TOGGLE_COMMANDS = new Set([
   'tab.new', 'tab.private', 'tab.close', 'tab.reopen', 'tabs.search', 'bookmark.toggle',
-  'find.open', 'about', 'panel.history', 'panel.downloads', 'focus.address',
+  'reader.toggle', 'find.open', 'about', 'panel.history', 'panel.downloads', 'focus.address',
 ]);
 
 function commandFor(input) {
@@ -24,6 +24,7 @@ function commandFor(input) {
     if (key === 'F1' && !shift) return 'about';
     if (key === 'F3') return shift ? 'find.prev' : 'find.next';
     if (key === 'F5' && !shift) return 'reload';
+    if (key === 'F9' && !shift) return 'reader.toggle';
     if (key === 'BrowserBack' && !shift) return 'back';
     if (key === 'BrowserForward' && !shift) return 'forward';
   }
