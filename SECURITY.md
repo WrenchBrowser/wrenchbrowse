@@ -7,8 +7,8 @@ are taken seriously and appreciated.
 
 | Version | Supported |
 | --- | --- |
-| 1.7.x | ✅ |
-| 1.6.x and older | ❌ — please upgrade first |
+| 1.9.x | ✅ |
+| 1.8.x and older | ❌ — please upgrade first |
 
 ## Reporting a vulnerability
 
@@ -26,7 +26,8 @@ Please include:
 
 - A description of the issue and its impact
 - Steps to reproduce or a proof of concept
-- Affected version (shown in the app's Settings panel) and Windows version
+- Affected version (shown in the app's Settings/About panel), platform (Windows or Android) and
+  OS or device version
 - Any suggested fix or mitigation you have in mind
 
 ### What to expect
@@ -41,21 +42,30 @@ Please give the project a reasonable opportunity to fix the issue before publicl
 
 In scope:
 
-- The WrenchBrowse application (`app/`) — IPC isolation between web content and the privileged
-  toolbar, sandbox escapes via preload scripts, vault encryption or master-password handling,
-  unsafe URL handling, remote code execution
+- The WrenchBrowse Windows application (`app/`) — IPC isolation between web content and the
+  privileged toolbar, sandbox escapes via preload scripts, vault encryption or master-password
+  handling, unsafe URL handling, Reader view extraction or rendering, saved-article storage,
+  remote code execution
+- The WrenchBrowse Android application (`android/`) — WebView isolation and settings, private-tab
+  process/profile separation or wipe failures, URL and intent handling, exported components,
+  blocklist interception, unsafe file handling, Reader view extraction or rendering, saved-article
+  storage
 - The donation page and its preload/IPC channel
 - The project website (`site/`) — script injection or privacy violations (external requests)
 - The build and release workflow (`.github/workflows/`)
 
 Out of scope:
 
-- Vulnerabilities in Chromium or Electron itself — report those upstream to
-  [Electron](https://github.com/electron/electron/blob/main/SECURITY.md); we pick up fixes by
-  updating Electron
+- Vulnerabilities in Chromium, Electron or Android System WebView itself — report those upstream
+  to [Electron](https://github.com/electron/electron/blob/main/SECURITY.md) or
+  [Chromium](https://www.chromium.org/Home/chromium-security/); we pick up fixes by updating
+  Electron or relying on Android WebView updates
 - Vulnerabilities in third-party dependencies that do not affect how WrenchBrowse uses them
-- Physical access to an unlocked PC, or a compromised OS / clipboard manager
-- The lack of code signing on the installer (known; documented in the README)
+- Physical access to an unlocked PC or device, a compromised OS, a rooted device or a malicious
+  clipboard manager
+- The lack of code signing on the Windows installer (known; documented in the README)
+- Android sideload warnings such as Chrome Safe Browsing or Play Protect prompts (documented in
+  the README and release notes)
 - Social engineering or spam
 
 ## Security design notes
@@ -73,4 +83,34 @@ Out of scope:
 - Find-in-page, reset-zoom, tab-switcher and open-project IPC handlers accept requests only from
   the browser's own toolbar `WebContents`. Find and zoom act only on the active tab's page view;
   zoom preferences are validated as plain `http`/`https` origins with bounded factors.
+- Reader view extracts title, byline, site, excerpt and plain-text blocks locally (vendored Mozilla
+  Readability 0.6.0 plus the shared extractor) and renders them through `textContent` on a local
+  reader page. On Windows the reader page allows only its local script and style and no remote
+  assets; the narrow `window.readerApi` bridge is exposed only to local `reader.html`. The reader
+  IPC handlers accept requests only from the toolbar and reject private tabs; `reader:get` never
+  reports a private tab's article as saved.
+- Saved articles on Windows are text-only snapshots in `saved-articles.json` under
+  `%APPDATA%\WrenchBrowse` (capped at 200 articles and 8,000,000 characters) and are never uploaded
+  or synced. On Android they are stored in the app's private `sites.db` (`saved_articles` table)
+  with the same caps. Private tabs can use Reader view in memory but cannot save articles, and the
+  Saved articles library is unavailable in private mode.
+- On Android, web pages run in the system WebView with file access disabled, mixed content never
+  allowed, Safe Browsing lookups disabled and JavaScript/domStorage enabled for site compatibility.
+  The ad/tracker blocklist is applied in `shouldInterceptRequest` to subresources only and never
+  blocks or replaces the main frame. Custom schemes (`file:`, `content:`, `javascript:`, `data:`,
+  `blob:`, `wrenchbrowse-reader:`) are rejected for page navigation; the internal
+  `wrenchbrowse-reader://` actions are handled only while a reader tab is showing.
+- Android Reader view is static HTML with no scripts and a Content-Security-Policy of
+  `default-src 'none'; style-src 'unsafe-inline'`, and every extracted field is HTML-escaped. The
+  extractor only runs against the current tab after verifying that the tab, WebView and URL have not
+  changed while extraction was in flight.
+- Android private tabs run in a separate `:private` process with their own WebView data directory
+  (`app_webview_private`), skip history, suggestions, saved zoom and reopen-closed-tab memory, and
+  wipe cookies, site storage, HTTP auth/form data and the profile directory when the last private
+  tab closes (with stale-profile cleanup after a crash or task swipe). Private-mode data for zoom
+  and reader text size is kept in memory only.
+- WrenchBrowse for Android requests only the `INTERNET` permission, disables Android backup, and
+  exports only the launcher `SupportActivity`; all browsing, history, bookmark, saved-article and
+  settings activities are unexported. The release APK is signed with APK Signature Scheme v2 using
+  the release key held in GitHub Actions secrets.
 - The website ships a strict Content-Security-Policy and loads no third-party resources.
