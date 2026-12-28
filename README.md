@@ -5,19 +5,19 @@
 <h1 align="center">WrenchBrowse</h1>
 
 <p align="center">
-  A free, open-source, tracker-free browser for Windows and Android.<br />
+  A free, open-source, tracker-free browser for Windows, Linux and Android.<br />
   No telemetry. No ads. No accounts. No trackers. Free forever.
 </p>
 
 ---
 
-WrenchBrowse is a small browser for Windows 10 and 11 built on Electron and Chromium, plus a native
-Kotlin app for Android 10+ built on Android's WebView. It was started as a college project with one
-simple idea: a browser should just show you the web and stay out of your way. It ships with ad and
-tracker blocking on by default, private tabs on Windows and Android, Offline Reader Mode with
-locally saved articles on both platforms, a local encrypted password vault on Windows, sleeping
-background tabs, address-bar suggestions that never leave your device, find-in-page, per-site zoom
-and a keyboard-first tab switcher.
+WrenchBrowse is a small desktop browser for Windows 10/11 and Linux (including Gentoo) built on
+Electron and Chromium, plus a native Kotlin app for Android 10+ built on Android's WebView. It was
+started as a college project with one simple idea: a browser should just show you the web and stay
+out of your way. It ships with ad and tracker blocking on by default, private tabs on desktop and
+Android, Offline Reader Mode with locally saved articles on every platform, a local encrypted
+password vault on desktop, sleeping background tabs, address-bar suggestions that never leave your
+device, find-in-page, per-site zoom and a keyboard-first tab switcher.
 
 You may also see it typed as **WrenchBrowser** — it's the same browser and the same repository.
 
@@ -32,7 +32,7 @@ Grab the latest installer or APK from the [Releases page](https://github.com/Wre
 
 **Windows**
 
-- **File:** `WrenchBrowse-Setup-1.9.0.exe`
+- **File:** `WrenchBrowse-Setup-1.10.0.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
 - **Upgrades:** install over an older version — your bookmarks, history, saved articles, settings and vault are kept
@@ -43,9 +43,57 @@ The installer is **not code-signed** with a paid certificate yet, so Windows Sma
 the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against the
 `SHA256SUMS.txt` attached to the release, or build it yourself from source (below).
 
+**Linux (x86-64, including Gentoo)**
+
+- **Files:** `WrenchBrowse-1.10.0-linux-x64.AppImage` (portable single file) and
+  `WrenchBrowse-1.10.0-linux-x64.tar.gz` (unpack and run `./wrenchbrowse`)
+- **System:** Linux on x86-64 with glibc and a modern desktop (X11 or Wayland)
+- **Data:** stored in `$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`), the same
+  folder the Gentoo package uses; every desktop feature works, including the vault, private tabs,
+  Reader view and Saved articles
+- **Gentoo package:** the [`packaging/gentoo/`](packaging/gentoo/README.md) directory is a ready-to-use
+  Portage overlay with `www-client/wrenchbrowse-bin`:
+
+  ```sh
+  git clone https://github.com/WrenchBrowser/wrenchbrowse.git
+  sudo mkdir -p /var/db/repos/wrenchbrowse /etc/portage/repos.conf /etc/portage/package.accept_keywords
+  sudo cp -a wrenchbrowse/packaging/gentoo/. /var/db/repos/wrenchbrowse/
+  printf '[wrenchbrowse]\nlocation = /var/db/repos/wrenchbrowse\npriority = 50\n' \
+    | sudo tee /etc/portage/repos.conf/wrenchbrowse.conf
+  echo 'www-client/wrenchbrowse-bin ~amd64' \
+    | sudo tee /etc/portage/package.accept_keywords/wrenchbrowse
+  sudo emerge --ask www-client/wrenchbrowse-bin
+  ```
+
+  The ebuild installs the official release tarball into `/opt/wrenchbrowse`, adds a launcher,
+  desktop entry and icon, and sets up Chromium's root-owned setuid sandbox helper. Read
+  [`packaging/gentoo/README.md`](packaging/gentoo/README.md) for details and updates.
+
+- **Run the AppImage:**
+
+  ```sh
+  chmod +x WrenchBrowse-1.10.0-linux-x64.AppImage
+  ./WrenchBrowse-1.10.0-linux-x64.AppImage
+  ```
+
+  If FUSE is not available, run the same file with `--appimage-extract-and-run`. If Chromium's
+  sandbox cannot start because unprivileged user namespaces are disabled, use the Gentoo package
+  (which installs a root-owned setuid `chrome-sandbox`) or make the extracted tarball's
+  `chrome-sandbox` root-owned with mode `4755`. Do not run the browser as root and do not pass
+  `--no-sandbox`.
+- **Run the tarball:**
+
+  ```sh
+  tar -xzf WrenchBrowse-1.10.0-linux-x64.tar.gz
+  cd WrenchBrowse-1.10.0-linux-x64
+  ./wrenchbrowse
+  ```
+
+- **License:** MIT
+
 **Android**
 
-- **File:** `WrenchBrowse-Android-1.9.0.apk` (signed release build, about 3 MB)
+- **File:** `WrenchBrowse-Android-1.10.0.apk` (signed release build, about 3 MB)
 - **System:** Android 10 or newer (minSdk 29); ARM64 or x86-64 devices
 - **Install:** copy the APK to your phone or download it there, open it, and allow installs from
   that browser or file manager when Android asks (Settings → Apps → Special access → Install unknown
@@ -82,7 +130,8 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
   It uses Chromium's built-in search on the active tab only — nothing is sent anywhere.
 - **Per-site zoom.** Ctrl+= and Ctrl+- (or Ctrl + mouse wheel) zoom the current site, Ctrl+0 resets
   it to 100%, and a small toolbar badge shows the level and resets it on click. Levels are saved
-  per website in `%APPDATA%\WrenchBrowse\zoom.json`, so a site reopens at the size you chose.
+  per website in `%APPDATA%\WrenchBrowse\zoom.json` on Windows and
+  `$XDG_CONFIG_HOME/WrenchBrowse/zoom.json` on Linux, so a site reopens at the size you chose.
 - **Keyboard-first tabs.** Ctrl+Shift+A opens a searchable switcher for your open tabs, Ctrl+Tab and
   Ctrl+Shift+Tab cycle through them, Ctrl+1 to Ctrl+9 jump straight to a tab (9 is the last tab),
   and Ctrl+Shift+T reopens the last closed tab (the last 20 are remembered while the app is open).
@@ -94,14 +143,14 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
   A− / A+. Private tabs can use Reader view in memory, but never save articles and can't open the
   Saved articles library. On Android the same features live under ⋮ → **📖 Reader view**,
   **Save offline** and **Saved articles**, stored in the app's local `sites.db` database.
-- **Private tabs on Windows and Android.** On Windows, press Ctrl+Shift+N or click the 🕶 button in
-  the tab strip. On Android, tap ⋮ → **New private tab** or the **🕶 New private tab** button in the
-  tab switcher. Private tabs don't write to history or suggestions, never offer to save passwords,
-  aren't remembered for reopen and don't read or save per-site zoom. On Windows they share one
-  separate in-memory session; on Android they run in their own process with a separate WebView
-  profile, shown with a purple private banner. Cookies, cache, site data and HTTP auth are wiped
-  when the last private tab closes (or when the browser quits on Windows). Downloads you start are
-  still saved, and bookmarks you explicitly save are kept.
+- **Private tabs on desktop and Android.** On Windows and Linux, press Ctrl+Shift+N or click the 🕶
+  button in the tab strip. On Android, tap ⋮ → **New private tab** or the **🕶 New private tab**
+  button in the tab switcher. Private tabs don't write to history or suggestions, never offer to
+  save passwords, aren't remembered for reopen and don't read or save per-site zoom. On desktop
+  they share one separate in-memory session; on Android they run in their own process with a
+  separate WebView profile, shown with a purple private banner. Cookies, cache, site data and HTTP
+  auth are wiped when the last private tab closes (or when the browser quits on desktop). Downloads
+  you start are still saved, and bookmarks you explicitly save are kept.
 - **Shortcuts & About panel.** Press F1 or choose **Shortcuts & About** in the side panel for a
   full keyboard reference, the app version, a link to the source and the project credits.
 - **Minimal by design.** Tabs, an address bar, a bookmarks bar and a side panel with Bookmarks,
@@ -156,20 +205,23 @@ out of. The only network traffic the desktop browser itself makes is:
 
 1. **Websites you open** — the normal requests a browser makes on your behalf.
 2. **Your searches** — sent to the search engine you selected.
-3. **Ad & tracker filter lists (Windows only)** — fetched on first run from
+3. **Ad & tracker filter lists (desktop: Windows and Linux)** — fetched on first run from
    `raw.githubusercontent.com/ghostery/adblocker` and refreshed weekly; a cached copy lives in
-   `%APPDATA%\WrenchBrowse\adblock-engine.bin`. No identifiers are sent. The Android blocklist is
-   bundled in the APK instead.
+   `%APPDATA%\WrenchBrowse\adblock-engine.bin` on Windows and
+   `$XDG_CONFIG_HOME/WrenchBrowse/adblock-engine.bin` on Linux. No identifiers are sent. The
+   Android blocklist is bundled in the APK instead.
 4. **Downloads you start** — saved to your Downloads folder (or the device's Downloads folder on
    Android).
 
 History, bookmarks, saved articles, quick links, settings, per-site zoom levels and the password
-vault are stored only on your PC in `%APPDATA%\WrenchBrowse`; on Android, history, bookmarks and
-saved articles stay in the app's private storage and settings in its private SharedPreferences
-(there is no vault and no cloud sync). Reader view and saved articles work from plain text stored
-locally — the reader pages make no network requests, and saved articles are never uploaded. Android
-private tabs use a separate WebView profile that is wiped when the last private tab closes. Find in
-page and the tab switcher are local UI features and make no network requests.
+vault are stored only on your computer: in `%APPDATA%\WrenchBrowse` on Windows and
+`$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`) on Linux. On Android, history,
+bookmarks and saved articles stay in the app's private storage and settings in its private
+SharedPreferences (there is no vault and no cloud sync). Reader view and saved articles work from
+plain text stored locally — the reader pages make no network requests, and saved articles are never
+uploaded. Desktop private tabs use a separate in-memory session and Android private tabs use a
+separate WebView profile that is wiped when the last private tab closes. Find in page and the tab
+switcher are local UI features and make no network requests.
 Read the full [Privacy Policy](PRIVACY.md) for every file the app
 writes and every host it contacts.
 
@@ -205,11 +257,12 @@ request.
 ### Requirements
 
 - **Node.js 22.12 or newer** (Electron 45's install script requires it)
-- Windows 10/11 x64 to build and run the installer
+- Windows 10/11 x64 to build and run the Windows installer, or Linux x64 (glibc) to build and run
+  the Linux AppImage/tarball; Gentoo users can use the Portage overlay in `packaging/gentoo/`
 
 ### Run from source
 
-```powershell
+```sh
 cd app
 npm install        # also downloads the Electron binary
 npm start
@@ -217,23 +270,34 @@ npm start
 
 ### Test
 
-```powershell
+```sh
 cd app
 npm test           # unit tests (Node's built-in test runner, no Electron needed)
 npm run smoke      # boots the real app with a temporary profile, checks the Support tab, copies an address, exercises Reader view and saved articles
 ```
 
 `npm run smoke` writes its temporary profile and `report.json` to `app/.smoke/` and never touches
-your real `%APPDATA%\WrenchBrowse` data.
+your real WrenchBrowse data (`%APPDATA%\WrenchBrowse` on Windows,
+`$XDG_CONFIG_HOME/WrenchBrowse` on Linux).
 
-### Build the installer
+### Build the desktop packages
 
-```powershell
+```sh
 cd app
-npm run dist       # -> ../release/WrenchBrowse-Setup-1.9.0.exe
+npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.10.0.exe
+npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.10.0-linux-x64.AppImage
+                    #          and ../release/WrenchBrowse-1.10.0-linux-x64.tar.gz
 ```
 
-The build is unsigned unless you configure a code-signing certificate for `electron-builder`.
+The Windows build is unsigned unless you configure a code-signing certificate for `electron-builder`.
+Linux packages are built on x86-64 Linux (the release workflow uses `ubuntu-latest`); electron-builder
+cannot cross-build the Linux targets from Windows.
+
+### Update the Gentoo package
+
+`packaging/gentoo/` is a local Portage overlay. Bump the ebuild filename and `SRC_URI` when the
+version changes, build the release tarball, then generate its `Manifest` with `ebuild … manifest` (or
+`pkgdev manifest`) on Gentoo and commit it with the real release hashes.
 
 ### Build the Android app
 
@@ -307,24 +371,28 @@ WrenchBrowse/
 │  ├─ app/src/main/assets/   bundled blocklist + license, readability.js + license, reader-extract.js, donations.json copied at build time
 │  ├─ app/src/test/          JUnit tests for blocklist, URL/search helpers, encoding guard and reader rendering
 │  └─ build.gradle.kts · settings.gradle.kts · gradle/  Android build configuration
+├─ packaging/gentoo/         Portage overlay with www-client/wrenchbrowse-bin (Gentoo ebuild + desktop files)
 ├─ site/                     static landing page, ready for GitHub Pages (zero trackers)
 ├─ scripts/                  sync-donations.mjs, vendor-qr.mjs
-├─ release/                  built installer + APK + SHA256SUMS.txt (not committed normally)
+├─ release/                  built installer + Linux packages + APK + SHA256SUMS.txt (not committed normally)
 ├─ .github/                  CI, release and Pages workflows, issue/PR templates
 ├─ README.md · LICENSE · CHANGELOG.md · CONTRIBUTING.md · SECURITY.md · PRIVACY.md
 ```
 
 ## Tech
 
-- [Electron](https://www.electronjs.org/) 45 (Chromium) for rendering and sandboxed web content
+- [Electron](https://www.electronjs.org/) 45 (Chromium) for rendering and sandboxed web content on
+  Windows and Linux; packaged with electron-builder (NSIS installer, AppImage and tarball)
 - [`@ghostery/adblocker-electron`](https://github.com/ghostery/adblocker) for network-level ad and
-  tracker blocking on Windows
+  tracker blocking on Windows and Linux
+- **Gentoo:** EAPI 8 binary ebuild `www-client/wrenchbrowse-bin` in `packaging/gentoo/` (Portage
+  overlay, setuid `chrome-sandbox`, desktop entry and 512px icon)
 - **Android:** Kotlin 2.0.21, Android Gradle Plugin 8.7.3, Android WebView, minSdk 29,
   compileSdk 35, targetSdk 34, standard Android views (no AndroidX, no Compose); JUnit tests
 - [Mozilla Readability](https://github.com/mozilla/readability) 0.6.0 (Apache-2.0) for local article extraction
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) for offline QR codes
 - [Inter](https://rsms.me/inter/) (SIL OFL 1.1, self-hosted) on the website
-- Plain HTML, CSS and JavaScript for the Windows UI and the website — no framework, no build step
+- Plain HTML, CSS and JavaScript for the desktop UI and the website — no framework, no build step
 - Node's built-in `crypto` for the vault and password generator; `node:test` for desktop tests
 - StevenBlack unified hosts blocklist (MIT) bundled in the Android APK
 

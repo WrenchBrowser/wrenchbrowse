@@ -7,8 +7,8 @@ are taken seriously and appreciated.
 
 | Version | Supported |
 | --- | --- |
-| 1.9.x | ✅ |
-| 1.8.x and older | ❌ — please upgrade first |
+| 1.10.x | ✅ |
+| 1.9.x and older | ❌ — please upgrade first |
 
 ## Reporting a vulnerability
 
@@ -26,8 +26,8 @@ Please include:
 
 - A description of the issue and its impact
 - Steps to reproduce or a proof of concept
-- Affected version (shown in the app's Settings/About panel), platform (Windows or Android) and
-  OS or device version
+- Affected version (shown in the app's Settings/About panel), platform (Windows, Linux/Gentoo or
+  Android) and OS or device version
 - Any suggested fix or mitigation you have in mind
 
 ### What to expect
@@ -42,10 +42,13 @@ Please give the project a reasonable opportunity to fix the issue before publicl
 
 In scope:
 
-- The WrenchBrowse Windows application (`app/`) — IPC isolation between web content and the
-  privileged toolbar, sandbox escapes via preload scripts, vault encryption or master-password
-  handling, unsafe URL handling, Reader view extraction or rendering, saved-article storage,
-  remote code execution
+- The WrenchBrowse desktop application (`app/`, Windows and Linux) — IPC isolation between web
+  content and the privileged toolbar, sandbox escapes via preload scripts, vault encryption or
+  master-password handling, unsafe URL handling, Reader view extraction or rendering,
+  saved-article storage, remote code execution
+- The WrenchBrowse Linux packaging — the AppImage/tarball release artifacts and the Gentoo overlay
+  (`packaging/gentoo/`, `www-client/wrenchbrowse-bin`) including launcher/desktop files and
+  `chrome-sandbox` permissions
 - The WrenchBrowse Android application (`android/`) — WebView isolation and settings, private-tab
   process/profile separation or wipe failures, URL and intent handling, exported components,
   blocklist interception, unsafe file handling, Reader view extraction or rendering, saved-article
@@ -64,14 +67,21 @@ Out of scope:
 - Physical access to an unlocked PC or device, a compromised OS, a rooted device or a malicious
   clipboard manager
 - The lack of code signing on the Windows installer (known; documented in the README)
+- Linux desktop sandbox availability caused by a kernel with unprivileged user namespaces disabled
+  when running the AppImage/tarball without a root-owned setuid `chrome-sandbox` (documented in the
+  README; the Gentoo package sets that helper up)
 - Android sideload warnings such as Chrome Safe Browsing or Play Protect prompts (documented in
   the README and release notes)
 - Social engineering or spam
 
 ## Security design notes
 
-- Web pages run in sandboxed, context-isolated `WebContentsView`s with Node integration disabled.
-  They never receive privileged APIs; the capture helper exposes only a narrow, validated bridge.
+- On Windows and Linux, web pages run in sandboxed, context-isolated `WebContentsView`s with Node
+  integration disabled. They never receive privileged APIs; the capture helper exposes only a
+  narrow, validated bridge. Desktop data lives in `%APPDATA%\WrenchBrowse` on Windows and
+  `$XDG_CONFIG_HOME/WrenchBrowse` on Linux; the Gentoo package keeps application binaries in
+  root-owned `/opt/wrenchbrowse` and its `chrome-sandbox` helper root-owned setuid (`4755`), never
+  running the browser as root.
 - The password vault is encrypted with AES-256-GCM under a scrypt-derived key (N=32768, r=8, p=1,
   random salt); the master password is never stored. The vault auto-locks after 5 idle minutes and
   copied passwords are cleared from the clipboard after 30 seconds.
@@ -85,15 +95,16 @@ Out of scope:
   zoom preferences are validated as plain `http`/`https` origins with bounded factors.
 - Reader view extracts title, byline, site, excerpt and plain-text blocks locally (vendored Mozilla
   Readability 0.6.0 plus the shared extractor) and renders them through `textContent` on a local
-  reader page. On Windows the reader page allows only its local script and style and no remote
-  assets; the narrow `window.readerApi` bridge is exposed only to local `reader.html`. The reader
-  IPC handlers accept requests only from the toolbar and reject private tabs; `reader:get` never
-  reports a private tab's article as saved.
-- Saved articles on Windows are text-only snapshots in `saved-articles.json` under
-  `%APPDATA%\WrenchBrowse` (capped at 200 articles and 8,000,000 characters) and are never uploaded
-  or synced. On Android they are stored in the app's private `sites.db` (`saved_articles` table)
-  with the same caps. Private tabs can use Reader view in memory but cannot save articles, and the
-  Saved articles library is unavailable in private mode.
+  reader page. On Windows and Linux the reader page allows only its local script and style and no
+  remote assets; the narrow `window.readerApi` bridge is exposed only to local `reader.html`. The
+  reader IPC handlers accept requests only from the toolbar and reject private tabs; `reader:get`
+  never reports a private tab's article as saved.
+- Saved articles on Windows and Linux are text-only snapshots in `saved-articles.json` under
+  `%APPDATA%\WrenchBrowse` or `$XDG_CONFIG_HOME/WrenchBrowse` (capped at 200 articles and
+  8,000,000 characters) and are never uploaded or synced. On Android they are stored in the app's
+  private `sites.db` (`saved_articles` table) with the same caps. Private tabs can use Reader view
+  in memory but cannot save articles, and the Saved articles library is unavailable in private
+  mode.
 - On Android, web pages run in the system WebView with file access disabled, mixed content never
   allowed, Safe Browsing lookups disabled and JavaScript/domStorage enabled for site compatibility.
   The ad/tracker blocklist is applied in `shouldInterceptRequest` to subresources only and never
@@ -113,4 +124,9 @@ Out of scope:
   exports only the launcher `SupportActivity`; all browsing, history, bookmark, saved-article and
   settings activities are unexported. The release APK is signed with APK Signature Scheme v2 using
   the release key held in GitHub Actions secrets.
+- Linux release artifacts are built by the release workflow from the tagged source on
+  `ubuntu-latest`, and `SHA256SUMS.txt` covers all four release files. The Gentoo overlay is a
+  binary ebuild (`RESTRICT="bindist mirror strip"`, `QA_PREBUILT="*"`) pinned by `Manifest` to the
+  official GitHub release tarball; it installs no setuid helper other than `chrome-sandbox` and
+  does not register WrenchBrowse as the system default browser.
 - The website ships a strict Content-Security-Policy and loads no third-party resources.

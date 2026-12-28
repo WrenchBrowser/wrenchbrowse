@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>WrenchBrowser@users.noreply.github.com</email>
+		<name>Wrench (slightlycrazyforyou on Discord, Owner)</name>
+	</maintainer>
+	<longdescription lang="en">
+		WrenchBrowse is a free, open-source, tracker-free web browser for Windows and
+		Linux built on Electron and Chromium. It has no telemetry, ads or accounts,
+		blocks ads and trackers by default, offers private tabs, an encrypted local
+		password vault, find in page, per-site zoom, and Offline Reader Mode with a
+		local Saved articles library.
+	</longdescription>
+	<upstream>
+		<bugs-to>https://github.com/WrenchBrowser/wrenchbrowse/issues</bugs-to>
+		<remote-id type="github">WrenchBrowser/wrenchbrowse</remote-id>
+	</upstream>
+</pkgmetadata>

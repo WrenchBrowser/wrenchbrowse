@@ -9,10 +9,11 @@ const { commandFor, isRepeatable } = require('./shortcuts');
 const zoom = require('./zoom');
 const reader = require('./reader');
 
-// Keep the data directory at %APPDATA%\WrenchBrowse regardless of how the app was packaged,
-// so bookmarks, history and the password vault survive upgrades.
+// Keep one stable data directory regardless of how the app was packaged, so bookmarks, history,
+// saved articles and the vault survive upgrades: %APPDATA%\WrenchBrowse on Windows and
+// $XDG_CONFIG_HOME/WrenchBrowse (usually ~/.config/WrenchBrowse) on Linux.
 app.setName('WrenchBrowse');
-// Optional override used by automated tests and portable setups; normal installs use %APPDATA%\WrenchBrowse.
+// Optional override used by automated tests and portable setups; normal installs use the paths above.
 if (process.env.WB_USER_DATA) app.setPath('userData', path.resolve(process.env.WB_USER_DATA));
 const PROJECT_URL = 'https://github.com/WrenchBrowser/wrenchbrowse';
 
@@ -31,6 +32,7 @@ const MAX_BOOKMARKS = 5000;
 const MAX_CLOSED_TABS = 20;
 const dataFile = (n) => path.join(app.getPath('userData'), n);
 const READER_PAGE = path.join(__dirname, 'reader.html');
+const WINDOW_ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 // Bundled Readability + our plain-text block extractor, run inside the page when Reader is opened.
 const READER_EXTRACT_SRC = (() => {
   try {
@@ -1258,10 +1260,12 @@ app.whenReady().then(async () => {
 
   win = new BrowserWindow({
     width: 1280, height: 800, backgroundColor: '#16131c', title: 'WrenchBrowse',
-    icon: path.join(__dirname, 'icon.ico'),
+    icon: WINDOW_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
   win.setMenuBarVisibility(false);
+  // Linux otherwise keeps Electron's default File/Edit/View menu around in the window.
+  if (process.platform !== 'win32') win.setMenu(null);
   win.on('resize', () => { layout(); closeSuggest(); });
   win.webContents.on('before-input-event', handleKey);
   registerIpc();

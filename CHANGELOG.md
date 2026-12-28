@@ -5,6 +5,51 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.10.0] - 2026-12-28
+
+The "Gentoo Linux" release — WrenchBrowse now runs natively on Linux desktops, with official
+AppImage and tarball downloads and a ready-to-use Gentoo Portage overlay.
+
+### Added
+
+- **Linux desktop support.** The Electron app now runs on x86-64 Linux (glibc) with every desktop
+  feature: tabs, sleeping tabs, local-only suggestions, find in page, per-site zoom, private tabs
+  in a separate in-memory session, the encrypted password vault, Offline Reader Mode and Saved
+  articles, the Ghostery ad/tracker blocker, the zero-request Support page and the keyboard-first
+  tab switcher. Data lives in `$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`),
+  with the same file names as on Windows.
+- **Linux packaging.** `npm run dist:linux` builds `WrenchBrowse-1.10.0-linux-x64.AppImage` and
+  `WrenchBrowse-1.10.0-linux-x64.tar.gz` with electron-builder, using the PNG app icon, a desktop
+  entry with `StartupWMClass=wrenchbrowse` (`desktopName` + `syncDesktopName`), and no default
+  Electron File/Edit/View menu.
+- **Gentoo overlay.** [`packaging/gentoo/`](packaging/gentoo/README.md) is a local Portage overlay
+  containing `www-client/wrenchbrowse-bin` (EAPI 8 binary ebuild). It installs the official release
+  tarball to `/opt/wrenchbrowse`, adds `/usr/bin/wrenchbrowse`, an application menu entry and a
+  512×512 icon, marks Chromium's `chrome-sandbox` helper root-owned setuid so the sandbox works even
+  without unprivileged user namespaces, and documents install/update steps.
+- **Release automation for Linux.** The release workflow now builds Windows, Linux and Android in
+  separate jobs, verifies the Linux archive layout and Android signature, and publishes all four
+  artifacts plus a combined `SHA256SUMS.txt`; CI builds the Linux packages on every push/PR.
+- Linux build instructions, Gentoo overlay instructions and Linux data paths across the README,
+  `PRIVACY.md`, `SECURITY.md`, `CONTRIBUTING.md`, website and `llms.txt`.
+
+### Changed
+
+- Version bumped to **1.10.0** (`app/package.json`, `app/package-lock.json`, Android
+  `versionName`/`versionCode` 11000, artifacts `WrenchBrowse-Setup-1.10.0.exe`,
+  `WrenchBrowse-1.10.0-linux-x64.AppImage`, `WrenchBrowse-1.10.0-linux-x64.tar.gz` and
+  `WrenchBrowse-Android-1.10.0.apk`).
+- The window icon uses `icon.ico` on Windows and `icon.png` on Linux; the in-app About text now says
+  Windows and Linux.
+- `PRIVACY.md` and `SECURITY.md` describe Linux storage paths and the Linux package/sandbox model.
+
+### Kept
+
+- WrenchBrowse is created and maintained by **slightlycrazyforyou on Discord (Owner)**.
+- No telemetry, analytics, trackers, ads, accounts or cloud sync; the Support WrenchBrowse screen
+  still makes zero network requests; Android still requests only `INTERNET`.
+- Windows data in `%APPDATA%\WrenchBrowse` and Android data in `sites.db` are unchanged on upgrade.
+
 ## [1.9.0] - 2026-12-27
 
 The "read it your way" release — Offline Reader Mode and a local Saved articles library on Windows
@@ -288,6 +333,11 @@ First public installer.
 - Bookmark import/export as JSON.
 - No telemetry, no analytics, no accounts, no ads.
 
+[1.10.0]: https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.10.0
+[1.9.0]: https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.9.0
+[1.8.2]: https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.8.2
+[1.8.1]: https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.8.1
+[1.8.0]: https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.8.0
 [1.7.0]: https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.7.0
 [1.6.0]: https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.6.0
 [1.5.0]: https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.5.0

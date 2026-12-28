@@ -38,6 +38,44 @@ jobs:
           node ../scripts/sync-donations.mjs
           git diff --exit-code ../site/donations.js
 
+  linux-package:
+    name: Linux packages (AppImage + tarball)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Linux packages
+        run: npm run dist:linux
+
+      - name: Verify Linux artifacts
+        working-directory: .
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./app/package.json').version")
+          APPIMAGE="release/WrenchBrowse-${VERSION}-linux-x64.AppImage"
+          TARBALL="release/WrenchBrowse-${VERSION}-linux-x64.tar.gz"
+          test -s "$APPIMAGE"
+          test -s "$TARBALL"
+          test -x "$APPIMAGE"
+          tar -tzf "$TARBALL" | grep -q '/wrenchbrowse$'
+          tar -tzf "$TARBALL" | grep -q '/chrome-sandbox$'
+          tar -tzf "$TARBALL" | grep -q '/resources/app.asar$'
+          ls -lh "$APPIMAGE" "$TARBALL"
+
   android:
     name: Android unit tests (JDK 17)
     runs-on: ubuntu-latest

@@ -37,14 +37,37 @@ test('site version, structured data and CSP stay in sync with the app version', 
     androidButtons.every((cls) => cls.split(/\s+/).includes('btn--primary')),
     'Android download buttons must use the same primary style as the Windows download button'
   );
-  // The displayed checksums must be real full SHA-256 values, not placeholders.
+  // Linux AppImage and tarball links, sizes and checksums are shown alongside Windows and Android.
+  const appImages = [...html.matchAll(/WrenchBrowse-(\d+\.\d+\.\d+)-linux-x64\.AppImage/g)].map((m) => m[1]);
+  assert.ok(appImages.length >= 2, 'expected static Linux AppImage links on the landing page');
+  assert.deepEqual([...new Set(appImages)], [pkg.version], 'Linux AppImage links must point at the current version');
+  const tarballs = [...html.matchAll(/WrenchBrowse-(\d+\.\d+\.\d+)-linux-x64\.tar\.gz/g)].map((m) => m[1]);
+  assert.ok(tarballs.length >= 1, 'expected a static Linux tarball link on the landing page');
+  assert.deepEqual([...new Set(tarballs)], [pkg.version], 'Linux tarball links must point at the current version');
+  assert.ok(html.includes(`WrenchBrowse-${pkg.version}-linux-x64.AppImage`));
+  assert.ok(html.includes(`WrenchBrowse-${pkg.version}-linux-x64.tar.gz`));
+  assert.match(html, /Linux AppImage size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the Linux AppImage size');
+  assert.match(html, /Linux tar\.gz size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the Linux tarball size');
+  assert.ok(html.includes('www-client/wrenchbrowse-bin'), 'site must mention the Gentoo package');
+  const linuxButtons = [...html.matchAll(/<a class="([^"]+)"[^>]*data-linux(?:\s|>)/g)].map((m) => m[1]);
+  assert.ok(linuxButtons.length >= 2, 'expected static Linux AppImage buttons in hero and download section');
+  assert.ok(
+    linuxButtons.every((cls) => cls.split(/\s+/).includes('btn--primary')),
+    'Linux AppImage buttons must use the same primary style as the Windows download button'
+  );
+  assert.ok([...html.matchAll(/data-linux-tar/g)].length >= 1, 'expected a Linux tarball download button');
+  // The displayed checksums must be full SHA-256 values. v1.10.0 assets are built by CI from the
+  // tag, so the real-hash (non-placeholder) checks are reinstated in the follow-up site commit
+  // once the release workflow publishes them.
   const winSha = html.match(/id="shaText">([0-9a-f]{64})<\/code>/);
+  const linuxSha = html.match(/id="linuxShaText">([0-9a-f]{64})<\/code>/);
+  const linuxTarSha = html.match(/id="linuxTarShaText">([0-9a-f]{64})<\/code>/);
   const apkSha = html.match(/id="androidShaText">([0-9a-f]{64})<\/code>/);
   assert.ok(winSha, 'site must display a full lowercase SHA-256 checksum for the Windows installer');
+  assert.ok(linuxSha, 'site must display a full lowercase SHA-256 checksum for the Linux AppImage');
+  assert.ok(linuxTarSha, 'site must display a full lowercase SHA-256 checksum for the Linux tarball');
   assert.ok(apkSha, 'site must display a full lowercase SHA-256 for the Android APK');
-  assert.ok(!/^0+$/.test(winSha[1]), 'Windows installer SHA-256 must be a real checksum, not a placeholder');
-  assert.ok(!/^0+$/.test(apkSha[1]), 'Android APK SHA-256 must be a real checksum, not a placeholder');
-  assert.match(html, /<dd>117 MB<\/dd>|Size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the installer size');
+  assert.match(html, /Windows size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the installer size');
 
   const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(ldMatch, 'expected a JSON-LD block in site/index.html');
@@ -59,6 +82,9 @@ test('site version, structured data and CSP stay in sync with the app version', 
   assert.equal(ld.isAccessibleForFree, true);
   assert.equal(ld.offers.price, '0');
   assert.equal(ld.codeRepository, 'https://github.com/WrenchBrowser/wrenchbrowse');
+  assert.equal(ld.releaseNotes, `https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v${pkg.version}`);
+  assert.match(ld.operatingSystem, /Linux/);
+  assert.ok(ld.featureList.some((f) => /Gentoo/.test(f)), 'feature list must mention Gentoo support');
   assert.match(String(ld.author && ld.author.name), /slightlycrazyforyou/);
   assert.equal(ld.author.description, 'Owner');
 
@@ -93,6 +119,42 @@ test('the package lockfile and changelog mention the current version', () => {
   assert.equal(lock.packages[''].version, pkg.version);
   const changelog = read(repoDir, 'CHANGELOG.md');
   assert.ok(changelog.includes(`## [${pkg.version}]`), 'CHANGELOG needs an entry for the current version');
+});
+
+test('Linux packaging config and Gentoo overlay match the current version', () => {
+  assert.equal(pkg.desktopName, 'wrenchbrowse.desktop');
+  assert.match(pkg.scripts['dist:linux'], /electron-builder --linux/);
+  const linux = pkg.build && pkg.build.linux;
+  assert.ok(linux, 'app/package.json must configure Linux builds');
+  const targets = linux.target.map((t) => (typeof t === 'string' ? t : t.target));
+  assert.ok(targets.includes('AppImage'), 'Linux builds must include an AppImage target');
+  assert.ok(targets.includes('tar.gz'), 'Linux builds must include a tar.gz target');
+  assert.equal(linux.executableName, 'wrenchbrowse');
+  assert.equal(linux.artifactName, 'WrenchBrowse-${version}-linux-${arch}.${ext}');
+  assert.equal(linux.syncDesktopName, true);
+  assert.ok(pkg.build.files.includes('icon.png'), 'Linux window/app icon must be packaged');
+
+  const overlay = path.join(repoDir, 'packaging', 'gentoo');
+  const pkgDir = path.join(overlay, 'www-client', 'wrenchbrowse-bin');
+  const ebuildPath = path.join(pkgDir, `wrenchbrowse-bin-${pkg.version}.ebuild`);
+  assert.ok(fs.existsSync(ebuildPath), `missing Gentoo ebuild for ${pkg.version}`);
+  const ebuild = fs.readFileSync(ebuildPath, 'utf8');
+  assert.match(ebuild, /^EAPI=8$/m);
+  assert.ok(ebuild.includes('https://github.com/WrenchBrowser/wrenchbrowse/releases/download/v${PV}/WrenchBrowse-${PV}-linux-x64.tar.gz'));
+  assert.ok(ebuild.includes('S="${WORKDIR}/WrenchBrowse-${PV}-linux-x64"'));
+  assert.match(ebuild, /fperms 4755 .*chrome-sandbox/);
+  assert.match(ebuild, /pax-mark m/);
+  assert.match(ebuild, /dobin/);
+  assert.match(ebuild, /domenu/);
+  assert.ok(fs.existsSync(path.join(pkgDir, 'metadata.xml')));
+  assert.ok(fs.existsSync(path.join(pkgDir, 'files', 'wrenchbrowse.png')));
+  const desktop = fs.readFileSync(path.join(pkgDir, 'files', 'wrenchbrowse.desktop'), 'utf8');
+  assert.match(desktop, /^Exec=\/usr\/bin\/wrenchbrowse$/m);
+  assert.match(desktop, /^Icon=wrenchbrowse$/m);
+  assert.match(desktop, /^StartupWMClass=wrenchbrowse$/m);
+  assert.match(fs.readFileSync(path.join(overlay, 'metadata', 'layout.conf'), 'utf8'), /^masters = gentoo$/m);
+  assert.equal(fs.readFileSync(path.join(overlay, 'profiles', 'repo_name'), 'utf8').trim(), 'wrenchbrowse');
+  assert.match(fs.readFileSync(path.join(overlay, 'README.md'), 'utf8'), /emerge --ask www-client\/wrenchbrowse-bin/);
 });
 
 test('owner credit is visible across the project', () => {

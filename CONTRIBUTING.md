@@ -8,8 +8,9 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Ways to contribute
 
 - **Found a bug?** [Open a bug report](https://github.com/WrenchBrowser/wrenchbrowse/issues/new/choose).
-  Include what you did, what you expected, what happened instead, your Windows version and the app
-  version shown in Settings.
+  Include what you did, what you expected, what happened instead, your OS (Windows, Linux/Gentoo
+  or Android), how you installed WrenchBrowse (installer, AppImage, tarball, Gentoo package or
+  APK) and the app version shown in Settings/About.
 - **Have an idea?** [Open a feature request](https://github.com/WrenchBrowser/wrenchbrowse/issues/new/choose).
   Explain the problem it solves before the solution you have in mind.
 - **Found a security issue?** Do **not** open a public issue — follow [SECURITY.md](SECURITY.md).
@@ -17,10 +18,10 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development setup
 
-Requirements: **Node.js 22.12 or newer** and Windows 10/11 x64 (for running the app and building
-the installer).
+Requirements: **Node.js 22.12 or newer**, and Windows 10/11 x64 (for the installer) or Linux x64
+with glibc (for the AppImage/tarball). You can run the app from source on either desktop platform.
 
-```powershell
+```sh
 git clone https://github.com/WrenchBrowser/wrenchbrowse.git
 cd wrenchbrowse/app
 npm install
@@ -34,7 +35,8 @@ Useful commands (run inside `app/`):
 | `npm start` | Launch the app from source |
 | `npm test` | Run the unit tests (`node --test`) — fast, no Electron needed |
 | `npm run smoke` | Boot the real app with a throw-away profile and verify the Support tab, address copy and Start browsing button |
-| `npm run dist` | Build `release/WrenchBrowse-Setup-<version>.exe` with electron-builder |
+| `npm run dist` | Build `release/WrenchBrowse-Setup-<version>.exe` with electron-builder (Windows) |
+| `npm run dist:linux` | Build `release/WrenchBrowse-<version>-linux-x64.AppImage` and `.tar.gz` with electron-builder (Linux) |
 | `npm run vendor:qr` | Re-copy `app/vendor/qrcode.js` from the installed `qrcode-generator` package (same as `node scripts/vendor-qr.mjs` from the repo root) |
 | `npm run sync:donations` | Regenerate `site/donations.js` from `app/donations.json` |
 
@@ -68,8 +70,12 @@ Useful commands (run inside `app/`):
    show files from your local server.
 4. If you changed UI files, attach a screenshot or short recording to the PR.
 
-CI runs the unit tests on every pull request. Release builds and the website deploy are done by
-GitHub Actions on tags and pushes to `main`.
+CI runs the unit tests, the Android build/tests and a Linux AppImage + tarball packaging build on
+every pull request and push to `main`. Release builds and the website deploy are done by GitHub
+Actions on tags and pushes to `main`.
+
+The Gentoo overlay lives in `packaging/gentoo/`. If you change the ebuild, test it on Gentoo with
+`pkgcheck scan`, `ebuild <file> manifest` and `emerge --ask www-client/wrenchbrowse-bin`.
 
 ## Commit messages and pull requests
 
@@ -82,12 +88,16 @@ GitHub Actions on tags and pushes to `main`.
 
 ## Releasing (maintainer)
 
-1. Update the version in `app/package.json` and add a `CHANGELOG.md` entry.
-2. If the installer size or hash changed, update the download card and `site/index.html` (size and
-   SHA-256) and `site/script.js` (`CONFIG.version`).
-3. Commit, then push a tag: `git tag v1.7.1 && git push origin v1.7.1`.
-4. The **Release** workflow builds the Windows installer, writes `SHA256SUMS.txt` and attaches both
-   to the GitHub release for the tag.
-5. The **Deploy website** workflow publishes `site/` to GitHub Pages on every push to `main`.
+1. Update the version in `app/package.json`/`package-lock.json`, `android/app/build.gradle.kts`,
+   `site/script.js`, the ebuild in `packaging/gentoo/`, and add a `CHANGELOG.md` entry.
+2. Update `site/index.html` and `llms.txt` for the new version, then after the release build
+   finishes update the package sizes and SHA-256 hashes (Windows installer, Linux AppImage, Linux
+   tarball and Android APK).
+3. Commit, then push a tag: `git tag v1.10.0 && git push origin v1.10.0`.
+4. The **Release** workflow builds the Windows installer, Linux AppImage + tarball and signed
+   Android APK, writes a combined `SHA256SUMS.txt` and attaches everything to the GitHub release.
+5. Download the real artifacts, verify their hashes/signature, generate the Gentoo `Manifest` from
+   the release tarball and commit the updated site hashes + Manifest to `main`.
+6. The **Deploy website** workflow publishes `site/` to GitHub Pages on every push to `main`.
 
 Thanks for helping make WrenchBrowse better! ♥

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=WrenchBrowse
+GenericName=Web Browser
+Comment=Private, minimal, tracker-free web browser
+Exec=/usr/bin/wrenchbrowse
+Icon=wrenchbrowse
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
+StartupWMClass=wrenchbrowse

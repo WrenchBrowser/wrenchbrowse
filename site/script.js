@@ -4,12 +4,14 @@
   "use strict";
 
   var CONFIG = {
-    version: "1.9.0",
+    version: "1.10.0",
     githubUser: "WrenchBrowser",
     repoName: "wrenchbrowse",
   };
   var REPO = "https://github.com/" + CONFIG.githubUser + "/" + CONFIG.repoName;
   var DOWNLOAD_URL = REPO + "/releases/latest/download/WrenchBrowse-Setup-" + CONFIG.version + ".exe";
+  var LINUX_URL = REPO + "/releases/latest/download/WrenchBrowse-" + CONFIG.version + "-linux-x64.AppImage";
+  var LINUX_TAR_URL = REPO + "/releases/latest/download/WrenchBrowse-" + CONFIG.version + "-linux-x64.tar.gz";
   var ANDROID_URL = REPO + "/releases/latest/download/WrenchBrowse-Android-" + CONFIG.version + ".apk";
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -108,6 +110,14 @@
     /* Download links + GitHub links (single source of truth: CONFIG) */
     $$("[data-download]").forEach(function (a) {
       a.href = DOWNLOAD_URL;
+      a.setAttribute("rel", "noopener");
+    });
+    $$("[data-linux]").forEach(function (a) {
+      a.href = LINUX_URL;
+      a.setAttribute("rel", "noopener");
+    });
+    $$("[data-linux-tar]").forEach(function (a) {
+      a.href = LINUX_TAR_URL;
       a.setAttribute("rel", "noopener");
     });
     $$("[data-android]").forEach(function (a) {
