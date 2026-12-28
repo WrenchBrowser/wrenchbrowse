@@ -8,6 +8,7 @@ const { Vault, importCsvEntries, generatePassword, siteMatches, hostKey, parseWe
 const { commandFor, isRepeatable } = require('./shortcuts');
 const zoom = require('./zoom');
 const reader = require('./reader');
+const WBAppearance = require('./appearance');
 
 // Keep one stable data directory regardless of how the app was packaged, so bookmarks, history,
 // saved articles and the vault survive upgrades: %APPDATA%\WrenchBrowse on Windows and
@@ -17,7 +18,8 @@ app.setName('WrenchBrowse');
 if (process.env.WB_USER_DATA) app.setPath('userData', path.resolve(process.env.WB_USER_DATA));
 const PROJECT_URL = 'https://github.com/WrenchBrowser/wrenchbrowse';
 
-const BASE_CHROME_H = 120; // tab strip 40 + toolbar 48 + bookmarks bar 32
+const TABS_TOOLBAR_H = 88; // tab strip 40 + toolbar 48
+const BOOKMARKS_BAR_H = 32;
 const FIND_H = 36;
 const ENGINES = {
   brave: { name: 'Brave Search', url: 'https://search.brave.com/search?q=%s' },
@@ -54,7 +56,7 @@ let nextId = 1;
 let nextDl = 1;
 let activeId = null;
 let overlayOpen = false;
-let chromeH = BASE_CHROME_H;
+let chromeH = TABS_TOOLBAR_H + BOOKMARKS_BAR_H;
 const tabs = new Map(); // id -> { id, view (null while sleeping), url, title, last }
 let closedTabs = []; // most recently closed last: { url, title, internal }
 let zoomMap = {}; // origin -> zoom factor
@@ -67,7 +69,7 @@ let sugLoaded = null;
 let sugItems = [];
 let sugHover = false;
 let pushTimer = null;
-let settings = { engine: 'brave', custom: '' };
+let settings = { engine: 'brave', custom: '', ...WBAppearance.appearanceDefaults() };
 let bookmarks = [];
 let history = [];
 let savedArticles = []; // Offline Reader snapshots: { id, url, title, byline, site, excerpt, blocks, savedAt }
@@ -187,9 +189,41 @@ function searchTemplate() {
   if (settings.engine === 'custom' && validTemplate(settings.custom)) return settings.custom;
   return (ENGINES[settings.engine] || ENGINES.brave).url;
 }
+const baseChromeH = () => TABS_TOOLBAR_H + (settings.bookmarksBar ? BOOKMARKS_BAR_H : 0);
+function appearanceSnapshot() { return WBAppearance.normalizeAppearance(settings); }
+function applyAppearanceLive() {
+  const a = appearanceSnapshot();
+  const vars = WBAppearance.varsFor(a);
+  const payload = JSON.stringify(a);
+  if (win && !win.isDestroyed()) {
+    try { win.setBackgroundColor(vars['--bg']); } catch { /* window closing */ }
+  }
+  if (sugView && !sugView.webContents.isDestroyed()) {
+    try {
+      sugView.setBackgroundColor(vars['--surface']);
+      sugView.webContents.executeJavaScript(`window.__wbApplyAppearance && window.__wbApplyAppearance(${payload})`).catch(() => {});
+    } catch { /* view gone */ }
+  }
+  for (const rec of tabs.values()) {
+    const wc = rec.view && rec.view.webContents;
+    if (!wc) continue;
+    let u = '';
+    try { u = wc.getURL(); } catch { continue; }
+    if (!/^file:\/\/.*\/newtab\.html(#|$)/i.test(u)) continue;
+    try {
+      wc.executeJavaScript(`window.__wbApplyAppearance && window.__wbApplyAppearance(${payload})`).catch(() => {});
+    } catch { /* tab closing */ }
+  }
+}
 function loadNewTab(wc) {
   const p = new URLSearchParams({ e: settings.engine });
   if (settings.engine === 'custom' && validTemplate(settings.custom)) p.set('t', settings.custom);
+  const a = appearanceSnapshot();
+  p.set('th', a.theme);
+  p.set('ac', a.accent);
+  p.set('clk', a.ntClock ? '1' : '0');
+  p.set('lnk', a.ntLinks ? '1' : '0');
+  p.set('rm', a.reduceMotion ? '1' : '0');
   wc.loadFile(path.join(__dirname, 'newtab.html'), { hash: p.toString() });
 }
 
@@ -270,7 +304,7 @@ function snapshot() {
     zoom: Math.round((cur && cur.webContents ? Math.max(0.01, cur.webContents.getZoomFactor()) : 1) * 100),
     version: APP_VERSION,
     downloads: downloads.map((d) => ({ id: d.id, name: d.name, received: d.received, total: d.total, state: d.state, canShow: !!d.path })),
-    settings: { engine: settings.engine, custom: settings.custom },
+    settings: { engine: settings.engine, custom: settings.custom, ...appearanceSnapshot() },
     engines: Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name })),
     vault: { exists: !!vault && vault.exists(), unlocked: !!vault && vault.unlocked() },
     capture: currentCapture(),
@@ -355,8 +389,9 @@ function openPanelCmd(section) {
 }
 
 function errorPage(desc, url) {
+  const vars = WBAppearance.varsFor(appearanceSnapshot());
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const html = `<body style="font:16px system-ui;background:#16131c;color:#eee;padding:48px"><h2>Couldn't load page</h2><p>${esc(url)}</p><p>${esc(desc)}</p></body>`;
+  const html = `<body style="font:16px system-ui;background:${vars['--bg']};color:${vars['--text']};padding:48px"><h2>Couldn't load page</h2><p>${esc(url)}</p><p>${esc(desc)}</p></body>`;
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
 }
 
@@ -504,7 +539,7 @@ function openFind() {
     findState.matches = 0;
     findState.active = 0;
     findState.req = 0;
-    chromeH = BASE_CHROME_H + FIND_H;
+    chromeH = baseChromeH() + FIND_H;
     layout();
     win.webContents.focus();
     send('find:open');
@@ -523,7 +558,7 @@ function closeFind(opts) {
   findState.active = 0;
   findState.req = 0;
   if (wc) { try { wc.stopFindInPage(focusPage ? 'keepSelection' : 'clearSelection'); } catch { /* view closing */ } }
-  if (chromeH !== BASE_CHROME_H) { chromeH = BASE_CHROME_H; layout(); }
+  if (chromeH !== baseChromeH()) { chromeH = baseChromeH(); layout(); }
   send('find:closed');
   if (focusPage && wc) wc.focus();
 }
@@ -874,13 +909,15 @@ function closeSuggest() {
 async function showSuggest(items, rect) {
   if (!items.length || !rect || !win) { closeSuggest(); return; }
   if (!sugView) {
+    const a = appearanceSnapshot();
     sugView = new WebContentsView({
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, preload: path.join(__dirname, 'suggest-preload.js') },
     });
-    sugView.setBackgroundColor('#231f2d');
+    sugView.setBackgroundColor(WBAppearance.varsFor(a)['--surface']);
     sugView.setVisible(false);
     win.contentView.addChildView(sugView);
-    sugLoaded = sugView.webContents.loadFile(path.join(__dirname, 'suggest.html'));
+    const hash = new URLSearchParams({ th: a.theme, ac: a.accent }).toString();
+    sugLoaded = sugView.webContents.loadFile(path.join(__dirname, 'suggest.html'), { hash });
   }
   const hadFocus = win.webContents.isFocused();
   await sugLoaded;
@@ -1115,12 +1152,33 @@ function registerIpc() {
   ipcMain.handle('state:get', () => snapshot());
   ipcMain.handle('settings:set', (e, x) => {
     if (!win || e.sender !== win.webContents) return { ok: false, error: 'Denied.' };
-    const engine = String((x && x.engine) || '');
-    if (engine !== 'custom' && !ENGINES[engine]) return { ok: false, error: 'Unknown search engine.' };
-    const custom = String((x && x.custom) || '').trim();
-    if (engine === 'custom' && !validTemplate(custom)) return { ok: false, error: 'The custom address must start with https:// and contain %s exactly once.' };
-    settings = { engine, custom: validTemplate(custom) ? custom : settings.custom };
+    const patch = x && typeof x === 'object' ? x : {};
+    const next = { ...settings };
+    if ('engine' in patch || 'custom' in patch) {
+      const engine = String(patch.engine || '');
+      if (engine !== 'custom' && !ENGINES[engine]) return { ok: false, error: 'Unknown search engine.' };
+      const custom = String(patch.custom || '').trim();
+      if (engine === 'custom' && !validTemplate(custom)) return { ok: false, error: 'The custom address must start with https:// and contain %s exactly once.' };
+      next.engine = engine;
+      if (validTemplate(custom)) next.custom = custom;
+    }
+    const appearanceKeys = ['theme', 'accent', 'bookmarksBar', 'ntClock', 'ntLinks', 'reduceMotion'];
+    if (appearanceKeys.some((k) => k in patch)) {
+      if ('theme' in patch && !WBAppearance.validTheme(patch.theme)) return { ok: false, error: 'Unknown theme.' };
+      if ('accent' in patch && !WBAppearance.validAccent(patch.accent)) return { ok: false, error: 'Accent color must be a #rrggbb hex value.' };
+      for (const k of ['bookmarksBar', 'ntClock', 'ntLinks', 'reduceMotion']) {
+        if (k in patch && typeof patch[k] !== 'boolean') return { ok: false, error: 'Invalid appearance option.' };
+      }
+      Object.assign(next, WBAppearance.mergeAppearance(appearanceSnapshot(), patch));
+    }
+    const barChanged = next.bookmarksBar !== settings.bookmarksBar;
+    settings = next;
     writeJson('settings.json', settings);
+    if (barChanged) {
+      chromeH = baseChromeH() + (findState.open ? FIND_H : 0);
+      layout();
+    }
+    applyAppearanceLive();
     pushState();
     return { ok: true };
   });
@@ -1248,6 +1306,8 @@ app.whenReady().then(async () => {
   const saved = readObj('settings.json', {});
   if (typeof saved.engine === 'string' && (saved.engine === 'custom' || ENGINES[saved.engine])) settings.engine = saved.engine;
   if (validTemplate(saved.custom)) settings.custom = saved.custom;
+  Object.assign(settings, WBAppearance.normalizeAppearance(saved));
+  chromeH = baseChromeH();
   zoomMap = zoom.sanitize(readObj('zoom.json', {}));
   bookmarks = readJson('bookmarks.json', []);
   history = readJson('history.json', []);
@@ -1258,8 +1318,9 @@ app.whenReady().then(async () => {
   attachDownloads(ses);
 
 
+  const winBg = WBAppearance.varsFor(appearanceSnapshot())['--bg'];
   win = new BrowserWindow({
-    width: 1280, height: 800, backgroundColor: '#16131c', title: 'WrenchBrowse',
+    width: 1280, height: 800, backgroundColor: winBg, title: 'WrenchBrowse',
     icon: WINDOW_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });

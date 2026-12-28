@@ -47,6 +47,7 @@
       "buildResources": "build"
     },
     "files": [
+      "appearance.js",
       "main.js",
       "renderer.js",
       "preload.js",

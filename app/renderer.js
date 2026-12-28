@@ -1,7 +1,9 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
+const APPEARANCE = window.WBAppearance;
 const SECTIONS = ['bookmarks', 'history', 'downloads', 'saved', 'passwords', 'settings', 'about'];
 let state = null;
+let currentAppearance = APPEARANCE.appearanceDefaults();
 let urlFocused = false;
 let panelOpen = false;
 let section = 'bookmarks';
@@ -245,6 +247,34 @@ function closePwForm() {
 }
 
 /* ---------- settings ---------- */
+function applyAppearanceToChrome(a) {
+  const norm = APPEARANCE.normalizeAppearance(a);
+  APPEARANCE.apply(document.documentElement, norm);
+  document.body.classList.toggle('nobm', !norm.bookmarksBar);
+  return norm;
+}
+function syncAppearanceControls(a) {
+  const norm = APPEARANCE.normalizeAppearance(a);
+  $('theme').value = norm.theme;
+  $('accentCustom').value = norm.accent;
+  $('accentHex').textContent = norm.accent;
+  for (const b of $('accentSwatches').children) b.classList.toggle('on', b.dataset.accent === norm.accent);
+  $('optBookmarksBar').checked = norm.bookmarksBar;
+  $('optClock').checked = norm.ntClock;
+  $('optLinks').checked = norm.ntLinks;
+  $('optReduceMotion').checked = norm.reduceMotion;
+}
+async function saveAppearance(patch, okMsg) {
+  if (!state) return;
+  currentAppearance = applyAppearanceToChrome(APPEARANCE.mergeAppearance(currentAppearance, patch));
+  syncAppearanceControls(currentAppearance);
+  const r = await window.api.setSettings(patch);
+  $('appearanceMsg').textContent = r.ok ? (okMsg || 'Saved.') : (r.error || 'Could not save appearance.');
+  if (!r.ok) {
+    currentAppearance = applyAppearanceToChrome(state.settings);
+    syncAppearanceControls(currentAppearance);
+  }
+}
 function fillSettings() {
   if (!state) return;
   const sel = $('engine');
@@ -254,6 +284,7 @@ function fillSettings() {
   sel.value = state.settings.engine;
   $('customUrl').value = state.settings.custom;
   $('customWrap').style.display = sel.value === 'custom' ? 'block' : 'none';
+  syncAppearanceControls(currentAppearance);
 }
 
 /* ---------- panel ---------- */
@@ -283,6 +314,7 @@ function closePanel(notify) {
 function render(s) {
   const prevUnlocked = state && state.vault.unlocked;
   state = s;
+  currentAppearance = applyAppearanceToChrome(s.settings);
   renderTabs(s);
   renderBar(s);
   const cur = s.tabs.find((t) => t.id === s.active);
@@ -456,6 +488,40 @@ $('pwImport').onclick = async () => {
   refreshPw();
 };
 
+$('theme').textContent = '';
+for (const id of APPEARANCE.THEME_ORDER) {
+  const o = el('option', '', APPEARANCE.THEMES[id].name);
+  o.value = id;
+  $('theme').append(o);
+}
+$('accentSwatches').textContent = '';
+for (const c of APPEARANCE.ACCENTS) {
+  const b = el('button', 'swatch');
+  b.type = 'button';
+  b.style.background = c.hex;
+  b.dataset.accent = c.hex;
+  b.title = c.name;
+  b.setAttribute('aria-label', c.name + ' accent');
+  b.onclick = () => saveAppearance({ accent: c.hex });
+  $('accentSwatches').append(b);
+}
+$('theme').onchange = () => {
+  const theme = $('theme').value;
+  const def = APPEARANCE.THEMES[theme];
+  if (def) saveAppearance({ theme, accent: def.accent });
+};
+$('accentCustom').onchange = () => saveAppearance({ accent: $('accentCustom').value });
+$('optBookmarksBar').onchange = () => saveAppearance({ bookmarksBar: $('optBookmarksBar').checked });
+$('optClock').onchange = () => saveAppearance({ ntClock: $('optClock').checked });
+$('optLinks').onchange = () => saveAppearance({ ntLinks: $('optLinks').checked });
+$('optReduceMotion').onchange = () => saveAppearance({ reduceMotion: $('optReduceMotion').checked });
+$('resetAppearance').onclick = () => {
+  const d = APPEARANCE.appearanceDefaults();
+  saveAppearance({
+    theme: d.theme, accent: d.accent, bookmarksBar: d.bookmarksBar,
+    ntClock: d.ntClock, ntLinks: d.ntLinks, reduceMotion: d.reduceMotion,
+  }, 'Appearance reset.');
+};
 $('engine').onchange = () => { $('customWrap').style.display = $('engine').value === 'custom' ? 'block' : 'none'; };
 $('saveSearch').onclick = async () => {
   const r = await window.api.setSettings({ engine: $('engine').value, custom: $('customUrl').value });

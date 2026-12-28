@@ -5,6 +5,18 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Settings → Appearance customization** on desktop (Windows and Linux): five built-in themes
+  (Wrench Dark, Midnight Blue, Forest, Ember and Daylight), nine accent color presets plus a custom
+  color picker, a toggle for the bookmarks bar, and new tab options for the clock, quick links and
+  reduced motion. Everything applies immediately across the toolbar, side panel, new tab page and
+  address-bar suggestions, is stored only in the local `settings.json`, and makes no network
+  requests. Powered by a shared pure module, `app/appearance.js`, with unit tests and end-to-end
+  smoke coverage.
+
 ## [1.10.0] - 2026-12-28
 
 The "Gentoo Linux" release — WrenchBrowse now runs natively on Linux desktops, with official

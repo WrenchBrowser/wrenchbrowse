@@ -4,19 +4,21 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
 <style>
+  :root { --surface: #231f2d; --line: #4a4160; --text: #eeeeee; --hover: #3b3350; --accent-soft: #cbb6fb; --code-color: #6c6485; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #231f2d; color: #eee; font: 14px system-ui; user-select: none; overflow: hidden; }
-  body { border: 1px solid #4a4160; border-top: 0; padding: 6px; }
+  html, body { margin: 0; height: 100%; background: var(--surface); color: var(--text); font: 14px system-ui; user-select: none; overflow: hidden; }
+  body { border: 1px solid var(--line); border-top: 0; padding: 6px; }
   .row { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 8px; cursor: pointer; }
-  .row.on { background: #3b3350; }
+  .row.on { background: var(--hover); }
   .ico { width: 20px; text-align: center; opacity: .75; flex: none; }
   .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
-  .u { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b9a6ff; flex: 1; min-width: 0; }
-  .u::before { content: "– "; color: #6c6485; }
+  .u { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent-soft); flex: 1; min-width: 0; }
+  .u::before { content: "– "; color: var(--code-color); }
 </style>
 </head>
 <body>
 <div id="list"></div>
+<script src="appearance.js"></script>
 <script src="suggest-ui.js"></script>
 </body>
 </html>

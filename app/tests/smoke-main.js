@@ -92,7 +92,7 @@ app.whenReady().then(async () => {
     if (toolbar2) await shot(toolbar2, 'toolbar-newtab');
     if (newtab2) await shot(newtab2, 'newtab');
 
-    // ---- private tabs: open one, browse, confirm nothing lands in history, close it ----
+    // ---- Settings > Appearance: themes, accent, bookmarks bar and new tab toggles ----
     const port = await listening;
     const waitFor = async (toolbarWc, expr, ms = 6000) => {
       const until = Date.now() + ms;
@@ -102,6 +102,67 @@ app.whenReady().then(async () => {
       }
       return false;
     };
+    const waitForWc = async (wc, expr, ms = 6000) => {
+      const until = Date.now() + ms;
+      while (Date.now() < until) {
+        try { if (await wc.executeJavaScript(expr)) return true; } catch { /* mid-reload */ }
+        await sleep(150);
+      }
+      return false;
+    };
+    const appearance = {};
+    if (toolbar2) {
+      await toolbar2.executeJavaScript("document.getElementById('menu').click(); document.querySelector('#side button[data-sec=\"settings\"]').click(); true");
+      appearance.themeOptions = await toolbar2.executeJavaScript("document.querySelectorAll('#theme option').length");
+      appearance.swatches = await toolbar2.executeJavaScript("document.querySelectorAll('#accentSwatches .swatch').length");
+      await toolbar2.executeJavaScript("(() => { const s = document.getElementById('theme'); s.value = 'light'; s.dispatchEvent(new Event('change')); return true; })()");
+      appearance.lightSaved = await waitFor(toolbar2, "window.api.getState().then(s => s.settings.theme === 'light' && s.settings.accent === '#6366f1')");
+      appearance.toolbarLight = await toolbar2.executeJavaScript("document.documentElement.style.getPropertyValue('--bg') === '#f5f3fa' && getComputedStyle(document.body).backgroundColor === 'rgb(245, 243, 250)'");
+      appearance.newtabLight = newtab2
+        ? await waitForWc(newtab2, "getComputedStyle(document.body).backgroundColor === 'rgb(247, 245, 252)' && getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === '#6366f1'")
+        : false;
+      if (toolbar2) await shot(toolbar2, 'toolbar-settings-light');
+
+      await toolbar2.executeJavaScript("(() => { const i = document.getElementById('accentCustom'); i.value = '#3b82f6'; i.dispatchEvent(new Event('change')); return true; })()");
+      appearance.accentSaved = await waitFor(toolbar2, "window.api.getState().then(s => s.settings.accent === '#3b82f6')");
+      appearance.newtabAccent = newtab2
+        ? await waitForWc(newtab2, "getComputedStyle(document.querySelector('.go')).backgroundColor === 'rgb(59, 130, 246)' && getComputedStyle(document.querySelector('.go')).color === 'rgb(18, 16, 26)'")
+        : false;
+
+      await toolbar2.executeJavaScript("(() => { const c = document.getElementById('optBookmarksBar'); c.click(); return true; })()");
+      appearance.barSaved = await waitFor(toolbar2, "window.api.getState().then(s => s.settings.bookmarksBar === false)");
+      appearance.barHidden = await toolbar2.executeJavaScript("document.body.classList.contains('nobm') && document.getElementById('bm').offsetParent === null && getComputedStyle(document.getElementById('panel')).top === '88px'");
+      await toolbar2.executeJavaScript("(() => { for (const id of ['optClock', 'optLinks', 'optReduceMotion']) document.getElementById(id).click(); return true; })()");
+      appearance.togglesSaved = await waitFor(toolbar2, "window.api.getState().then(s => !s.settings.ntClock && !s.settings.ntLinks && s.settings.reduceMotion)");
+      appearance.newtabToggles = newtab2
+        ? await waitForWc(newtab2, "document.body.classList.contains('no-clock') && document.body.classList.contains('no-links') && document.body.classList.contains('reduce-motion') && getComputedStyle(document.querySelector('.clock')).display === 'none' && getComputedStyle(document.querySelector('.tiles')).display === 'none' && getComputedStyle(document.querySelector('.glow')).animationName === 'none'")
+        : false;
+      if (newtab2) await shot(newtab2, 'newtab-custom-light');
+
+      await toolbar2.executeJavaScript("document.getElementById('resetAppearance').click(); true");
+      appearance.resetSaved = await waitFor(toolbar2, "window.api.getState().then(s => s.settings.theme === 'default' && s.settings.accent === '#8b5cf6' && s.settings.bookmarksBar && s.settings.ntClock && s.settings.ntLinks && !s.settings.reduceMotion)");
+      appearance.resetUi = await waitFor(toolbar2, "document.documentElement.style.getPropertyValue('--bg') === '#16131c' && getComputedStyle(document.body).backgroundColor === 'rgb(22, 19, 28)' && !document.body.classList.contains('nobm')");
+      appearance.resetNewtab = newtab2
+        ? await waitForWc(newtab2, "!document.body.classList.contains('no-clock') && !document.body.classList.contains('no-links') && !document.body.classList.contains('reduce-motion') && getComputedStyle(document.body).backgroundColor === 'rgb(19, 19, 26)' && getComputedStyle(document.querySelector('.go')).backgroundColor === 'rgb(139, 92, 246)'")
+        : false;
+      await toolbar2.executeJavaScript("document.getElementById('menu').click(); true");
+      appearance.panelClosed = await toolbar2.executeJavaScript("getComputedStyle(document.getElementById('panel')).display === 'none'");
+      try {
+        const saved = JSON.parse(fs.readFileSync(path.join(profile, 'settings.json'), 'utf8'));
+        appearance.disk = { theme: saved.theme, accent: saved.accent, bookmarksBar: saved.bookmarksBar, ntClock: saved.ntClock, ntLinks: saved.ntLinks, reduceMotion: saved.reduceMotion, engine: saved.engine };
+      } catch { appearance.disk = null; }
+    }
+    results.appearance = appearance;
+    results.appearanceOk = !!(appearance.themeOptions === 5 && appearance.swatches === 9 && appearance.lightSaved
+      && appearance.toolbarLight && appearance.newtabLight && appearance.accentSaved && appearance.newtabAccent
+      && appearance.barSaved && appearance.barHidden && appearance.togglesSaved && appearance.newtabToggles
+      && appearance.resetSaved && appearance.resetUi && appearance.resetNewtab && appearance.panelClosed
+      && appearance.disk && appearance.disk.theme === 'default' && appearance.disk.accent === '#8b5cf6'
+      && appearance.disk.bookmarksBar === true && appearance.disk.ntClock === true && appearance.disk.ntLinks === true
+      && appearance.disk.reduceMotion === false && appearance.disk.engine === 'brave');
+    if (toolbar2) await shot(toolbar2, 'toolbar-appearance-reset');
+
+    // ---- private tabs: open one, browse, confirm nothing lands in history, close it ----
     if (toolbar2) {
       await toolbar2.executeJavaScript("document.querySelector('.pvadd').click(); true");
       results.privateOpened = await waitFor(toolbar2, "window.api.getState().then(s => { const t = s.tabs.find(x => x.id === s.active); return !!(t && t.private); })");
@@ -237,7 +298,7 @@ app.whenReady().then(async () => {
       && results.coins && results.coins.length === 3 && results.qrCount === 3
       && results.copyLabel && results.copyLabel.includes('Copied')
       && results.clipboard === 'bc1qcrc6m4xc68v5cr80fszk9257e5xe9pxqhgmu6h'
-      && results.donateClosed && results.privateOk && results.readerOk);
+      && results.donateClosed && results.appearanceOk && results.privateOk && results.readerOk);
   } catch (err) {
     results.error = String(err && err.stack || err);
     results.ok = false;

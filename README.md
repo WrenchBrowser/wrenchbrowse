@@ -158,6 +158,10 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
   you open it.
 - **Search your way.** Brave Search, DuckDuckGo, Mojeek, Ecosia, Google, Bing — or plug in your own
   search URL with `%s` as the query placeholder.
+- **Customize the look.** Settings → Appearance lets you pick a theme (Wrench Dark, Midnight Blue,
+  Forest, Ember or Daylight), choose an accent color or any custom hex color, hide the bookmarks
+  bar, and toggle the new tab clock, quick links and reduced motion. Changes apply instantly and
+  are saved in the local `settings.json`; no theme downloads or network requests.
 - **Bookmark import & export.** Back up your bookmarks to a plain JSON file and move them to any PC.
 - **Support page.** A locally rendered "Support WrenchBrowse" tab opens on every launch with crypto
   donation addresses, copy buttons and QR codes. The page makes zero network requests.

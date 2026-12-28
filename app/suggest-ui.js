@@ -1,6 +1,12 @@
 'use strict';
 const list = document.getElementById('list');
 const GLYPH = { history: '🕘', bookmark: '★', search: '🔍', nav: '↗' };
+const hint = new URLSearchParams(location.hash.slice(1));
+function applyAppearance(a) {
+  WBAppearance.apply(document.documentElement, WBAppearance.normalizeAppearance(a));
+}
+applyAppearance({ theme: hint.get('th') || undefined, accent: hint.get('ac') || undefined });
+window.__wbApplyAppearance = applyAppearance;
 let items = [];
 let sel = 0;
 
