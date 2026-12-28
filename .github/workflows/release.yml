@@ -81,9 +81,9 @@ jobs:
           test -s "$APPIMAGE"
           test -s "$TARBALL"
           test -x "$APPIMAGE"
-          tar -tzf "$TARBALL" | grep -q '/wrenchbrowse$'
-          tar -tzf "$TARBALL" | grep -q '/chrome-sandbox$'
-          tar -tzf "$TARBALL" | grep -q '/resources/app.asar$'
+          tar -tzf "$TARBALL" | grep '/wrenchbrowse$' > /dev/null
+          tar -tzf "$TARBALL" | grep '/chrome-sandbox$' > /dev/null
+          tar -tzf "$TARBALL" | grep '/resources/app.asar$' > /dev/null
           ls -lh "$APPIMAGE" "$TARBALL"
 
       - name: Upload Linux packages
