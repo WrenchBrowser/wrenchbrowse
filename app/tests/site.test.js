@@ -131,6 +131,7 @@ test('Linux packaging config and Gentoo overlay match the current version', () =
   assert.ok(targets.includes('tar.gz'), 'Linux builds must include a tar.gz target');
   assert.equal(linux.executableName, 'wrenchbrowse');
   assert.equal(linux.artifactName, 'WrenchBrowse-${version}-linux-${arch}.${ext}');
+  assert.equal(pkg.build.appImage?.artifactName, 'WrenchBrowse-${version}-linux-x64.${ext}', 'AppImage name must stay linux-x64 (electron-builder maps ${arch} to x86_64 for AppImage)');
   assert.equal(linux.syncDesktopName, true);
   assert.ok(pkg.build.files.includes('icon.png'), 'Linux window/app icon must be packaged');
 

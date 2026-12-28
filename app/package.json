@@ -121,6 +121,9 @@
       "synopsis": "Private, minimal, tracker-free web browser",
       "description": "WrenchBrowse is a free, open-source, tracker-free web browser for Windows and Linux with ad and tracker blocking, private tabs and offline Reader Mode.",
       "syncDesktopName": true
+    },
+    "appImage": {
+      "artifactName": "WrenchBrowse-${version}-linux-x64.${ext}"
     }
   }
 }
