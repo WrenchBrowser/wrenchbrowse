@@ -45,8 +45,9 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Linux (x86-64, including Gentoo)**
 
-- **Files:** `WrenchBrowse-1.11.0-linux-x64.AppImage` (portable single file) and
-  `WrenchBrowse-1.11.0-linux-x64.tar.gz` (unpack and run `./wrenchbrowse`)
+- **Files:** `WrenchBrowse-1.11.0-linux-x64.tar.gz` (recommended — unpack and run
+  `./wrenchbrowse`) and an optional `WrenchBrowse-1.11.0-linux-x64.AppImage` (single file, requires
+  FUSE/`libfuse2`)
 - **System:** Linux on x86-64 with glibc and a modern desktop (X11 or Wayland)
 - **Data:** stored in `$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`), the same
   folder the Gentoo package uses; every desktop feature works, including the vault, private tabs,
@@ -69,25 +70,26 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
   desktop entry and icon, and sets up Chromium's root-owned setuid sandbox helper. Read
   [`packaging/gentoo/README.md`](packaging/gentoo/README.md) for details and updates.
 
-- **Run the AppImage:**
-
-  ```sh
-  chmod +x WrenchBrowse-1.11.0-linux-x64.AppImage
-  ./WrenchBrowse-1.11.0-linux-x64.AppImage
-  ```
-
-  If FUSE is not available, run the same file with `--appimage-extract-and-run`. If Chromium's
-  sandbox cannot start because unprivileged user namespaces are disabled, use the Gentoo package
-  (which installs a root-owned setuid `chrome-sandbox`) or make the extracted tarball's
-  `chrome-sandbox` root-owned with mode `4755`. Do not run the browser as root and do not pass
-  `--no-sandbox`.
-- **Run the tarball:**
+- **Run the tarball (recommended):**
 
   ```sh
   tar -xzf WrenchBrowse-1.11.0-linux-x64.tar.gz
   cd WrenchBrowse-1.11.0-linux-x64
   ./wrenchbrowse
   ```
+- **Run the optional AppImage:**
+
+  ```sh
+  chmod +x WrenchBrowse-1.11.0-linux-x64.AppImage
+  ./WrenchBrowse-1.11.0-linux-x64.AppImage
+  ```
+
+  The AppImage needs FUSE (`libfuse2`). Without it, launching from a file manager can silently do
+  nothing; run it from a terminal with `--appimage-extract-and-run` instead, or use the tarball.
+  If Chromium's sandbox cannot start because unprivileged user namespaces are disabled, use the
+  Gentoo package (which installs a root-owned setuid `chrome-sandbox`) or make the extracted
+  tarball's `chrome-sandbox` root-owned with mode `4755`. Do not run the browser as root and do not
+  pass `--no-sandbox`.
 
 - **License:** MIT
 

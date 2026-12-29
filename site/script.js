@@ -10,8 +10,8 @@
   };
   var REPO = "https://github.com/" + CONFIG.githubUser + "/" + CONFIG.repoName;
   var DOWNLOAD_URL = REPO + "/releases/latest/download/WrenchBrowse-Setup-" + CONFIG.version + ".exe";
-  var LINUX_URL = REPO + "/releases/latest/download/WrenchBrowse-" + CONFIG.version + "-linux-x64.AppImage";
-  var LINUX_TAR_URL = REPO + "/releases/latest/download/WrenchBrowse-" + CONFIG.version + "-linux-x64.tar.gz";
+  var LINUX_URL = REPO + "/releases/latest/download/WrenchBrowse-" + CONFIG.version + "-linux-x64.tar.gz";
+  var LINUX_APPIMAGE_URL = REPO + "/releases/latest/download/WrenchBrowse-" + CONFIG.version + "-linux-x64.AppImage";
   var ANDROID_URL = REPO + "/releases/latest/download/WrenchBrowse-Android-" + CONFIG.version + ".apk";
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -116,8 +116,8 @@
       a.href = LINUX_URL;
       a.setAttribute("rel", "noopener");
     });
-    $$("[data-linux-tar]").forEach(function (a) {
-      a.href = LINUX_TAR_URL;
+    $$("[data-linux-appimage]").forEach(function (a) {
+      a.href = LINUX_APPIMAGE_URL;
       a.setAttribute("rel", "noopener");
     });
     $$("[data-android]").forEach(function (a) {

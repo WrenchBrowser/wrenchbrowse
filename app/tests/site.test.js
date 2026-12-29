@@ -38,12 +38,12 @@ test('site version, structured data and CSP stay in sync with the app version', 
     androidButtons.every((cls) => cls.split(/\s+/).includes('btn--primary')),
     'Android download buttons must use the same primary style as the Windows download button'
   );
-  // Linux AppImage and tarball links, sizes and checksums are shown alongside Windows and Android.
+  // Linux tarball (the primary/recommended download) and optional AppImage links, sizes and checksums.
   const appImages = [...html.matchAll(/WrenchBrowse-(\d+\.\d+\.\d+)-linux-x64\.AppImage/g)].map((m) => m[1]);
-  assert.ok(appImages.length >= 2, 'expected static Linux AppImage links on the landing page');
+  assert.ok(appImages.length >= 1, 'expected a static Linux AppImage link on the landing page');
   assert.deepEqual([...new Set(appImages)], [pkg.version], 'Linux AppImage links must point at the current version');
   const tarballs = [...html.matchAll(/WrenchBrowse-(\d+\.\d+\.\d+)-linux-x64\.tar\.gz/g)].map((m) => m[1]);
-  assert.ok(tarballs.length >= 1, 'expected a static Linux tarball link on the landing page');
+  assert.ok(tarballs.length >= 2, 'expected static Linux tarball links in hero and download section');
   assert.deepEqual([...new Set(tarballs)], [pkg.version], 'Linux tarball links must point at the current version');
   assert.ok(html.includes(`WrenchBrowse-${pkg.version}-linux-x64.AppImage`));
   assert.ok(html.includes(`WrenchBrowse-${pkg.version}-linux-x64.tar.gz`));
@@ -52,13 +52,24 @@ test('site version, structured data and CSP stay in sync with the app version', 
   assert.ok(appImageSize && Number(appImageSize[1]) > 0, 'download section must list the Linux AppImage size');
   assert.ok(tarSize && Number(tarSize[1]) > 0, 'download section must list the Linux tarball size');
   assert.ok(html.includes('www-client/wrenchbrowse-bin'), 'site must mention the Gentoo package');
-  const linuxButtons = [...html.matchAll(/<a class="([^"]+)"[^>]*data-linux(?:\s|>)/g)].map((m) => m[1]);
-  assert.ok(linuxButtons.length >= 2, 'expected static Linux AppImage buttons in hero and download section');
+  const linuxButtons = [...html.matchAll(/<a class="([^"]+)"[^>]*href="([^"]+)"[^>]*data-linux(?:\s|>)/g)];
+  assert.ok(linuxButtons.length >= 2, 'expected static Linux tarball buttons in hero and download section');
   assert.ok(
-    linuxButtons.every((cls) => cls.split(/\s+/).includes('btn--primary')),
-    'Linux AppImage buttons must use the same primary style as the Windows download button'
+    linuxButtons.every(([, cls]) => cls.split(/\s+/).includes('btn--primary')),
+    'Linux tarball buttons must use the same primary style as the Windows download button'
   );
-  assert.ok([...html.matchAll(/data-linux-tar/g)].length >= 1, 'expected a Linux tarball download button');
+  assert.ok(
+    linuxButtons.every(([, , href]) => href.endsWith(`WrenchBrowse-${pkg.version}-linux-x64.tar.gz`)),
+    'primary Linux buttons must download the tarball, not the AppImage'
+  );
+  const linuxAppImageButtons = [...html.matchAll(/<a class="([^"]+)"[^>]*href="([^"]+)"[^>]*data-linux-appimage(?:\s|>)/g)];
+  assert.ok(linuxAppImageButtons.length >= 1, 'expected an optional Linux AppImage download button');
+  assert.ok(
+    linuxAppImageButtons.every(([, , href]) => href.endsWith(`WrenchBrowse-${pkg.version}-linux-x64.AppImage`)),
+    'optional Linux AppImage button must download the AppImage'
+  );
+  assert.match(script, /var LINUX_URL = .*linux-x64\.tar\.gz"/, 'script LINUX_URL must point at the tarball');
+  assert.match(script, /var LINUX_APPIMAGE_URL = .*linux-x64\.AppImage"/, 'script must keep the optional AppImage URL');
   // The displayed checksums must be real full SHA-256 values, not pre-release placeholders.
   const winSha = html.match(/id="shaText">([0-9a-f]{64})<\/code>/);
   const linuxSha = html.match(/id="linuxShaText">([0-9a-f]{64})<\/code>/);

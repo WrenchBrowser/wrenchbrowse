@@ -41,6 +41,9 @@ The "make it yours" release — appearance customization lands on Windows, Linux
   instead of hard-coded purple values; the Support coin badges keep their brand colors with
   contrast-safe ink, and the green/offline text adapts to light themes.
 - Android Reader view is fully themed (light and dark) and follows the selected accent.
+- The website and README now present the Linux `.tar.gz` as the recommended download; the
+  AppImage stays available as an optional download for systems with FUSE (`libfuse2`), since it
+  can silently do nothing when FUSE is missing.
 
 ### Kept
 

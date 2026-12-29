@@ -8,8 +8,8 @@
 - Source code and issue tracker: https://github.com/WrenchBrowser/wrenchbrowse
 - Releases and downloads: https://github.com/WrenchBrowser/wrenchbrowse/releases
 - Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.11.0.exe
-- Latest Linux AppImage (x86-64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.11.0-linux-x64.AppImage
-- Latest Linux tarball (x86-64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.11.0-linux-x64.tar.gz
+- Latest Linux tarball (x86-64, recommended): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.11.0-linux-x64.tar.gz
+- Optional Linux AppImage (x86-64, requires FUSE/libfuse2): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.11.0-linux-x64.AppImage
 - Gentoo overlay (www-client/wrenchbrowse-bin): https://github.com/WrenchBrowser/wrenchbrowse/tree/main/packaging/gentoo
 - Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.11.0.apk
 - Changelog: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/CHANGELOG.md
@@ -37,11 +37,11 @@ Desktop (Windows and Linux):
 
 Linux (x86-64):
 
-- Official AppImage (WrenchBrowse-1.11.0-linux-x64.AppImage) and tarball (WrenchBrowse-1.11.0-linux-x64.tar.gz) built on Ubuntu CI from the tagged source.
+- Official tarball (WrenchBrowse-1.11.0-linux-x64.tar.gz, recommended: extract and run ./wrenchbrowse) and optional AppImage (WrenchBrowse-1.11.0-linux-x64.AppImage, requires FUSE/libfuse2) built on Ubuntu CI from the tagged source.
 - Gentoo: a local Portage overlay in packaging/gentoo/ provides www-client/wrenchbrowse-bin (EAPI 8 binary ebuild). It installs the official tarball into /opt/wrenchbrowse, adds /usr/bin/wrenchbrowse, a desktop entry (wrenchbrowse.desktop), a 512x512 icon and a root-owned setuid chrome-sandbox helper.
 - Data folder on Linux: $XDG_CONFIG_HOME/WrenchBrowse, usually ~/.config/WrenchBrowse (same files as Windows). AppImage, tarball and Gentoo package share it.
 - Install on Gentoo: copy packaging/gentoo to /var/db/repos/wrenchbrowse, add a repos.conf entry and accept ~amd64 for www-client/wrenchbrowse-bin, then run emerge --ask www-client/wrenchbrowse-bin.
-- Do not run as root and do not disable the sandbox with --no-sandbox. If FUSE is missing, use the AppImage with --appimage-extract-and-run.
+- Do not run as root and do not disable the sandbox with --no-sandbox. Prefer the tarball; if FUSE is missing, the AppImage can silently do nothing when double-clicked, so run it with --appimage-extract-and-run or use the tarball instead.
 
 Android:
 
