@@ -11,8 +11,8 @@ android {
         applicationId = "com.wrenchbrowse.app"
         minSdk = 29
         targetSdk = 34
-        versionCode = 11000
-        versionName = "1.10.0"
+        versionCode = 11100
+        versionName = "1.11.0"
     }
 
     buildFeatures {
