@@ -29,7 +29,8 @@ test('site version, structured data and CSP stay in sync with the app version', 
   assert.ok(apks.length >= 2, 'expected static Android APK links on the landing page');
   assert.deepEqual([...new Set(apks)], [pkg.version], 'Android links must point at the current version');
   assert.ok(html.includes('WrenchBrowse-Android-' + pkg.version + '.apk'));
-  assert.match(html, /Android size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the Android APK size');
+  const androidSize = html.match(/Android size<\/dt><dd>(\d+) MB<\/dd>/);
+  assert.ok(androidSize && Number(androidSize[1]) > 0, 'download section must list the Android APK size');
   assert.ok(html.includes('File might be harmful'), 'site must explain the Chrome Android sideload warning');
   const androidButtons = [...html.matchAll(/<a class="([^"]+)"[^>]*data-android/g)].map((m) => m[1]);
   assert.ok(androidButtons.length >= 2, 'expected Android download buttons in hero and download section');
@@ -46,8 +47,10 @@ test('site version, structured data and CSP stay in sync with the app version', 
   assert.deepEqual([...new Set(tarballs)], [pkg.version], 'Linux tarball links must point at the current version');
   assert.ok(html.includes(`WrenchBrowse-${pkg.version}-linux-x64.AppImage`));
   assert.ok(html.includes(`WrenchBrowse-${pkg.version}-linux-x64.tar.gz`));
-  assert.match(html, /Linux AppImage size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the Linux AppImage size');
-  assert.match(html, /Linux tar\.gz size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the Linux tarball size');
+  const appImageSize = html.match(/Linux AppImage size<\/dt><dd>(\d+) MB<\/dd>/);
+  const tarSize = html.match(/Linux tar\.gz size<\/dt><dd>(\d+) MB<\/dd>/);
+  assert.ok(appImageSize && Number(appImageSize[1]) > 0, 'download section must list the Linux AppImage size');
+  assert.ok(tarSize && Number(tarSize[1]) > 0, 'download section must list the Linux tarball size');
   assert.ok(html.includes('www-client/wrenchbrowse-bin'), 'site must mention the Gentoo package');
   const linuxButtons = [...html.matchAll(/<a class="([^"]+)"[^>]*data-linux(?:\s|>)/g)].map((m) => m[1]);
   assert.ok(linuxButtons.length >= 2, 'expected static Linux AppImage buttons in hero and download section');
@@ -56,9 +59,7 @@ test('site version, structured data and CSP stay in sync with the app version', 
     'Linux AppImage buttons must use the same primary style as the Windows download button'
   );
   assert.ok([...html.matchAll(/data-linux-tar/g)].length >= 1, 'expected a Linux tarball download button');
-  // The displayed checksums must be full SHA-256 values. v1.11.0 assets are built by CI from the
-  // tag, so the real-hash (non-placeholder) checks are reinstated in the follow-up site commit
-  // once the release workflow publishes them.
+  // The displayed checksums must be real full SHA-256 values, not pre-release placeholders.
   const winSha = html.match(/id="shaText">([0-9a-f]{64})<\/code>/);
   const linuxSha = html.match(/id="linuxShaText">([0-9a-f]{64})<\/code>/);
   const linuxTarSha = html.match(/id="linuxTarShaText">([0-9a-f]{64})<\/code>/);
@@ -67,7 +68,16 @@ test('site version, structured data and CSP stay in sync with the app version', 
   assert.ok(linuxSha, 'site must display a full lowercase SHA-256 checksum for the Linux AppImage');
   assert.ok(linuxTarSha, 'site must display a full lowercase SHA-256 checksum for the Linux tarball');
   assert.ok(apkSha, 'site must display a full lowercase SHA-256 for the Android APK');
-  assert.match(html, /Windows size<\/dt><dd>\d+ MB<\/dd>/, 'download section must list the installer size');
+  for (const [label, match] of [
+    ['Windows installer', winSha],
+    ['Linux AppImage', linuxSha],
+    ['Linux tarball', linuxTarSha],
+    ['Android APK', apkSha],
+  ]) {
+    assert.ok(!/^0+$/.test(match[1]), `${label} SHA-256 must be a real checksum, not a placeholder`);
+  }
+  const winSize = html.match(/Windows size<\/dt><dd>(\d+) MB<\/dd>/);
+  assert.ok(winSize && Number(winSize[1]) > 0, 'download section must list the installer size');
 
   const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(ldMatch, 'expected a JSON-LD block in site/index.html');
@@ -156,7 +166,15 @@ test('Linux packaging config and Gentoo overlay match the current version', () =
   assert.match(fs.readFileSync(path.join(overlay, 'metadata', 'layout.conf'), 'utf8'), /^masters = gentoo$/m);
   assert.equal(fs.readFileSync(path.join(overlay, 'profiles', 'repo_name'), 'utf8').trim(), 'wrenchbrowse');
   assert.match(fs.readFileSync(path.join(overlay, 'README.md'), 'utf8'), /emerge --ask www-client\/wrenchbrowse-bin/);
-  assert.ok(fs.existsSync(path.join(pkgDir, 'Manifest')));
+  const manifest = fs.readFileSync(path.join(pkgDir, 'Manifest'), 'utf8').trim();
+  assert.match(
+    manifest,
+    new RegExp(
+      `^DIST WrenchBrowse-${pkg.version.replace(/\./g, '\\.')}-linux-x64\\.tar\\.gz \\d+ BLAKE2B [0-9a-f]{128} SHA512 [0-9a-f]{128}$`
+    ),
+    'Gentoo Manifest must pin the release tarball with size, BLAKE2B and SHA512'
+  );
+  assert.ok(!manifest.includes('0'.repeat(128)), 'Gentoo Manifest must contain real checksums, not placeholders');
 });
 
 test('owner credit is visible across the project', () => {
