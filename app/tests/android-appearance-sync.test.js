@@ -15,7 +15,7 @@ test('Android appearance resources are in sync with app/appearance.js', async ()
     'android/app/src/main/res/values/themes.xml',
   ]);
   for (const [rel, content] of Object.entries(generated)) {
-    const onDisk = fs.readFileSync(path.join(root, rel), 'utf8');
+    const onDisk = fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n');
     assert.equal(onDisk, content, `${rel} is stale; run: node scripts/sync-appearance.mjs`);
   }
 });
