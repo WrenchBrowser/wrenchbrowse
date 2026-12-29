@@ -8,8 +8,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -60,7 +62,7 @@ import java.util.Locale
  * runs private tabs in a separate `:private` process whose WebView data directory is isolated and
  * wiped when the session ends.
  */
-open class BrowserActivity : Activity() {
+open class BrowserActivity : ThemedActivity() {
     companion object {
         const val EXTRA_OPEN_URL = "com.wrenchbrowse.app.OPEN_URL"
         const val EXTRA_OPEN_SAVED = "com.wrenchbrowse.app.OPEN_SAVED"
@@ -141,6 +143,7 @@ open class BrowserActivity : Activity() {
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var readerScriptCache: String? = null
     private var privateReaderFont: Int? = null
+    private var appliedAppearance: Appearance? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -152,6 +155,8 @@ open class BrowserActivity : Activity() {
         suggestionsList.adapter = suggestionAdapter
         setupListeners()
         if (privateMode) applyPrivateStyling()
+        appliedAppearance = palette.appearance
+        applyChrome(palette)
         val savedId = intent.getLongExtra(EXTRA_OPEN_SAVED, -1L)
         if (savedId > 0 && !privateMode) {
             openSavedArticleTab(savedId)
@@ -164,11 +169,31 @@ open class BrowserActivity : Activity() {
     /** Distinct purple chrome + banner so a private tab can never be mistaken for a normal one. */
     private fun applyPrivateStyling() {
         findViewById<View>(R.id.privateBanner).visibility = View.VISIBLE
-        findViewById<View>(R.id.addressBarRow).setBackgroundColor(appColor(R.color.private_surface))
-        findViewById<View>(R.id.bottomBar).setBackgroundColor(appColor(R.color.private_surface))
-        progressBar.progressTintList = android.content.res.ColorStateList.valueOf(appColor(R.color.private_accent))
-        tabCount.background = ovalBg(appColor(R.color.private_accent))
         findViewById<View>(R.id.privateTabBtn).visibility = View.GONE
+    }
+
+    /**
+     * Restyles the browser chrome from the resolved palette. Tagged XML views are handled by
+     * AppearanceStyler; the pieces built in code (progress bar, tab badge, list divider, WebView
+     * backgrounds, private-mode overrides) are refreshed here so accent/theme changes apply live.
+     */
+    private fun applyChrome(p: Palette) {
+        AppearanceStyler.apply(rootView, p)
+        val accent = if (privateMode) p.privateAccentInt else p.accentInt
+        val barBg = if (privateMode) p.privateSurfaceInt else p.surfaceInt
+        findViewById<View>(R.id.addressBarRow).setBackgroundColor(barBg)
+        findViewById<View>(R.id.bottomBar).setBackgroundColor(barBg)
+        progressBar.progressTintList = ColorStateList.valueOf(accent)
+        progressBar.progressBackgroundTintList = ColorStateList.valueOf(p.surface2Int)
+        tabCount.background = when {
+            privateMode -> ovalBg(p.privateAccentInt)
+            else -> ovalBg(p.accentInt)
+        }
+        tabCount.setTextColor(if (privateMode) ColorMath.argb(ColorMath.contrastInk(p.privateAccent)) else p.accentInkInt)
+        suggestionsList.divider = ColorDrawable(p.lineInt)
+        suggestionsList.setBackgroundColor(p.surfaceInt)
+        for (tab in tabs) tab.webView.setBackgroundColor(p.bgInt)
+        if (switcherOpen) rebuildTabSwitcher()
     }
 
     private fun bindViews() {
@@ -274,7 +299,12 @@ open class BrowserActivity : Activity() {
         tab.url = BrowserUtils.NEW_TAB_URL
         tab.title = getString(R.string.new_tab)
         tab.webView.settings.textZoom = 100
-        val html = HomePage.build(this, prefs.engine(), if (privateMode) emptyList() else store.bookmarks(), privateMode)
+        val html = HomePage.build(
+            prefs.engine(),
+            if (privateMode) emptyList() else store.bookmarks(),
+            privateMode,
+            palette.appearance,
+        )
         tab.webView.loadDataWithBaseURL(BrowserUtils.NEW_TAB_URL, html, "text/html", "utf-8", null)
     }
 
@@ -425,6 +455,8 @@ open class BrowserActivity : Activity() {
                 privateMode = privateMode,
                 saved = saved,
                 fontSize = readerFont(),
+                theme = palette.appearance.theme,
+                accent = palette.appearance.accent,
             ),
         )
         tab.webView.settings.textZoom = 100
@@ -729,7 +761,7 @@ open class BrowserActivity : Activity() {
         if (!BrowserUtils.isWebUrl(extra)) return false
         val title = if (type == WebView.HitTestResult.SRC_ANCHOR_TYPE) "Link" else "Image"
         val items = arrayOf("Open in new tab", "Copy link", "Share link")
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(dialogContext())
             .setTitle(title)
             .setItems(items) { _, which ->
                 when (which) {
@@ -859,7 +891,7 @@ open class BrowserActivity : Activity() {
         addressFocused = false
         addressBar.clearFocus()
         hideKeyboard(addressBar)
-        val popup = PopupMenu(this, findViewById(R.id.menuBtn))
+        val popup = PopupMenu(dialogContext(), findViewById(R.id.menuBtn))
         val m = popup.menu
         var order = 0
         fun add(id: Int, title: String) {
@@ -996,7 +1028,7 @@ open class BrowserActivity : Activity() {
         container.addView(info)
         container.addView(row)
         update()
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(dialogContext())
             .setTitle("Per-site zoom")
             .setView(container)
             .setNegativeButton("Done", null)
@@ -1029,6 +1061,7 @@ open class BrowserActivity : Activity() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+        AppearanceManager.applySystemBars(this, palette)
         try {
             callback?.onCustomViewHidden()
         } catch (_: Exception) {
@@ -1212,7 +1245,7 @@ open class BrowserActivity : Activity() {
                 result.cancel()
                 return true
             }
-            AlertDialog.Builder(this@BrowserActivity)
+            AlertDialog.Builder(dialogContext())
                 .setTitle(R.string.dialog_page_says)
                 .setMessage(message)
                 .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm() }
@@ -1226,7 +1259,7 @@ open class BrowserActivity : Activity() {
                 result.cancel()
                 return true
             }
-            AlertDialog.Builder(this@BrowserActivity)
+            AlertDialog.Builder(dialogContext())
                 .setTitle(R.string.dialog_page_says)
                 .setMessage(message)
                 .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm() }
@@ -1251,7 +1284,7 @@ open class BrowserActivity : Activity() {
                 setPadding(dp(22), dp(6), dp(22), 0)
                 addView(input, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
-            AlertDialog.Builder(this@BrowserActivity)
+            AlertDialog.Builder(dialogContext())
                 .setTitle(R.string.dialog_page_says)
                 .setMessage(message)
                 .setView(wrap)
@@ -1292,11 +1325,29 @@ open class BrowserActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Pick up appearance changes made in Settings while this activity stayed alive (tabs are
+        // kept; chrome, home pages and reader pages are restyled in place instead of recreating).
+        AppearanceManager.refresh(this)
+        val fresh = AppearanceManager.palette()
+        val previous = appliedAppearance
+        val appearanceChanged = previous != null && previous != fresh.appearance
+        if (previous == null || appearanceChanged) {
+            setPalette(fresh)
+            appliedAppearance = fresh.appearance
+            AppearanceManager.applySystemBars(this, fresh)
+            applyChrome(fresh)
+            if (appearanceChanged) {
+                for (tab in tabs) {
+                    if (tab.isReader) renderReader(tab, keepScroll = true)
+                    else if (tab.isHome) loadHome(tab)
+                }
+            }
+        }
         active?.webView?.onResume()
         if (!firstResume) {
             val tab = active
             if (tab != null) {
-                if (tab.isHome) loadHome(tab) else applyZoom(tab)
+                if (tab.isHome && !appearanceChanged) loadHome(tab) else applyZoom(tab)
                 updateToolbar()
             }
         }

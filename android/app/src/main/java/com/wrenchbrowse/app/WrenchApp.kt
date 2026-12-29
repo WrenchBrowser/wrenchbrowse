@@ -22,6 +22,11 @@ class WrenchApp : Application() {
             } catch (_: Exception) {
             }
         }
+        // Load the local appearance palette before any activity or view is created.
+        try {
+            AppearanceManager.refresh(this)
+        } catch (_: Exception) {
+        }
         // Load the bundled blocklist on a background thread so the first page is not delayed.
         Thread { Blocklist.load(this) }.start()
     }

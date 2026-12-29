@@ -24,7 +24,7 @@ import java.util.Locale
  * The Support WrenchBrowse screen. It is the launcher activity, so it opens on every launch and
  * renders entirely from bundled resources: zero network requests, no QR library, no analytics.
  */
-class SupportActivity : Activity() {
+class SupportActivity : ThemedActivity() {
     private data class Coin(val id: String, val name: String, val ticker: String, val network: String, val uri: String, val address: String)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,7 +37,7 @@ class SupportActivity : Activity() {
         val styled = SpannableString(title)
         val accentStart = title.indexOf("and always")
         if (accentStart >= 0) {
-            styled.setSpan(ForegroundColorSpan(getColor(R.color.accent_soft)), accentStart, title.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            styled.setSpan(ForegroundColorSpan(appColor(R.color.accent_soft)), accentStart, title.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         findViewById<TextView>(R.id.supportTitle).text = styled
 
@@ -105,13 +105,22 @@ class SupportActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val (sym, symColor) = when (c.id) {
-            "btc" -> "₿" to appColor(R.color.gold)
-            "ltc" -> "Ł" to appColor(R.color.silver)
-            "eth" -> "Ξ" to appColor(R.color.lavender)
-            else -> c.ticker.take(1) to appColor(R.color.accent_soft)
+        val palette = AppearanceManager.palette()
+        // Coin marks keep their well-known brand colours in every theme; the ink is contrast-safe.
+        val symHex = when (c.id) {
+            "btc" -> "#e8a33d"
+            "ltc" -> "#c5cedd"
+            "eth" -> "#b9aef5"
+            else -> palette.accentSoft
         }
-        val symView = label(sym, 19f, appColor(R.color.icon_ink), bold = true).apply {
+        val sym = when (c.id) {
+            "btc" -> "₿"
+            "ltc" -> "Ł"
+            "eth" -> "Ξ"
+            else -> c.ticker.take(1)
+        }
+        val symColor = ColorMath.argb(symHex)
+        val symView = label(sym, 19f, ColorMath.argb(ColorMath.contrastInk(symHex)), bold = true).apply {
             gravity = Gravity.CENTER
             background = ovalBg(symColor)
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
@@ -123,7 +132,7 @@ class SupportActivity : Activity() {
         meta.addView(label(c.name, 15.5f, appColor(R.color.text), bold = true))
         meta.addView(label(c.network.ifBlank { "${c.name} network" }, 12f, appColor(R.color.muted)))
         val ticker = label(c.ticker, 11.5f, appColor(R.color.accent_soft), bold = true).apply {
-            background = roundedBg(0x1F8B5CF6, 999, 0x4D8B5CF6, 1)
+            background = roundedBg(palette.accentPillBgInt, 999, palette.accentPillBorderInt, 1)
             setPadding(dp(9), dp(3), dp(9), dp(3))
         }
         head.addView(symView)
@@ -138,7 +147,7 @@ class SupportActivity : Activity() {
                 topMargin = dp(13)
             }
         }
-        val addr = label(c.address, 12.5f, Color.parseColor("#DDD7F5")).apply {
+        val addr = label(c.address, 12.5f, appColor(R.color.text)).apply {
             typeface = Typeface.MONOSPACE
             setTextIsSelectable(true)
             background = roundedBg(appColor(R.color.bg), 10, appColor(R.color.line), 1)

@@ -15,7 +15,12 @@ import android.widget.TextView
 
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
-fun Context.appColor(id: Int): Int = getColor(id)
+fun Context.appColor(id: Int): Int = AppearanceManager.color(this, id)
+
+fun Context.primaryBg(): GradientDrawable = GradientDrawable(
+    GradientDrawable.Orientation.LEFT_RIGHT,
+    intArrayOf(appColor(R.color.accent_gradient_start), appColor(R.color.accent)),
+).apply { cornerRadius = dp(12).toFloat() }
 
 fun Context.roundedBg(fill: Int, radiusDp: Int, stroke: Int? = null, strokeDp: Int = 1): GradientDrawable {
     val g = GradientDrawable()

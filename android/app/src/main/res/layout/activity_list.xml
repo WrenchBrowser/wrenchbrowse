@@ -2,17 +2,19 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
-    android:orientation="vertical">
+    android:background="?attr/wbBg"
+    android:orientation="vertical"
+    android:tag="bg_bg">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="@color/surface"
+        android:background="?attr/wbSurface"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="4dp"
-        android:paddingEnd="8dp">
+        android:paddingEnd="8dp"
+        android:tag="bg_surface">
 
         <ImageButton
             android:id="@+id/backBtn"
@@ -22,7 +24,8 @@
             android:contentDescription="@string/back"
             android:scaleType="centerInside"
             android:src="@drawable/ic_arrow_back"
-            android:tint="@color/text" />
+            android:tag="tint_text"
+            android:tint="?attr/wbText" />
 
         <TextView
             android:id="@+id/titleView"
@@ -32,7 +35,8 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/text"
+            android:tag="fg_text"
+            android:textColor="?attr/wbText"
             android:textSize="19sp"
             android:textStyle="bold" />
 
@@ -44,7 +48,8 @@
             android:clickable="true"
             android:focusable="true"
             android:padding="10dp"
-            android:textColor="@color/accent_soft"
+            android:tag="fg_accent_soft"
+            android:textColor="?attr/wbAccentSoft"
             android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -64,8 +69,9 @@
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
         android:singleLine="true"
-        android:textColor="@color/text"
-        android:textColorHint="@color/muted"
+        android:tag="bg_field|fg_text|hint_muted"
+        android:textColor="?attr/wbText"
+        android:textColorHint="?attr/wbMuted"
         android:textSize="14sp" />
 
     <FrameLayout
@@ -78,7 +84,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:divider="@color/line"
+            android:divider="?attr/wbLine"
             android:dividerHeight="1dp"
             android:paddingTop="4dp"
             android:paddingBottom="12dp" />
@@ -90,7 +96,8 @@
             android:gravity="center"
             android:lineSpacingExtra="3dp"
             android:padding="28dp"
-            android:textColor="@color/muted"
+            android:tag="fg_muted"
+            android:textColor="?attr/wbMuted"
             android:textSize="14sp" />
     </FrameLayout>
 </LinearLayout>

@@ -8,7 +8,7 @@ import android.widget.ImageButton
 import android.widget.TextView
 
 /** About & help: version, credit, source links. No network requests are made by this screen. */
-class AboutActivity : Activity() {
+class AboutActivity : ThemedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_about)

@@ -23,6 +23,49 @@ class Prefs(context: Context) {
         get() = Reader.clampFont(sp.getInt("readerFont", Reader.DEFAULT_FONT))
         set(value) { sp.edit().putInt("readerFont", Reader.clampFont(value)).apply() }
 
+    // ---- Appearance (local only; mirrors desktop Settings -> Appearance) ----
+
+    var ntClock: Boolean
+        get() = sp.getBoolean("ntClock", true)
+        set(value) { sp.edit().putBoolean("ntClock", value).apply() }
+
+    var ntLinks: Boolean
+        get() = sp.getBoolean("ntLinks", true)
+        set(value) { sp.edit().putBoolean("ntLinks", value).apply() }
+
+    var reduceMotion: Boolean
+        get() = sp.getBoolean("reduceMotion", false)
+        set(value) { sp.edit().putBoolean("reduceMotion", value).apply() }
+
+    fun appearance(): Appearance = Appearance.normalize(
+        sp.getString("appearanceTheme", null),
+        sp.getString("appearanceAccent", null),
+        if (sp.contains("ntClock")) sp.getBoolean("ntClock", true) else null,
+        if (sp.contains("ntLinks")) sp.getBoolean("ntLinks", true) else null,
+        if (sp.contains("reduceMotion")) sp.getBoolean("reduceMotion", false) else null,
+    )
+
+    fun setAppearance(a: Appearance) {
+        val n = Appearance.normalize(a.theme, a.accent, a.ntClock, a.ntLinks, a.reduceMotion)
+        sp.edit()
+            .putString("appearanceTheme", n.theme)
+            .putString("appearanceAccent", n.accent)
+            .putBoolean("ntClock", n.ntClock)
+            .putBoolean("ntLinks", n.ntLinks)
+            .putBoolean("reduceMotion", n.reduceMotion)
+            .apply()
+    }
+
+    fun resetAppearance() {
+        sp.edit()
+            .remove("appearanceTheme")
+            .remove("appearanceAccent")
+            .remove("ntClock")
+            .remove("ntLinks")
+            .remove("reduceMotion")
+            .apply()
+    }
+
     fun engine(): SearchEngine = BrowserUtils.engineFor(engineId, customEngine)
 
     fun setEngine(id: String, custom: String = customEngine) {

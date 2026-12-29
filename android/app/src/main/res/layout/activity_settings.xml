@@ -2,17 +2,19 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
-    android:orientation="vertical">
+    android:background="?attr/wbBg"
+    android:orientation="vertical"
+    android:tag="bg_bg">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="@color/surface"
+        android:background="?attr/wbSurface"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="4dp"
-        android:paddingEnd="8dp">
+        android:paddingEnd="8dp"
+        android:tag="bg_surface">
 
         <ImageButton
             android:id="@+id/backBtn"
@@ -22,20 +24,23 @@
             android:contentDescription="@string/back"
             android:scaleType="centerInside"
             android:src="@drawable/ic_arrow_back"
-            android:tint="@color/text" />
+            android:tag="tint_text"
+            android:tint="?attr/wbText" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
+            android:tag="fg_text"
             android:text="@string/settings"
-            android:textColor="@color/text"
+            android:textColor="?attr/wbText"
             android:textSize="19sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <ScrollView
+        android:id="@+id/settingsScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -53,8 +58,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:paddingBottom="10dp"
+                android:tag="fg_accent_soft"
                 android:text="Privacy"
-                android:textColor="@color/accent_soft"
+                android:textColor="?attr/wbAccentSoft"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -67,7 +73,8 @@
                 android:paddingStart="16dp"
                 android:paddingTop="6dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="6dp">
+                android:paddingBottom="6dp"
+                android:tag="bg_card">
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -80,23 +87,26 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:tag="fg_text"
                         android:text="Block ads &amp; trackers"
-                        android:textColor="@color/text"
+                        android:textColor="?attr/wbText"
                         android:textSize="15sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:tag="fg_muted"
                         android:text="Bundled StevenBlack host list (91,974 domains). No downloads."
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/wbMuted"
                         android:textSize="12sp" />
                 </LinearLayout>
 
                 <Switch
                     android:id="@+id/adblockSwitch"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
+                    android:layout_height="wrap_content"
+                    android:tag="switch_accent" />
             </LinearLayout>
 
             <LinearLayout
@@ -105,13 +115,15 @@
                 android:layout_marginTop="10dp"
                 android:background="@drawable/bg_card"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="16dp"
+                android:tag="bg_card">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:tag="fg_text"
                     android:text="Search engine"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/wbText"
                     android:textSize="15sp" />
 
                 <TextView
@@ -119,7 +131,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="@color/muted"
+                    android:tag="fg_muted"
+                    android:textColor="?attr/wbMuted"
                     android:textSize="13sp" />
 
                 <LinearLayout
@@ -142,8 +155,9 @@
                         android:paddingStart="10dp"
                         android:paddingEnd="10dp"
                         android:singleLine="true"
-                        android:textColor="@color/text"
-                        android:textColorHint="@color/muted"
+                        android:tag="bg_field|fg_text|hint_muted"
+                        android:textColor="?attr/wbText"
+                        android:textColorHint="?attr/wbMuted"
                         android:textSize="13sp" />
 
                     <TextView
@@ -157,8 +171,9 @@
                         android:gravity="center"
                         android:paddingStart="14dp"
                         android:paddingEnd="14dp"
+                        android:tag="bg_ghost|fg_text"
                         android:text="Use"
-                        android:textColor="@color/text"
+                        android:textColor="?attr/wbText"
                         android:textSize="13sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -169,8 +184,199 @@
                 android:layout_height="wrap_content"
                 android:paddingTop="22dp"
                 android:paddingBottom="10dp"
+                android:tag="fg_accent_soft"
+                android:text="Appearance"
+                android:textColor="?attr/wbAccentSoft"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:tag="bg_card">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:tag="fg_text"
+                    android:text="Theme"
+                    android:textColor="?attr/wbText"
+                    android:textSize="15sp" />
+
+                <LinearLayout
+                    android:id="@+id/themeOptions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:tag="fg_text"
+                    android:text="Accent color"
+                    android:textColor="?attr/wbText"
+                    android:textSize="15sp" />
+
+                <LinearLayout
+                    android:id="@+id/accentOptions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/customAccentInput"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_field"
+                        android:hint="#8b5cf6"
+                        android:imeOptions="actionDone"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:maxLength="7"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:singleLine="true"
+                        android:tag="bg_field|fg_text|hint_muted"
+                        android:textColor="?attr/wbText"
+                        android:textColorHint="?attr/wbMuted"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/customAccentApply"
+                        android:layout_width="wrap_content"
+                        android:layout_height="42dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_button_ghost"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:tag="bg_ghost|fg_text"
+                        android:text="Use"
+                        android:textColor="?attr/wbText"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:tag="fg_text"
+                        android:text="Show clock on new tab"
+                        android:textColor="?attr/wbText"
+                        android:textSize="14sp" />
+
+                    <Switch
+                        android:id="@+id/ntClockSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="switch_accent" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:tag="fg_text"
+                        android:text="Show quick links on new tab"
+                        android:textColor="?attr/wbText"
+                        android:textSize="14sp" />
+
+                    <Switch
+                        android:id="@+id/ntLinksSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="switch_accent" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:tag="fg_text"
+                        android:text="Reduce motion"
+                        android:textColor="?attr/wbText"
+                        android:textSize="14sp" />
+
+                    <Switch
+                        android:id="@+id/reduceMotionSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="switch_accent" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/resetAppearanceBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_button_ghost"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:tag="bg_ghost|fg_text"
+                    android:text="Reset appearance"
+                    android:textColor="?attr/wbText"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingExtra="2dp"
+                    android:tag="fg_muted"
+                    android:text="Appearance is stored only on this device. No accounts, no cloud sync, no downloads."
+                    android:textColor="?attr/wbMuted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="22dp"
+                android:paddingBottom="10dp"
+                android:tag="fg_accent_soft"
                 android:text="Browsing data on this device"
-                android:textColor="@color/accent_soft"
+                android:textColor="?attr/wbAccentSoft"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -184,8 +390,9 @@
                 android:gravity="center_vertical"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
+                android:tag="bg_card|fg_text"
                 android:text="Clear history"
-                android:textColor="@color/text"
+                android:textColor="?attr/wbText"
                 android:textSize="15sp" />
 
             <TextView
@@ -199,8 +406,9 @@
                 android:gravity="center_vertical"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
+                android:tag="bg_card|fg_text"
                 android:text="Clear cookies &amp; site data"
-                android:textColor="@color/text"
+                android:textColor="?attr/wbText"
                 android:textSize="15sp" />
 
             <TextView
@@ -214,8 +422,9 @@
                 android:gravity="center_vertical"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
+                android:tag="bg_card|fg_text"
                 android:text="Clear everything (history, cookies, cache, zoom)"
-                android:textColor="@color/text"
+                android:textColor="?attr/wbText"
                 android:textSize="15sp" />
 
             <TextView
@@ -229,8 +438,9 @@
                 android:gravity="center_vertical"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
+                android:tag="bg_card|fg_text"
                 android:text="Reset per-site zoom"
-                android:textColor="@color/text"
+                android:textColor="?attr/wbText"
                 android:textSize="15sp" />
 
             <TextView
@@ -238,8 +448,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:lineSpacingExtra="3dp"
+                android:tag="fg_muted"
                 android:text="Everything stays on this device. WrenchBrowse has no accounts, no analytics and no telemetry. Clearing data here doesn't touch other browsers."
-                android:textColor="@color/muted"
+                android:textColor="?attr/wbMuted"
                 android:textSize="12sp" />
         </LinearLayout>
     </ScrollView>

@@ -14,7 +14,7 @@ import android.widget.ListView
 import android.widget.TextView
 
 /** Local browsing history. Stored in the app's private database; never uploaded. */
-class HistoryActivity : Activity() {
+class HistoryActivity : ThemedActivity() {
     private data class Row(val entry: HistoryEntry, val section: String)
 
     private lateinit var store: SiteStore

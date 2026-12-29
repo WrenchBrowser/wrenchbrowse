@@ -5,17 +5,50 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.11.0] - 2026-12-29
+
+The "make it yours" release — appearance customization lands on Windows, Linux and Android.
 
 ### Added
 
-- **Settings → Appearance customization** on desktop (Windows and Linux): five built-in themes
-  (Wrench Dark, Midnight Blue, Forest, Ember and Daylight), nine accent color presets plus a custom
-  color picker, a toggle for the bookmarks bar, and new tab options for the clock, quick links and
-  reduced motion. Everything applies immediately across the toolbar, side panel, new tab page and
-  address-bar suggestions, is stored only in the local `settings.json`, and makes no network
-  requests. Powered by a shared pure module, `app/appearance.js`, with unit tests and end-to-end
-  smoke coverage.
+- **Settings → Appearance on desktop (Windows and Linux):** five built-in themes (Wrench Dark,
+  Midnight Blue, Forest, Ember and Daylight), nine accent color presets plus a custom color
+  picker, a toggle for the bookmarks bar, and new tab options for the clock, quick links and
+  reduced motion. Everything applies immediately across the toolbar, side panel, new tab page,
+  Reader view, error page and address-bar suggestions, is stored only in the local `settings.json`,
+  and makes no network requests. Powered by a shared pure module, `app/appearance.js`, with unit
+  tests and end-to-end smoke coverage.
+- **Settings → Appearance on Android:** the same five themes, nine accent presets and custom
+  `#RRGGBB` color, plus toggles for the new tab clock, quick links and reduced motion. Values are
+  stored only in the app's private SharedPreferences; there is no bookmarks bar on Android.
+  Theme and accent changes restyle the browser live on return from Settings without closing tabs
+  or losing pages, and also apply to dialogs, menus, the new tab page, offline Reader view and the
+  Support, History, Bookmarks, Saved articles and About screens. A "Reset appearance" button
+  restores the defaults.
+- **One source of truth for themes:** `scripts/sync-appearance.mjs` generates Android's
+  `attrs.xml`, per-theme styles in `themes.xml` and `AppearanceData.kt` from `app/appearance.js`.
+  A desktop test fails if the generated files drift; a JVM unit test checks the Kotlin palette
+  math matches the desktop values.
+- Appearance section in the README, `CHANGELOG.md`, `site/llms.txt` and the website.
+
+### Changed
+
+- Version bumped to **1.11.0** (`app/package.json`, `app/package-lock.json`, Android
+  `versionName`/`versionCode` 11100, artifacts `WrenchBrowse-Setup-1.11.0.exe`,
+  `WrenchBrowse-1.11.0-linux-x64.AppImage`, `WrenchBrowse-1.11.0-linux-x64.tar.gz` and
+  `WrenchBrowse-Android-1.11.0.apk`).
+- Android layouts, drawables and programmatic views take their colors from the resolved palette
+  instead of hard-coded purple values; the Support coin badges keep their brand colors with
+  contrast-safe ink, and the green/offline text adapts to light themes.
+- Android Reader view is fully themed (light and dark) and follows the selected accent.
+
+### Kept
+
+- WrenchBrowse is created and maintained by **slightlycrazyforyou on Discord (Owner)**.
+- No telemetry, analytics, trackers, ads, accounts or cloud sync; appearance settings never leave
+  the device and need no network. The Support screen still opens on every launch with zero
+  network requests, and Android still requests only `INTERNET`.
+- Existing settings, bookmarks, history, saved articles, tabs and passwords are untouched.
 
 ## [1.10.0] - 2026-12-28
 

@@ -18,7 +18,7 @@ import android.widget.ListView
 import android.widget.TextView
 
 /** Local bookmarks. Stored in the app's private database; never uploaded. */
-class BookmarksActivity : Activity() {
+class BookmarksActivity : ThemedActivity() {
     private lateinit var store: SiteStore
     private lateinit var listView: ListView
     private lateinit var emptyView: TextView

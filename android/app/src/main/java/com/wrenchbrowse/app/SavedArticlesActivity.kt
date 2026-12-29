@@ -23,7 +23,7 @@ import java.text.DateFormat
 import java.util.Date
 
 /** Offline saved articles. Stored in the app's private database; never uploaded or shown in private tabs. */
-class SavedArticlesActivity : Activity() {
+class SavedArticlesActivity : ThemedActivity() {
     private lateinit var store: SiteStore
     private lateinit var listView: ListView
     private lateinit var emptyView: TextView

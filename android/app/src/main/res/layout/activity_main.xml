@@ -3,7 +3,8 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg">
+    android:background="?attr/wbBg"
+    android:tag="bg_bg">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,14 +16,15 @@
             android:id="@+id/privateBanner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/private_bar"
+            android:background="?attr/wbPrivateBar"
             android:gravity="center_vertical"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:paddingTop="7dp"
             android:paddingBottom="7dp"
+            android:tag="bg_private_bar|fg_private_text"
             android:text="@string/private_banner"
-            android:textColor="@color/private_text"
+            android:textColor="?attr/wbPrivateText"
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -32,11 +34,12 @@
             android:id="@+id/addressBarRow"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:background="@color/surface"
+            android:background="?attr/wbSurface"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="8dp"
-            android:paddingEnd="4dp">
+            android:paddingEnd="4dp"
+            android:tag="bg_surface">
 
             <EditText
                 android:id="@+id/addressBar"
@@ -53,8 +56,9 @@
                 android:paddingEnd="16dp"
                 android:selectAllOnFocus="false"
                 android:singleLine="true"
-                android:textColor="@color/text"
-                android:textColorHint="@color/muted"
+                android:tag="bg_address|fg_text|hint_muted"
+                android:textColor="?attr/wbText"
+                android:textColorHint="?attr/wbMuted"
                 android:textSize="15sp" />
 
             <ImageButton
@@ -65,7 +69,8 @@
                 android:contentDescription="@string/reload"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_refresh"
-                android:tint="@color/text" />
+                android:tag="tint_text"
+                android:tint="?attr/wbText" />
         </LinearLayout>
 
         <ProgressBar
@@ -75,8 +80,8 @@
             android:layout_height="2dp"
             android:max="100"
             android:progress="0"
-            android:progressBackgroundTint="@color/surface2"
-            android:progressTint="@color/accent"
+            android:progressBackgroundTint="?attr/wbSurface2"
+            android:progressTint="?attr/wbAccent"
             android:visibility="gone" />
 
         <!-- Find in page -->
@@ -84,11 +89,12 @@
             android:id="@+id/findBar"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="@color/surface"
+            android:background="?attr/wbSurface"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="6dp"
             android:paddingEnd="2dp"
+            android:tag="bg_surface"
             android:visibility="gone">
 
             <EditText
@@ -105,8 +111,9 @@
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
                 android:singleLine="true"
-                android:textColor="@color/text"
-                android:textColorHint="@color/muted"
+                android:tag="bg_field|fg_text|hint_muted"
+                android:textColor="?attr/wbText"
+                android:textColorHint="?attr/wbMuted"
                 android:textSize="14sp" />
 
             <TextView
@@ -116,8 +123,9 @@
                 android:layout_marginStart="6dp"
                 android:gravity="center"
                 android:minWidth="40dp"
+                android:tag="fg_muted"
                 android:text="0/0"
-                android:textColor="@color/muted"
+                android:textColor="?attr/wbMuted"
                 android:textSize="12sp" />
 
             <ImageButton
@@ -128,7 +136,8 @@
                 android:contentDescription="@string/find_prev"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_chevron_up"
-                android:tint="@color/text" />
+                android:tag="tint_text"
+                android:tint="?attr/wbText" />
 
             <ImageButton
                 android:id="@+id/findNext"
@@ -138,7 +147,8 @@
                 android:contentDescription="@string/find_next"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_chevron_down"
-                android:tint="@color/text" />
+                android:tag="tint_text"
+                android:tint="?attr/wbText" />
 
             <ImageButton
                 android:id="@+id/findClose"
@@ -148,7 +158,8 @@
                 android:contentDescription="@string/find_close"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_close"
-                android:tint="@color/text" />
+                android:tag="tint_text"
+                android:tint="?attr/wbText" />
         </LinearLayout>
 
         <!-- Web content + local suggestion overlay -->
@@ -157,15 +168,17 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="@color/bg">
+            android:background="?attr/wbBg"
+            android:tag="bg_bg">
 
             <ListView
                 android:id="@+id/suggestionsList"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@color/surface"
-                android:divider="@color/line"
+                android:background="?attr/wbSurface"
+                android:divider="?attr/wbLine"
                 android:dividerHeight="1dp"
+                android:tag="bg_surface"
                 android:visibility="gone" />
         </FrameLayout>
 
@@ -174,9 +187,10 @@
             android:id="@+id/bottomBar"
             android:layout_width="match_parent"
             android:layout_height="52dp"
-            android:background="@color/surface"
+            android:background="?attr/wbSurface"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:tag="bg_surface">
 
             <ImageButton
                 android:id="@+id/backBtn"
@@ -188,6 +202,7 @@
                 android:padding="12dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_arrow_back"
+                android:tag="tint_control"
                 android:tint="@color/tint_control" />
 
             <ImageButton
@@ -200,6 +215,7 @@
                 android:padding="12dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_arrow_forward"
+                android:tag="tint_control"
                 android:tint="@color/tint_control" />
 
             <ImageButton
@@ -212,7 +228,8 @@
                 android:padding="12dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_home"
-                android:tint="@color/text" />
+                android:tag="tint_text"
+                android:tint="?attr/wbText" />
 
             <LinearLayout
                 android:id="@+id/tabBtn"
@@ -235,7 +252,8 @@
                     android:focusable="false"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_tabs"
-                    android:tint="@color/text" />
+                    android:tag="tint_text"
+                    android:tint="?attr/wbText" />
 
                 <TextView
                     android:id="@+id/tabCount"
@@ -244,8 +262,9 @@
                     android:layout_marginStart="4dp"
                     android:background="@drawable/bg_badge"
                     android:gravity="center"
+                    android:tag="bg_badge|fg_ink"
                     android:text="1"
-                    android:textColor="@color/icon_ink"
+                    android:textColor="?attr/wbIconInk"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -260,7 +279,8 @@
                 android:padding="12dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_more_vert"
-                android:tint="@color/text" />
+                android:tag="tint_text"
+                android:tint="?attr/wbText" />
         </LinearLayout>
     </LinearLayout>
 
@@ -269,28 +289,31 @@
         android:id="@+id/tabSwitcher"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/bg"
+        android:background="?attr/wbBg"
         android:clickable="true"
         android:focusable="true"
         android:orientation="vertical"
+        android:tag="bg_bg"
         android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:background="@color/surface"
+            android:background="?attr/wbSurface"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="18dp"
-            android:paddingEnd="10dp">
+            android:paddingEnd="10dp"
+            android:tag="bg_surface">
 
             <TextView
                 android:id="@+id/tabSwitcherTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:tag="fg_text"
                 android:text="@string/tabs"
-                android:textColor="@color/text"
+                android:textColor="?attr/wbText"
                 android:textSize="19sp"
                 android:textStyle="bold" />
 
@@ -302,8 +325,9 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:padding="10dp"
+                android:tag="fg_accent_soft"
                 android:text="Done"
-                android:textColor="@color/accent_soft"
+                android:textColor="?attr/wbAccentSoft"
                 android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -330,8 +354,9 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
+                    android:tag="bg_primary|fg_ink"
                     android:text="+ New tab"
-                    android:textColor="@color/icon_ink"
+                    android:textColor="?attr/wbIconInk"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -345,8 +370,9 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
+                    android:tag="bg_ghost|fg_text"
                     android:text="↺ Reopen closed"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/wbText"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -360,8 +386,9 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
+                android:tag="bg_private|fg_private_text"
                 android:text="🕶 New private tab"
-                android:textColor="@color/private_text"
+                android:textColor="?attr/wbPrivateText"
                 android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>

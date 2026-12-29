@@ -128,6 +128,8 @@ object Reader {
         val privateMode: Boolean,
         val saved: Boolean,
         val fontSize: Int = DEFAULT_FONT,
+        val theme: String = Appearance.DEFAULTS.theme,
+        val accent: String = Appearance.DEFAULTS.accent,
     )
 
     /**
@@ -136,6 +138,7 @@ object Reader {
      */
     fun renderHtml(article: ReaderArticle, opts: RenderOptions): String {
         val size = clampFont(opts.fontSize)
+        val p = Palette(Appearance.normalize(opts.theme, opts.accent, null, null, null))
         val title = escapeHtml(article.title.ifBlank { "Reader" })
 
         val meta = StringBuilder()
@@ -196,31 +199,31 @@ object Reader {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; form-action 'none'; base-uri 'none'">
 <title>$title — WrenchBrowse Reader</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: ${p.scheme}; --bg:${p.startBg}; --surface:${p.startSurface}; --surface2:${p.startSurface2}; --line:${p.startLine}; --text:${p.text}; --muted:${p.startMuted}; --accent:${p.accent}; --soft:${p.accentSoft}; --accent-ink:${p.accentInk}; --accent-border:${p.accentBorder}; --bar-bg:${p.readerBarBg}; --quote:${p.quoteColor}; --pre:${p.preColor}; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: #13131a; color: #ece9f6; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
   body { font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
-  .bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 10px; background: rgba(28, 28, 38, .97); border-bottom: 1px solid #2c2c3d; }
+  .bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 10px; background: var(--bar-bg); border-bottom: 1px solid var(--line); }
   .bar .spacer { flex: 1; }
-  .btn { display: inline-block; padding: 5px 10px; border: 1px solid #2c2c3d; border-radius: 8px; background: #242433; color: #ece9f6; text-decoration: none; font-size: 13px; font-weight: 600; line-height: 1.4; }
+  .btn { display: inline-block; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface2); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; line-height: 1.4; }
   .btn:active { opacity: .75; }
-  .btn.primary { background: #5b46a8; border-color: #8b5cf6; color: #fff; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .btn.small { padding: 5px 9px; }
-  .pill { color: #c4b5fd; font-size: 12px; font-weight: 600; padding: 4px 8px; border: 1px solid #3a3157; border-radius: 999px; }
-  .note { color: #b794ff; font-size: 12px; font-weight: 600; }
+  .pill { color: var(--soft); font-size: 12px; font-weight: 600; padding: 4px 8px; border: 1px solid var(--accent-border); border-radius: 999px; }
+  .note { color: var(--soft); font-size: 12px; font-weight: 600; }
   .page { max-width: 700px; margin: 0 auto; padding: 22px 18px 64px; }
   h1 { margin: 0 0 10px; font: 700 27px/1.24 Georgia, "Noto Serif", "Droid Serif", serif; letter-spacing: -.01em; overflow-wrap: break-word; }
-  .meta { color: #9895b0; font-size: 12.5px; margin-bottom: 20px; overflow-wrap: break-word; }
+  .meta { color: var(--muted); font-size: 12.5px; margin-bottom: 20px; overflow-wrap: break-word; }
   .meta .dot { padding: 0 5px; opacity: .6; }
-  .meta .saved { color: #c4b5fd; }
+  .meta .saved { color: var(--soft); }
   .article { font: ${size}px/1.72 Georgia, "Noto Serif", "Droid Serif", serif; overflow-wrap: break-word; }
   .article p { margin: 0 0 1.05em; white-space: pre-wrap; }
   .article h2 { margin: 1.6em 0 .55em; font-size: 1.28em; line-height: 1.3; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .article blockquote { margin: 1.2em 0; padding: .1em 0 .1em 1.05em; border-left: 3px solid #8b5cf6; color: #d9d2ee; font-style: italic; white-space: pre-wrap; }
+  .article blockquote { margin: 1.2em 0; padding: .1em 0 .1em 1.05em; border-left: 3px solid var(--accent); color: var(--quote); font-style: italic; white-space: pre-wrap; }
   .article ul { margin: 0 0 1.15em; padding-left: 1.35em; }
   .article li { margin: 0 0 .45em; white-space: pre-wrap; }
-  .article pre { margin: 0 0 1.15em; padding: 10px 12px; overflow-x: auto; border: 1px solid #2c2c3d; border-radius: 10px; background: #1c1c26; font: .76em/1.55 ui-monospace, monospace; white-space: pre; color: #dcd6ef; }
-  .foot { margin-top: 36px; padding-top: 12px; border-top: 1px solid #2c2c3d; color: #9895b0; font-size: 12px; overflow-wrap: anywhere; }
+  .article pre { margin: 0 0 1.15em; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font: .76em/1.55 ui-monospace, monospace; white-space: pre; color: var(--pre); }
+  .foot { margin-top: 36px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
   .foot .url { margin-top: 4px; }
 </style>
 </head>

@@ -32,7 +32,7 @@ Grab the latest installer or APK from the [Releases page](https://github.com/Wre
 
 **Windows**
 
-- **File:** `WrenchBrowse-Setup-1.10.0.exe`
+- **File:** `WrenchBrowse-Setup-1.11.0.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
 - **Upgrades:** install over an older version — your bookmarks, history, saved articles, settings and vault are kept
@@ -45,8 +45,8 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Linux (x86-64, including Gentoo)**
 
-- **Files:** `WrenchBrowse-1.10.0-linux-x64.AppImage` (portable single file) and
-  `WrenchBrowse-1.10.0-linux-x64.tar.gz` (unpack and run `./wrenchbrowse`)
+- **Files:** `WrenchBrowse-1.11.0-linux-x64.AppImage` (portable single file) and
+  `WrenchBrowse-1.11.0-linux-x64.tar.gz` (unpack and run `./wrenchbrowse`)
 - **System:** Linux on x86-64 with glibc and a modern desktop (X11 or Wayland)
 - **Data:** stored in `$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`), the same
   folder the Gentoo package uses; every desktop feature works, including the vault, private tabs,
@@ -72,8 +72,8 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Run the AppImage:**
 
   ```sh
-  chmod +x WrenchBrowse-1.10.0-linux-x64.AppImage
-  ./WrenchBrowse-1.10.0-linux-x64.AppImage
+  chmod +x WrenchBrowse-1.11.0-linux-x64.AppImage
+  ./WrenchBrowse-1.11.0-linux-x64.AppImage
   ```
 
   If FUSE is not available, run the same file with `--appimage-extract-and-run`. If Chromium's
@@ -84,8 +84,8 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Run the tarball:**
 
   ```sh
-  tar -xzf WrenchBrowse-1.10.0-linux-x64.tar.gz
-  cd WrenchBrowse-1.10.0-linux-x64
+  tar -xzf WrenchBrowse-1.11.0-linux-x64.tar.gz
+  cd WrenchBrowse-1.11.0-linux-x64
   ./wrenchbrowse
   ```
 
@@ -93,7 +93,7 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Android**
 
-- **File:** `WrenchBrowse-Android-1.10.0.apk` (signed release build, about 3 MB)
+- **File:** `WrenchBrowse-Android-1.11.0.apk` (signed release build, about 3 MB)
 - **System:** Android 10 or newer (minSdk 29); ARM64 or x86-64 devices
 - **Install:** copy the APK to your phone or download it there, open it, and allow installs from
   that browser or file manager when Android asks (Settings → Apps → Special access → Install unknown
@@ -159,9 +159,12 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Search your way.** Brave Search, DuckDuckGo, Mojeek, Ecosia, Google, Bing — or plug in your own
   search URL with `%s` as the query placeholder.
 - **Customize the look.** Settings → Appearance lets you pick a theme (Wrench Dark, Midnight Blue,
-  Forest, Ember or Daylight), choose an accent color or any custom hex color, hide the bookmarks
-  bar, and toggle the new tab clock, quick links and reduced motion. Changes apply instantly and
-  are saved in the local `settings.json`; no theme downloads or network requests.
+  Forest, Ember or Daylight), choose one of nine accent presets or any custom hex color, and
+  toggle the new tab clock, quick links and reduced motion. On Windows and Linux you can also
+  hide the bookmarks bar. Changes apply instantly to the toolbar, side panel, new tab page,
+  Reader view and address-bar suggestions, and are stored only on your device (local `settings.json`
+  on desktop, private SharedPreferences on Android). No accounts, no cloud sync, no theme
+  downloads, no network requests.
 - **Bookmark import & export.** Back up your bookmarks to a plain JSON file and move them to any PC.
 - **Support page.** A locally rendered "Support WrenchBrowse" tab opens on every launch with crypto
   donation addresses, copy buttons and QR codes. The page makes zero network requests.
@@ -180,6 +183,12 @@ Android views — no AndroidX, no Compose, no trackers, no accounts and no ads.
   private banner, skip history, suggestions, saved zoom and reopen-closed-tab memory, and wipe their
   cookies, site data, cache and HTTP auth when the last private tab closes. Downloads you start are
   still saved to your Downloads folder; bookmarks you explicitly save are kept.
+- **Appearance.** Settings → Appearance offers the same five themes (Wrench Dark, Midnight Blue,
+  Forest, Ember and Daylight), nine accent presets plus a custom `#RRGGBB` color, and toggles for
+  the new tab clock, quick links and reduced motion. Theme, accent and toggles are stored only in
+  the app's private SharedPreferences. The browser restyles immediately without losing open tabs,
+  and dialogs, menus, the new tab page, Reader view and the Support, History, Bookmarks and About
+  screens follow the chosen palette.
 - **Reader view & saved articles.** Open ⋮ → **📖 Reader view** on any article page to show a clean,
   text-only snapshot with adjustable text size (A− / A+). **Save offline** keeps it on the device under
   ⋮ → **Saved articles**, where you can search, reopen or remove saved articles without a connection.
@@ -288,9 +297,9 @@ your real WrenchBrowse data (`%APPDATA%\WrenchBrowse` on Windows,
 
 ```sh
 cd app
-npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.10.0.exe
-npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.10.0-linux-x64.AppImage
-                    #          and ../release/WrenchBrowse-1.10.0-linux-x64.tar.gz
+npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.11.0.exe
+npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.11.0-linux-x64.AppImage
+                    #          and ../release/WrenchBrowse-1.11.0-linux-x64.tar.gz
 ```
 
 The Windows build is unsigned unless you configure a code-signing certificate for `electron-builder`.
@@ -335,6 +344,9 @@ The blocklist in `android/app/src/main/assets/blocklist.txt` is the StevenBlack 
 so there is still a single source of truth. Reader view bundles Mozilla's Readability.js 0.6.0
 (Apache-2.0, `readability.LICENSE.txt` next to it) plus the shared `reader-extract.js` extractor,
 which is copied verbatim from `app/reader-extract.js` (a unit test keeps both copies identical).
+Themes, accent presets and every generated Android colour attribute/style are derived from the
+shared `app/appearance.js` by `node scripts/sync-appearance.mjs`; run it after editing themes
+(a desktop unit test fails if the generated Android files drift out of sync).
 
 ### Update donations
 
@@ -353,6 +365,7 @@ is caught before release.
 WrenchBrowse/
 ├─ app/                      Electron application
 │  ├─ main.js                main process: windows, tabs, sessions, IPC, adblock init
+│  ├─ appearance.js          shared theme/accent model + derived colours (pure, unit tested; source for Android)
 │  ├─ preload.js             toolbar API bridge (contextIsolation, sandboxed)
 │  ├─ page-preload.js        password-capture helper for web pages
 │  ├─ renderer.js / index.html  browser chrome: tabs, toolbar, find bar, tab switcher, side panel
@@ -371,13 +384,13 @@ WrenchBrowse/
 │  ├─ build/                 app icon sources (svg, png, ico)
 │  └─ tests/                 node:test unit tests + Electron smoke test
 ├─ android/                  native Kotlin Android app (Gradle project)
-│  ├─ app/src/main/java/com/wrenchbrowse/app/  BrowserActivity, MainActivity, PrivateActivity, Reader, SavedArticlesActivity, SupportActivity, history/bookmarks/settings
+│  ├─ app/src/main/java/com/wrenchbrowse/app/  BrowserActivity, MainActivity, PrivateActivity, Reader, SavedArticlesActivity, SupportActivity, Appearance/AppearanceUi, history/bookmarks/settings
 │  ├─ app/src/main/assets/   bundled blocklist + license, readability.js + license, reader-extract.js, donations.json copied at build time
-│  ├─ app/src/test/          JUnit tests for blocklist, URL/search helpers, encoding guard and reader rendering
+│  ├─ app/src/test/          JUnit tests for blocklist, URL/search helpers, encoding guard, appearance and reader rendering
 │  └─ build.gradle.kts · settings.gradle.kts · gradle/  Android build configuration
 ├─ packaging/gentoo/         Portage overlay with www-client/wrenchbrowse-bin (Gentoo ebuild + desktop files)
 ├─ site/                     static landing page, ready for GitHub Pages (zero trackers)
-├─ scripts/                  sync-donations.mjs, vendor-qr.mjs
+├─ scripts/                  sync-donations.mjs, sync-appearance.mjs, vendor-qr.mjs
 ├─ release/                  built installer + Linux packages + APK + SHA256SUMS.txt (not committed normally)
 ├─ .github/                  CI, release and Pages workflows, issue/PR templates
 ├─ README.md · LICENSE · CHANGELOG.md · CONTRIBUTING.md · SECURITY.md · PRIVACY.md

@@ -2,17 +2,19 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
-    android:orientation="vertical">
+    android:background="?attr/wbBg"
+    android:orientation="vertical"
+    android:tag="bg_bg">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="@color/surface"
+        android:background="?attr/wbSurface"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="4dp"
-        android:paddingEnd="8dp">
+        android:paddingEnd="8dp"
+        android:tag="bg_surface">
 
         <ImageButton
             android:id="@+id/backBtn"
@@ -22,15 +24,17 @@
             android:contentDescription="@string/back"
             android:scaleType="centerInside"
             android:src="@drawable/ic_arrow_back"
-            android:tint="@color/text" />
+            android:tag="tint_text"
+            android:tint="?attr/wbText" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
+            android:tag="fg_text"
             android:text="@string/about"
-            android:textColor="@color/text"
+            android:textColor="?attr/wbText"
             android:textSize="19sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -71,8 +75,9 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:tag="fg_text"
                         android:text="@string/app_name"
-                        android:textColor="@color/text"
+                        android:textColor="?attr/wbText"
                         android:textSize="22sp"
                         android:textStyle="bold" />
 
@@ -80,7 +85,8 @@
                         android:id="@+id/versionText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/muted"
+                        android:tag="fg_muted"
+                        android:textColor="?attr/wbMuted"
                         android:textSize="12sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -89,8 +95,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:tag="fg_accent_soft"
                 android:text="@string/about_tagline"
-                android:textColor="@color/accent_soft"
+                android:textColor="?attr/wbAccentSoft"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -99,8 +106,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:lineSpacingExtra="4dp"
+                android:tag="fg_text"
                 android:text="@string/about_body"
-                android:textColor="#C9C5DE"
+                android:textColor="?attr/wbText"
                 android:textSize="14sp" />
 
             <TextView
@@ -110,8 +118,9 @@
                 android:background="@drawable/bg_card"
                 android:lineSpacingExtra="3dp"
                 android:padding="16dp"
+                android:tag="bg_card|fg_text"
                 android:text="@string/owner_credit"
-                android:textColor="@color/text"
+                android:textColor="?attr/wbText"
                 android:textSize="14sp" />
 
             <TextView
@@ -123,8 +132,9 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
+                android:tag="bg_primary|fg_ink"
                 android:text="@string/about_source"
-                android:textColor="@color/icon_ink"
+                android:textColor="?attr/wbIconInk"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -137,8 +147,9 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
+                android:tag="bg_ghost|fg_text"
                 android:text="@string/about_issues"
-                android:textColor="@color/text"
+                android:textColor="?attr/wbText"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -147,8 +158,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="22dp"
                 android:lineSpacingExtra="3dp"
+                android:tag="fg_muted"
                 android:text="@string/about_blocklist"
-                android:textColor="@color/muted"
+                android:textColor="?attr/wbMuted"
                 android:textSize="12sp" />
         </LinearLayout>
     </ScrollView>
