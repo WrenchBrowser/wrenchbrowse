@@ -259,11 +259,20 @@ function loadSqlite() {
   return sqliteCache;
 }
 function chromiumTimeToMs(us) {
-  const n = Number(us);
-  if (!Number.isFinite(n) || n <= 0) return 0;
+  let n;
   try {
-    const ms = (BigInt(Math.trunc(n)) - 11644473600000000n) / 1000n;
-    return Number(ms) > 0 ? Number(ms) : 0;
+    if (typeof us === 'bigint') n = us;
+    else if (typeof us === 'string' && /^\d+$/.test(us.trim())) n = BigInt(us.trim());
+    else {
+      const num = Number(us);
+      if (!Number.isFinite(num) || num <= 0) return 0;
+      n = BigInt(Math.trunc(num));
+    }
+  } catch { return 0; }
+  if (n <= 0n) return 0;
+  try {
+    const ms = (n - 11644473600000000n) / 1000n;
+    return ms > 0n ? Number(ms) : 0;
   } catch { return 0; }
 }
 
@@ -283,7 +292,9 @@ function readChromiumHistory(profileDir, opts = {}) {
       if (fs.existsSync(src + suffix)) { try { fs.copyFileSync(src + suffix, tmpFile + suffix); } catch { /* ignore */ } }
     }
     db = new sqlite.DatabaseSync(tmpFile);
-    const rows = db.prepare('SELECT url, title, last_visit_time FROM urls WHERE hidden = 0 ORDER BY last_visit_time DESC LIMIT ?').all(limit);
+    // Chromium's WebKit microseconds (~1.3e16) exceed JavaScript's safe integer range.
+    // Read the timestamp as text so node:sqlite never has to coerce it to a lossy/overflowing number.
+    const rows = db.prepare('SELECT url, title, CAST(last_visit_time AS TEXT) AS last_visit_time FROM urls WHERE hidden = 0 ORDER BY last_visit_time DESC LIMIT ?').all(limit);
     const seen = new Set();
     const out = [];
     for (const r of rows) {
