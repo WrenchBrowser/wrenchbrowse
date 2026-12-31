@@ -247,6 +247,18 @@ app.whenReady().then(async () => {
       await js("(() => { document.getElementById('grpName').value = 'Work'; document.getElementById('grpColor').value = '#22c55e'; document.getElementById('grpCreate').click(); return true; })()");
       F.groupCreated = await waitFor(toolbar2, "window.api.getState().then(s => s.groups.length === 1 && s.groups[0].name === 'Work' && s.groups[0].color === '#22c55e' && s.groups[0].collapsed === false)");
       F.groupUi = await waitFor(toolbar2, "document.querySelectorAll('#grpList .grp-row').length === 1 && document.querySelectorAll('#grpTabList .site-row').length >= 1");
+      F.groupNoOverlap = await js(`(() => {
+        const row = document.querySelector('#grpTabList .site-row');
+        if (!row) return { ok: false, step: 'no-row' };
+        const left = row.querySelector('div'); const sel = row.querySelector('select'); const host = row.querySelector('.host');
+        if (!left || !sel || !host) return { ok: false, step: 'missing' };
+        const lr = left.getBoundingClientRect(); const sr = sel.getBoundingClientRect(); const hr = host.getBoundingClientRect();
+        const hs = getComputedStyle(host); const ls = getComputedStyle(left);
+        return {
+          ok: lr.right <= sr.left + 0.5 && hr.right <= lr.right + 0.5 && hs.display === 'block' && hs.overflow === 'hidden' && hs.textOverflow === 'ellipsis' && ls.overflow === 'hidden',
+          leftRight: Math.round(lr.right), selectLeft: Math.round(sr.left), hostRight: Math.round(hr.right),
+        };
+      })()`);
       const gState = await js("window.api.getState()");
       const gId = gState.groups[0] && gState.groups[0].id;
       const firstTabId = gState.tabs[0] && gState.tabs[0].id;
@@ -491,15 +503,33 @@ app.whenReady().then(async () => {
       F.scanOk = !!(F.scanDone && F.scanMsg && F.scanApi && F.scanApi.ok && F.scanApi.profiles && F.scanApi.manual && F.scanApi.pathsHidden
         && (F.scanMsg.includes('Found ') || F.scanMsg.includes('No Chromium-based') || F.scanMsg.includes('No other browser')));
 
+      // Password CSV export tutorial: accessible from Passwords, Switch to WrenchBrowse and the wizard, local-only, closes with Escape.
+      await js("document.getElementById('migCsvGuide').click(); true");
+      F.csvGuideFocus = await js("document.activeElement && document.activeElement.id");
+      F.csvGuide = await js(`(() => {
+        const g = document.getElementById('csvGuide');
+        const txt = g.textContent;
+        const visible = !g.hidden && getComputedStyle(g).display !== 'none';
+        const browsers = [...g.querySelectorAll('details.guide-browser summary')].map((s) => s.textContent);
+        const hasAll = ['Brave', 'Chrome', 'Edge', 'Firefox', 'Vivaldi', 'Opera'].every((n) => browsers.some((b) => b.includes(n)));
+        const hasSteps = txt.includes('Import CSV') && txt.includes('not encrypted') && txt.includes('url') && txt.includes('password');
+        const triggers = ['pwCsvGuide', 'migCsvGuide', 'wizCsvGuide'].every((id) => document.getElementById(id));
+        const remote = g.querySelectorAll('a[href], img, iframe, script, link').length;
+        return { visible, hasAll, hasSteps, triggers, remote, textLen: txt.length };
+      })()`);
+      await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
+      F.csvGuideClosed = await js("document.getElementById('csvGuide').hidden === true");
+      F.csvGuideOk = !!(F.csvGuide && F.csvGuide.visible && F.csvGuide.hasAll && F.csvGuide.hasSteps && F.csvGuide.triggers && F.csvGuide.remote === 0 && F.csvGuideFocus === 'csvGuideClose' && F.csvGuideClosed);
+
       results.features = F;
       results.featuresOk = !!(F.ntAuroraSaved.ok && F.ntAurora && F.ntCompactSaved.ok && F.ntCompact && F.ntMinimalSaved.ok && F.ntMinimal
         && F.ntImageNeedsFile.ok === false && F.ntBadBackground.ok === false && F.ntResetSaved.ok && F.ntResetUi
         && F.ntLink && F.ntLink.ok && F.ntLink.href === 'https://example.com/' && F.ntLink.gone
         && F.verticalSaved.ok && F.vertical && F.compactSaved.ok && F.compact && F.panelTopCompactVertical === '62px'
         && F.layoutResetSaved.ok && F.layoutReset && F.layoutBad.ok === false && F.compactBad.ok === false && F.defaultsRestored
-        && F.groupCreated && F.groupUi && F.groupNewTab && F.groupAssign && F.groupAssign.ok && F.groupAssigned && F.groupCollapsed && F.groupExpanded
+        && F.groupCreated && F.groupUi && F.groupNoOverlap && F.groupNoOverlap.ok && F.groupNewTab && F.groupAssign && F.groupAssign.ok && F.groupAssigned && F.groupCollapsed && F.groupExpanded
         && F.groupRenamed && F.groupsDisk && F.groupDeleted && F.groupDiskGone
-        && F.vaultOk && F.privacyOk && F.whyOk && F.scanOk);
+        && F.vaultOk && F.privacyOk && F.whyOk && F.scanOk && F.csvGuideOk);
       if (toolbar2) await shot(toolbar2, 'toolbar-1.12-features');
     }
 

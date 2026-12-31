@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self' 'sha256-vUd8fCuj9u8Wqqnn9YHRJLXUEiec7P6LfI7FrVVqng4='; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self' 'sha256-paCheQe6neCh015z2ODerDKChNRAewO5BBULKuD9n9M='; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'" />
   <title>WrenchBrowse (WrenchBrowser) — Fast. Private. Free forever.</title>
   <meta name="description" content="WrenchBrowse (also typed WrenchBrowser) is a free, open-source, tracker-free browser for Windows, Linux (including Gentoo) and Android built for speed, privacy and calm. Offline Reader Mode, saved articles, no trackers, no telemetry, no accounts — ever." />
   <meta name="keywords" content="WrenchBrowse, WrenchBrowser, WrenchBrowser download, Wrench Browse, open source browser, privacy browser, Windows browser, Linux browser, Gentoo browser, Gentoo ebuild, Android browser, tracker-free browser, ad blocker, private tabs, incognito, reader mode, offline articles, save articles offline, password manager, password vault recovery key, vertical tabs, tab groups, cookie controls, Brave import, find in page, per-site zoom" />
@@ -27,24 +27,24 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=1.12.0" />
+  <link rel="stylesheet" href="styles.css?v=1.12.1" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "WrenchBrowse",
     "alternateName": ["WrenchBrowser", "Wrench Browse"],
-    "description": "WrenchBrowse is a free, open-source, tracker-free browser for Windows, Linux (including Gentoo) and Android with ad and tracker blocking, private tabs on desktop and Android, Offline Reader Mode with locally saved articles on all platforms, a local encrypted password vault with recovery key and OS-keychain quick unlock on Windows and Linux, Memory Saver, vertical tabs, tab groups, New Tab customization, cookie and site-data controls, a first-run Switch to WrenchBrowse importer, find-in-page, per-site zoom and a keyboard-first tab switcher. No telemetry, no ads, no accounts.",
+    "description": "WrenchBrowse is a free, open-source, tracker-free browser for Windows, Linux (including Gentoo) and Android with ad and tracker blocking, private tabs on desktop and Android, Offline Reader Mode with locally saved articles on all platforms, a local encrypted password vault with recovery key, OS-keychain quick unlock and a built-in CSV export tutorial on Windows and Linux, Memory Saver, vertical tabs, tab groups, New Tab customization, cookie and site-data controls, a first-run Switch to WrenchBrowse importer, find-in-page, per-site zoom and a keyboard-first tab switcher. No telemetry, no ads, no accounts.",
     "url": "https://wrenchbrowser.github.io/wrenchbrowse/",
     "downloadUrl": "https://github.com/WrenchBrowser/wrenchbrowse/releases/latest",
-    "releaseNotes": "https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.12.0",
+    "releaseNotes": "https://github.com/WrenchBrowser/wrenchbrowse/releases/tag/v1.12.1",
     "codeRepository": "https://github.com/WrenchBrowser/wrenchbrowse",
     "sameAs": ["https://github.com/WrenchBrowser/wrenchbrowse", "https://wrenchbrowser.github.io/wrenchbrowse/"],
     "applicationCategory": "BrowserApplication",
     "applicationSubCategory": "Web Browser",
     "operatingSystem": "Windows 10, Windows 11, Linux (x86-64), Gentoo Linux, Android 10+",
     "processorRequirements": "64-bit x64 on Windows and Linux; ARM64 or x86-64 on Android",
-    "softwareVersion": "1.12.0",
+    "softwareVersion": "1.12.1",
     "datePublished": "2026-12-24",
     "dateModified": "2026-12-31",
     "license": "https://github.com/WrenchBrowser/wrenchbrowse/blob/main/LICENSE",
@@ -59,7 +59,7 @@
       "Save articles offline to a local text-only library and read them without a connection on Windows, Linux and Android",
       "Linux desktop tarball (recommended) and optional AppImage plus a Gentoo Portage overlay (www-client/wrenchbrowse-bin)",
       "Android app with multiple tabs, private tabs, reader view, saved articles, history, bookmarks and a bundled host blocklist",
-      "Local encrypted password vault on Windows and Linux (AES-256-GCM with scrypt), recovery key for forgotten master passwords, OS-keychain quick unlock, passphrase generator and CSV import",
+      "Local encrypted password vault on Windows and Linux (AES-256-GCM with scrypt), recovery key for forgotten master passwords, OS-keychain quick unlock, passphrase generator, CSV import and a built-in CSV export tutorial for Brave, Chrome, Edge, Firefox, Vivaldi and Opera",
       "Find in page with match counter",
       "Per-site persistent zoom",
       "Searchable quick tab switcher",
@@ -108,7 +108,7 @@
     <section class="hero">
       <div class="hero__glow" aria-hidden="true"></div>
       <div class="container hero__inner">
-        <span class="pill reveal">v1.12.0 &middot; Free &amp; open source &middot; Windows 10/11, Linux &amp; Android 10+</span>
+        <span class="pill reveal">v1.12.1 &middot; Free &amp; open source &middot; Windows 10/11, Linux &amp; Android 10+</span>
         <h1 class="hero__title reveal">
           The browser that stays<br />
           <span class="grad">out of your way.</span>
@@ -118,19 +118,19 @@
           No trackers. No telemetry. No ads. No account. Just the web — and nothing watching you read it.
         </p>
         <div class="hero__actions reveal">
-          <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.12.0.exe" data-download>
+          <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.12.1.exe" data-download>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/>
             </svg>
             Download for Windows
           </a>
-          <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.12.0-linux-x64.tar.gz" data-linux>
+          <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.12.1-linux-x64.tar.gz" data-linux>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/>
             </svg>
             Download for Linux (tar.gz)
           </a>
-          <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.12.0.apk" data-android>
+          <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.12.1.apk" data-android>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>
             </svg>
@@ -256,7 +256,7 @@
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             </div>
             <h3>Password vault, recovery included</h3>
-            <p>Save logins in an encrypted vault protected by a master password. AES-256-GCM and a memory-hard scrypt key wrap a random data key that is also wrapped by a 32-character recovery key, so forgetting your master password no longer has to mean losing every saved login. Unlock with your OS keychain, organize with tags and favorites, import CSV exports and generate random passwords or passphrases offline.</p>
+            <p>Save logins in an encrypted vault protected by a master password. AES-256-GCM and a memory-hard scrypt key wrap a random data key that is also wrapped by a 32-character recovery key, so forgetting your master password no longer has to mean losing every saved login. Unlock with your OS keychain, organize with tags and favorites, import CSV exports guided by the built-in step-by-step export tutorial, and generate random passwords or passphrases offline.</p>
             <span class="card__stat">Master password + recovery key &middot; AES-256-GCM</span>
           </article>
 
@@ -387,24 +387,24 @@
           <div class="download__copy">
             <span class="eyebrow">Download</span>
             <h2>Grab the wrench. Start browsing.</h2>
-            <p>WrenchBrowse 1.12.0 for Windows 10 and 11 (64-bit), Linux (x86-64, including Gentoo) and Android 10+. The Windows installer installs per-user — no admin rights needed — and keeps your bookmarks, history, zoom levels, saved articles and vault when you upgrade. Linux users should grab the plain tarball (extract and run <code>./wrenchbrowse</code>) or the Gentoo overlay package (<code>www-client/wrenchbrowse-bin</code>); an AppImage is also available for systems with FUSE. All of them keep your data in <code>~/.config/WrenchBrowse</code>. The Android app ships as a signed APK you can sideload (allow installs from your browser or file manager when Android asks).</p>
+            <p>WrenchBrowse 1.12.1 for Windows 10 and 11 (64-bit), Linux (x86-64, including Gentoo) and Android 10+. The Windows installer installs per-user — no admin rights needed — and keeps your bookmarks, history, zoom levels, saved articles and vault when you upgrade. Linux users should grab the plain tarball (extract and run <code>./wrenchbrowse</code>) or the Gentoo overlay package (<code>www-client/wrenchbrowse-bin</code>); an AppImage is also available for systems with FUSE. All of them keep your data in <code>~/.config/WrenchBrowse</code>. The Android app ships as a signed APK you can sideload (allow installs from your browser or file manager when Android asks).</p>
             <div class="download__actions">
-              <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.12.0.exe" data-download>
+              <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.12.1.exe" data-download>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/>
                 </svg>
-                Download WrenchBrowse 1.12.0
+                Download WrenchBrowse 1.12.1
               </a>
-              <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.12.0-linux-x64.tar.gz" data-linux>
+              <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.12.1-linux-x64.tar.gz" data-linux>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/>
                 </svg>
                 Linux tar.gz (recommended)
               </a>
-              <a class="btn btn--ghost" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.12.0-linux-x64.AppImage" data-linux-appimage>
+              <a class="btn btn--ghost" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.12.1-linux-x64.AppImage" data-linux-appimage>
                 Linux AppImage (needs FUSE)
               </a>
-              <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.12.0.apk" data-android>
+              <a class="btn btn--primary" href="https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.12.1.apk" data-android>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>
                 </svg>
@@ -417,7 +417,7 @@
               You can verify any download against its SHA-256 hash on the right and <a href="https://github.com/WrenchBrowser/wrenchbrowse" target="_blank" rel="noopener noreferrer">build it yourself from source</a>.
             </p>
             <p class="download__note">
-              <strong>Using Linux or Gentoo?</strong> Download the tar.gz and run <code>tar -xzf WrenchBrowse-1.12.0-linux-x64.tar.gz</code>, then <code>./WrenchBrowse-1.12.0-linux-x64/wrenchbrowse</code>. The AppImage is optional and needs FUSE (<code>libfuse2</code>); if FUSE is missing it can silently do nothing when double-clicked, so run it from a terminal with <code>chmod +x WrenchBrowse-1.12.0-linux-x64.AppImage &amp;&amp; ./WrenchBrowse-1.12.0-linux-x64.AppImage --appimage-extract-and-run</code> instead. On Gentoo, the bundled Portage overlay installs <code>www-client/wrenchbrowse-bin</code> with a desktop entry, icon and setuid sandbox helper; see <a href="https://github.com/WrenchBrowser/wrenchbrowse/blob/main/packaging/gentoo/README.md" target="_blank" rel="noopener noreferrer">packaging/gentoo/README.md</a>. Never run the browser as root or pass <code>--no-sandbox</code>.
+              <strong>Using Linux or Gentoo?</strong> Download the tar.gz and run <code>tar -xzf WrenchBrowse-1.12.1-linux-x64.tar.gz</code>, then <code>./WrenchBrowse-1.12.1-linux-x64/wrenchbrowse</code>. The AppImage is optional and needs FUSE (<code>libfuse2</code>); if FUSE is missing it can silently do nothing when double-clicked, so run it from a terminal with <code>chmod +x WrenchBrowse-1.12.1-linux-x64.AppImage &amp;&amp; ./WrenchBrowse-1.12.1-linux-x64.AppImage --appimage-extract-and-run</code> instead. On Gentoo, the bundled Portage overlay installs <code>www-client/wrenchbrowse-bin</code> with a desktop entry, icon and setuid sandbox helper; see <a href="https://github.com/WrenchBrowser/wrenchbrowse/blob/main/packaging/gentoo/README.md" target="_blank" rel="noopener noreferrer">packaging/gentoo/README.md</a>. Never run the browser as root or pass <code>--no-sandbox</code>.
             </p>
             <p class="download__note download__note--android">
               <strong>Seeing "File might be harmful" on Android?</strong> That's Chrome's standard warning for any APK downloaded outside Google Play — it is not a virus detection on WrenchBrowse. Tap <strong>Download anyway</strong>, allow installs from your browser or file manager when Android asks (Settings &rarr; Apps &rarr; Special access &rarr; Install unknown apps), and if Play Protect says the app is unknown, tap <strong>More details &rarr; Install anyway</strong>. WrenchBrowse isn't listed on Google Play, so sideloading is the only way to install it; check the APK's SHA-256 on the right against the GitHub release before installing.
@@ -425,26 +425,26 @@
           </div>
 
           <dl class="download__specs">
-            <div><dt>Version</dt><dd>1.12.0 <span class="tag tag--new">Latest</span></dd></div>
-            <div><dt>Windows file</dt><dd><code>WrenchBrowse-Setup-1.12.0.exe</code></dd></div>
+            <div><dt>Version</dt><dd>1.12.1 <span class="tag tag--new">Latest</span></dd></div>
+            <div><dt>Windows file</dt><dd><code>WrenchBrowse-Setup-1.12.1.exe</code></dd></div>
             <div><dt>Windows size</dt><dd>117 MB</dd></div>
             <div class="specs__sha">
               <dt>Win SHA-256</dt>
               <dd><code class="sha" id="shaText">856f863ad51fe698dcecff262ce5a9d5672db060e3efc8aef6ca4adc3d2c845c</code><button class="copy-btn" type="button" data-copy-target="shaText" aria-label="Copy Windows installer SHA-256 checksum">Copy</button></dd>
             </div>
-            <div><dt>Linux tar.gz file</dt><dd><code>WrenchBrowse-1.12.0-linux-x64.tar.gz</code></dd></div>
+            <div><dt>Linux tar.gz file</dt><dd><code>WrenchBrowse-1.12.1-linux-x64.tar.gz</code></dd></div>
             <div><dt>Linux tar.gz size</dt><dd>116 MB</dd></div>
             <div class="specs__sha">
               <dt>Linux tar.gz SHA-256</dt>
               <dd><code class="sha" id="linuxTarShaText">ba1996c7b25a4e9b23d8f2184672359636db1cc4ac6e0b2c266bacda62b8b486</code><button class="copy-btn" type="button" data-copy-target="linuxTarShaText" aria-label="Copy Linux tarball SHA-256 checksum">Copy</button></dd>
             </div>
-            <div><dt>Linux AppImage file (optional)</dt><dd><code>WrenchBrowse-1.12.0-linux-x64.AppImage</code></dd></div>
+            <div><dt>Linux AppImage file (optional)</dt><dd><code>WrenchBrowse-1.12.1-linux-x64.AppImage</code></dd></div>
             <div><dt>Linux AppImage size</dt><dd>122 MB</dd></div>
             <div class="specs__sha">
               <dt>AppImage SHA-256</dt>
               <dd><code class="sha" id="linuxShaText">9f381dc6dd45a258a201c53db6143a32396354b57318a1d5464e9599f41aa485</code><button class="copy-btn" type="button" data-copy-target="linuxShaText" aria-label="Copy Linux AppImage SHA-256 checksum">Copy</button></dd>
             </div>
-            <div><dt>Android file</dt><dd><code>WrenchBrowse-Android-1.12.0.apk</code></dd></div>
+            <div><dt>Android file</dt><dd><code>WrenchBrowse-Android-1.12.1.apk</code></dd></div>
             <div><dt>Android size</dt><dd>3 MB</dd></div>
             <div class="specs__sha">
               <dt>APK SHA-256</dt>
@@ -456,8 +456,10 @@
         </div>
 
         <div class="whats-new reveal">
-          <h3>New in 1.12.0</h3>
+          <h3>New in 1.12.1</h3>
           <ul class="ticks">
+            <li><strong>Password CSV export tutorial</strong> — <strong>How to export a CSV from your old browser</strong> in Passwords (also linked from Switch to WrenchBrowse and the first-run wizard) gives step-by-step instructions for exporting saved logins as CSV from Brave, Chrome/Chromium, Edge, Firefox, Vivaldi and Opera, then creating or unlocking the vault, importing the file and deleting the unencrypted plain-text CSV. It loads no remote assets and makes zero network requests.</li>
+            <li><strong>Tab groups layout fix</strong> — long tab titles and URLs in <strong>Tab groups → Assign tabs to a group</strong> now truncate cleanly with an ellipsis instead of overlapping the group dropdown. The cookie and site-data list shares the improved row layout.</li>
             <li><strong>A vault you can't lock yourself out of</strong> — new vaults wrap a random AES-256-GCM data key separately with your master password and a one-time 32-character recovery key. Forgot the master password? Recover with the recovery key, set a new one and get a fresh recovery key — the old one stops working. The rebuilt vault adds tags, favorites, extra URLs per login, password history, undo for deletes, sorting and a clear warning that without the master password <em>and</em> recovery key the data cannot be decrypted. Older vaults upgrade automatically on unlock.</li>
             <li><strong>OS-keychain quick unlock &amp; Generator 2.0</strong> — optionally reopen a locked vault with Windows DPAPI or the Linux OS keyring (never the plaintext fallback), and generate random passwords or passphrases with a live strength meter and “Use in form”.</li>
             <li><strong>Memory Saver, vertical tabs, compact density &amp; tab groups</strong> — choose when idle tabs sleep (1, 5, 15, 30 or 60 minutes, or off), move tabs to a left rail, tighten the chrome, and sort tabs into colored groups you can collapse to a chip, expand, rename or delete without closing tabs.</li>
@@ -529,7 +531,7 @@
           </details>
           <details class="reveal">
             <summary>Is there a Linux or Gentoo version?</summary>
-            <p>Yes. WrenchBrowse 1.12.0 runs natively on x86-64 Linux and is published as a plain tar.gz (recommended: extract and run <code>./wrenchbrowse</code>) plus an optional AppImage for systems with FUSE (<code>chmod +x</code> and run, or add <code>--appimage-extract-and-run</code>; without FUSE it may silently do nothing). On Gentoo, the repository includes a local Portage overlay in <code>packaging/gentoo/</code> with <code>www-client/wrenchbrowse-bin</code>: copy it to <code>/var/db/repos/wrenchbrowse</code>, add a <code>repos.conf</code> entry and <code>package.accept_keywords</code> line, then <code>emerge --ask www-client/wrenchbrowse-bin</code>. It installs the launcher, desktop entry, icon and a root-owned setuid <code>chrome-sandbox</code> helper. All Linux packages keep your data in <code>$XDG_CONFIG_HOME/WrenchBrowse</code>.</p>
+            <p>Yes. WrenchBrowse 1.12.1 runs natively on x86-64 Linux and is published as a plain tar.gz (recommended: extract and run <code>./wrenchbrowse</code>) plus an optional AppImage for systems with FUSE (<code>chmod +x</code> and run, or add <code>--appimage-extract-and-run</code>; without FUSE it may silently do nothing). On Gentoo, the repository includes a local Portage overlay in <code>packaging/gentoo/</code> with <code>www-client/wrenchbrowse-bin</code>: copy it to <code>/var/db/repos/wrenchbrowse</code>, add a <code>repos.conf</code> entry and <code>package.accept_keywords</code> line, then <code>emerge --ask www-client/wrenchbrowse-bin</code>. It installs the launcher, desktop entry, icon and a root-owned setuid <code>chrome-sandbox</code> helper. All Linux packages keep your data in <code>$XDG_CONFIG_HOME/WrenchBrowse</code>.</p>
           </details>
           <details class="reveal">
             <summary>Does Reader view or saving articles send anything anywhere?</summary>
@@ -589,7 +591,7 @@
     </div>
   </footer>
 
-  <script src="donations.js?v=1.12.0"></script>
-  <script src="script.js?v=1.12.0"></script>
+  <script src="donations.js?v=1.12.1"></script>
+  <script src="script.js?v=1.12.1"></script>
 </body>
 </html>

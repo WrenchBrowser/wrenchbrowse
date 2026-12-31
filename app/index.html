@@ -192,14 +192,18 @@
   .grp-row input[type="text"] { width: 150px; }
   .grp-row select { max-width: 110px; }
   .bar-pill { display: inline-block; width: 10px; height: 22px; border-radius: 4px; flex: none; }
-  .site-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 5px 8px; border-radius: 6px; }
+  .site-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 5px 8px; border-radius: 6px; min-width: 0; }
   .site-row:hover { background: var(--hover-soft); }
-  .site-row .host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .site-row .cnt { opacity: .55; font-size: 12px; margin-left: 6px; }
+  .site-row > div { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+  .site-row .host, .site-row .cnt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .site-row .cnt { opacity: .55; font-size: 12px; margin-left: 0; }
+  .site-row > select, .site-row > button { flex: 0 0 auto; }
+  .site-row > select { max-width: 180px; }
   .site-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--line-soft); border-radius: 8px; max-width: 620px; padding: 4px; }
 
   /* ---- first-run / switch wizard ---- */
-  #wizard { position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: var(--scrim); padding: 20px; }
+  #wizard, #csvGuide { position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: var(--scrim); padding: 20px; }
+  #csvGuide { z-index: 30; }
   .wiz-box { width: min(680px, 94vw); max-height: 88vh; overflow-y: auto; background: var(--panel-bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 60px var(--shadow); padding: 18px 20px; user-select: text; }
   .wiz-box h2 { margin: 0 0 4px; font-size: 19px; }
   .wiz-box h3 { margin: 14px 0 4px; }
@@ -210,6 +214,16 @@
   .wiz-opts input { width: auto; height: auto; accent-color: var(--accent); display: inline; }
   .wiz-profile { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 9px; background: var(--surface); margin: 6px 0; flex-wrap: wrap; }
   .wiz-profile .u { opacity: .55; font-size: 12px; }
+  .guide-box { width: min(720px, 94vw); }
+  .guide-box h3 { margin: 16px 0 6px; }
+  .guide-box .warn { max-width: none; }
+  .guide-box ol { margin: 6px 0 4px; padding-left: 22px; line-height: 1.55; }
+  .guide-box li { margin-bottom: 5px; }
+  .guide-box code { padding: 1px 4px; border: 1px solid var(--line-soft); border-radius: 4px; background: var(--surface); font: 12px ui-monospace, Consolas, monospace; }
+  .guide-browser { padding: 7px 0; border-top: 1px solid var(--line-soft); }
+  .guide-browser:last-of-type { border-bottom: 1px solid var(--line-soft); }
+  .guide-browser summary { cursor: pointer; font-weight: 600; color: var(--accent-soft); }
+  .guide-browser ol { margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -277,6 +291,7 @@
     </div>
     <div class="sec form" id="sec-passwords">
       <h2>Passwords</h2>
+      <div class="row" style="margin:0 0 12px"><button id="pwCsvGuide" type="button">How to export a CSV from your old browser</button></div>
       <div id="pwSetup">
         <div class="warn"><strong>Create a master password and keep the recovery key that comes next.</strong> Your logins are encrypted on this PC with AES-256-GCM using a key derived from your master password (scrypt). If you forget the master password, the recovery key is the <em>only</em> way back in. Without the recovery key <em>and</em> this PC's vault file, nobody — including us — can decrypt or reset the vault.</div>
         <label>Master password (8+ characters)</label><input id="pwNew1" type="password" autocomplete="new-password">
@@ -558,8 +573,9 @@
       <div class="row">
         <button id="migBookmarksFile" type="button">Import bookmarks file (HTML or JSON)…</button>
         <button id="migPasswordsFile" type="button">Import passwords CSV into vault…</button>
+        <button id="migCsvGuide" type="button">How to export a passwords CSV…</button>
       </div>
-      <p class="small">You can repeat any import at any time; duplicates are skipped. Firefox users: Bookmarks → Manage bookmarks → Import and Backup → Export Bookmarks to HTML, then use the bookmarks file button above.</p>
+      <p class="small">You can repeat any import at any time; duplicates are skipped. Firefox users: Bookmarks → Manage bookmarks → Import and Backup → Export Bookmarks to HTML, then use the bookmarks file button above. New to password CSV files? The export tutorial walks through Brave, Chrome, Edge, Firefox, Vivaldi and Opera.</p>
       <div class="msg" id="migMsg"></div>
     </div>
     <div class="sec" id="sec-about">
@@ -619,9 +635,90 @@
     <div id="wizList"></div>
     <h3>Files &amp; passwords</h3>
     <p class="small">Passwords from Brave, Chrome, Edge, Firefox and similar can be moved through the browser's own “Export passwords” CSV, then imported into your encrypted Wrench vault (Passwords → create vault → Import CSV). The CSV is plain text — delete it after importing.</p>
-    <div class="row"><button id="wizBookmarksFile" type="button">Import bookmarks HTML/JSON…</button></div>
+    <div class="row"><button id="wizBookmarksFile" type="button">Import bookmarks HTML/JSON…</button><button id="wizCsvGuide" type="button">How to export passwords as CSV…</button></div>
     <div class="msg" id="wizMsg"></div>
     <div class="wiz-foot"><button id="wizDone" type="button">Start browsing</button><span class="small">You can reopen this wizard anytime from Switch to WrenchBrowse in the menu.</span></div>
+  </div>
+</div>
+<div id="csvGuide" hidden>
+  <div class="wiz-box guide-box" role="dialog" aria-modal="true" aria-label="How to export passwords as a CSV">
+    <div class="wiz-head">
+      <div>
+        <h2>Move passwords with a CSV export</h2>
+        <div class="small">WrenchBrowse never reads another browser's encrypted password store. Export your saved logins from that browser as a CSV file, then import the file here. Everything stays on this PC.</div>
+      </div>
+      <button id="csvGuideClose" type="button">Close</button>
+    </div>
+
+    <div class="warn"><strong>The exported CSV is not encrypted.</strong> Anyone who can open it can read every website, username and password in plain text. Save it in a private local folder (not OneDrive, Google Drive, iCloud, Dropbox or a shared folder), import it right away, and then delete the file.</div>
+
+    <h3>1. Export from your old browser</h3>
+    <p class="small">Use a desktop computer and the browser profile that contains the passwords you want. You may be asked for your computer password, PIN or browser Primary Password before the export starts.</p>
+
+    <details class="guide-browser" open>
+      <summary>Brave</summary>
+      <ol>
+        <li>Open Brave's menu (☰) → <strong>Passwords and autofill</strong> → <strong>Password Manager</strong>, then choose <strong>Settings</strong> in the left sidebar. Or type <code>brave://settings/autofill</code> in the address bar, open Password Manager and choose Settings.</li>
+        <li>Under <strong>Export passwords</strong>, click <strong>Download file</strong> and confirm the warning.</li>
+        <li>Enter your computer password if asked, choose a private local folder and save the CSV file.</li>
+      </ol>
+    </details>
+
+    <details class="guide-browser">
+      <summary>Google Chrome / Chromium</summary>
+      <ol>
+        <li>Open Chrome's menu (⋮) → <strong>Passwords and autofill</strong> → <strong>Google Password Manager</strong>, then <strong>Settings</strong> on the left. Or type <code>chrome://password-manager/settings</code> in the address bar.</li>
+        <li>Find <strong>Export passwords</strong> and click <strong>Download file</strong>.</li>
+        <li>Confirm with your computer password or PIN when asked, then choose a private local folder and save the CSV file.</li>
+      </ol>
+    </details>
+
+    <details class="guide-browser">
+      <summary>Microsoft Edge</summary>
+      <ol>
+        <li>Open the Edge menu (⋯) → <strong>Passwords</strong>, or type <code>edge://wallet/passwords</code> in the address bar.</li>
+        <li>Next to <strong>Saved passwords</strong>, open the three-dot menu (⋯) and choose <strong>Export passwords</strong>, then confirm with <strong>Export</strong>.</li>
+        <li>Confirm with your computer password or PIN if asked, then choose a private local folder and save the CSV file.</li>
+      </ol>
+    </details>
+
+    <details class="guide-browser">
+      <summary>Mozilla Firefox</summary>
+      <ol>
+        <li>Open the Firefox menu (☰) → <strong>Passwords</strong> (this opens the <code>about:logins</code> page).</li>
+        <li>Click the three-dot menu (⋯) in the top-right corner of that page and choose <strong>Export Passwords…</strong> (older versions call it <strong>Export Logins…</strong>).</li>
+        <li>Confirm the warning, enter your Primary Password if you set one, then choose a private local folder and save the CSV file.</li>
+      </ol>
+    </details>
+
+    <details class="guide-browser">
+      <summary>Vivaldi</summary>
+      <ol>
+        <li>Open the Vivaldi menu → <strong>File</strong> → <strong>Export</strong> → <strong>Export Passwords</strong>. Alternatively open Settings → Privacy and Security → Passwords and click Export passwords.</li>
+        <li>Enter your computer password if asked, then choose a private local folder and save the CSV file.</li>
+      </ol>
+    </details>
+
+    <details class="guide-browser">
+      <summary>Opera</summary>
+      <ol>
+        <li>Open Opera's menu → <strong>Settings</strong> → <strong>Advanced</strong> → <strong>Privacy &amp; security</strong> → <strong>Passwords</strong>, then choose <strong>Settings</strong> in the password manager. Or type <code>opera://password-manager/settings</code> in the address bar.</li>
+        <li>Under <strong>Export passwords</strong>, click <strong>Download file</strong> and confirm the warning.</li>
+        <li>Enter your computer password if asked, then choose a private local folder and save the CSV file.</li>
+      </ol>
+    </details>
+
+    <h3>2. Import the CSV into WrenchBrowse</h3>
+    <ol class="guide-steps">
+      <li>Open <strong>Passwords</strong> (🔑 in the toolbar or in the side menu).</li>
+      <li>Create your vault with a master password of at least 8 characters, or unlock it. Save the recovery key WrenchBrowse shows you.</li>
+      <li>Click <strong>Import CSV…</strong> in the Passwords toolbar (or use <strong>Switch to WrenchBrowse</strong> → <strong>Import passwords CSV into vault…</strong>) and choose the CSV you exported.</li>
+      <li>WrenchBrowse reads the <code>url</code>, <code>username</code> and <code>password</code> columns (plus <code>name</code> and <code>note</code> when present), skips duplicates and reports how many logins were added, already there or skipped. Rows without an <code>http(s)</code> website or a password are skipped.</li>
+      <li><strong>Delete the exported CSV now.</strong> Press <strong>Shift+Delete</strong> on Windows (or move it to the Trash and empty it), and empty the Recycle Bin/Trash so the plain-text passwords are gone.</li>
+    </ol>
+    <p class="small">Imported logins are stored only in your encrypted vault on this PC. WrenchBrowse never uploads them and never reads other browsers' password files; a CSV export is the supported way to move passwords.</p>
+
+    <div class="wiz-foot"><button id="csvGuideDone" type="button">Got it</button></div>
   </div>
 </div>
 <div id="toast" role="status" hidden></div>

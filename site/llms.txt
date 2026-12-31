@@ -7,11 +7,11 @@
 - Website: https://wrenchbrowser.github.io/wrenchbrowse/
 - Source code and issue tracker: https://github.com/WrenchBrowser/wrenchbrowse
 - Releases and downloads: https://github.com/WrenchBrowser/wrenchbrowse/releases
-- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.12.0.exe
-- Latest Linux tarball (x86-64, recommended): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.12.0-linux-x64.tar.gz
-- Optional Linux AppImage (x86-64, requires FUSE/libfuse2): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.12.0-linux-x64.AppImage
+- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.12.1.exe
+- Latest Linux tarball (x86-64, recommended): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.12.1-linux-x64.tar.gz
+- Optional Linux AppImage (x86-64, requires FUSE/libfuse2): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.12.1-linux-x64.AppImage
 - Gentoo overlay (www-client/wrenchbrowse-bin): https://github.com/WrenchBrowser/wrenchbrowse/tree/main/packaging/gentoo
-- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.12.0.apk
+- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.12.1.apk
 - Changelog: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/CHANGELOG.md
 - Privacy policy: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/PRIVACY.md
 
@@ -25,9 +25,9 @@ Desktop (Windows and Linux):
 - Private tabs (Ctrl+Shift+N): no history, no password-save prompts, no saved zoom, a separate in-memory session, and cookies/cache/site data wiped when the last private tab closes or the browser quits.
 - Reader view (F9 or the 📖 toolbar button): extracts a page into a clean, text-only reading pane with adjustable text size and no scripts, ads or trackers. Save offline stores a text-only snapshot on the computer under Saved articles (side panel) for reading without a connection. Private tabs can use Reader view but never save articles and cannot open Saved articles.
 - Offline Saved articles are kept locally in saved-articles.json (at most 200 articles and 8,000,000 characters, newest first); nothing is uploaded or synced.
-- Rebuilt local encrypted password vault: envelope encryption with a random 256-bit data key sealed by AES-256-GCM and wrapped separately by the master password and a 32-character one-time recovery key (scrypt). Forgot master password? Recover with the recovery key, set a new master password and rotate the recovery key. Optional OS-keychain quick unlock (safeStorage; never stores the master password and refuses Linux's plaintext basic_text backend). Tags, favorites, extra URLs per login, password history, undo for deletes, sorting, CSV import and offline Generator 2.0 (random passwords or passphrases, strength meter, "Use in form"). Vaults from older versions upgrade automatically on unlock.
+- Rebuilt local encrypted password vault: envelope encryption with a random 256-bit data key sealed by AES-256-GCM and wrapped separately by the master password and a 32-character one-time recovery key (scrypt). Forgot master password? Recover with the recovery key, set a new master password and rotate the recovery key. Optional OS-keychain quick unlock (safeStorage; never stores the master password and refuses Linux's plaintext basic_text backend). Tags, favorites, extra URLs per login, password history, undo for deletes, sorting, CSV import and offline Generator 2.0 (random passwords or passphrases, strength meter, "Use in form"). An in-app CSV export tutorial (Passwords, Switch to WrenchBrowse or the first-run wizard) gives step-by-step export instructions for Brave, Chrome/Chromium, Edge, Firefox, Vivaldi and Opera plus import and secure-delete steps; the exported CSV is unencrypted plain text. Vaults from older versions upgrade automatically on unlock.
 - Memory Saver: choose 1, 5, 15, 30 or 60 minutes idle time, or turn sleeping off; the active tab, loading tabs and audible tabs never sleep.
-- Vertical tabs (left rail), compact density and colored collapsible tab groups persisted in tab-groups.json.
+- Vertical tabs (left rail), compact density and colored collapsible tab groups persisted in tab-groups.json. Long tab titles and URLs truncate cleanly in the tab-group picker.
 - New Tab customization: theme, aurora, sunset, ocean, forest or local image backgrounds; comfortable/compact density; minimal layout; editable quick links. All local settings.json / data-folder storage.
 - Reader typography: Dim, Sepia and Paper themes, serif/sans/mono fonts, text size, reading width and line spacing, stored only in reader-window local storage.
 - Cookie and site data controls: per-site listing and clearing, clear-all, block third-party cookies (applied on next launch), clear cookies and site data on close with a domain+subdomain allowlist. Clearing site data never touches bookmarks, history or passwords.
@@ -44,7 +44,7 @@ Desktop (Windows and Linux):
 
 Linux (x86-64):
 
-- Official tarball (WrenchBrowse-1.12.0-linux-x64.tar.gz, recommended: extract and run ./wrenchbrowse) and optional AppImage (WrenchBrowse-1.12.0-linux-x64.AppImage, requires FUSE/libfuse2) built on Ubuntu CI from the tagged source.
+- Official tarball (WrenchBrowse-1.12.1-linux-x64.tar.gz, recommended: extract and run ./wrenchbrowse) and optional AppImage (WrenchBrowse-1.12.1-linux-x64.AppImage, requires FUSE/libfuse2) built on Ubuntu CI from the tagged source.
 - Gentoo: a local Portage overlay in packaging/gentoo/ provides www-client/wrenchbrowse-bin (EAPI 8 binary ebuild). It installs the official tarball into /opt/wrenchbrowse, adds /usr/bin/wrenchbrowse, a desktop entry (wrenchbrowse.desktop), a 512x512 icon and a root-owned setuid chrome-sandbox helper.
 - Data folder on Linux: $XDG_CONFIG_HOME/WrenchBrowse, usually ~/.config/WrenchBrowse (same files as Windows). AppImage, tarball and Gentoo package share it.
 - Install on Gentoo: copy packaging/gentoo to /var/db/repos/wrenchbrowse, add a repos.conf entry and accept ~amd64 for www-client/wrenchbrowse-bin, then run emerge --ask www-client/wrenchbrowse-bin.

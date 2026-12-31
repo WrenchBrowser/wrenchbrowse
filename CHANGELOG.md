@@ -5,6 +5,23 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.12.1] - 2026-12-31
+
+A small 1.12 patch: the tab-group picker no longer overlaps long tab URLs, and moving passwords in from another browser now has a built-in tutorial.
+
+### Added
+
+- **Password CSV export tutorial.** A **How to export a CSV from your old browser** button in Passwords — and matching **How to export a passwords CSV…** buttons in Switch to WrenchBrowse and the first-run wizard — opens a local-only, step-by-step guide. It covers exporting saved logins as a CSV from Brave, Google Chrome / Chromium, Microsoft Edge, Mozilla Firefox, Vivaldi and Opera, then creating or unlocking the WrenchBrowse vault, importing the CSV and deleting the plain-text export securely. The guide loads no remote assets, makes no network requests and warns clearly that an exported CSV is unencrypted.
+
+### Fixed
+
+- **Tab groups tab picker overlap.** In Tab groups → Assign tabs to a group, long tab titles and URLs (including local `file:///` New Tab URLs) now truncate with an ellipsis inside their own row instead of running underneath the group dropdown. The cookie/site-data list shares the same row layout and gets the same clean truncation.
+- **CSV guide without a vault.** The tutorial button stays available in Passwords even before the vault is created or while it is locked, so you can read the export steps first.
+
+### Changed
+
+- Version bumped to **1.12.1** (`app/package.json`, `app/package-lock.json`, Android `versionName` 1.12.1 / `versionCode` 11201, artifacts `WrenchBrowse-Setup-1.12.1.exe`, `WrenchBrowse-1.12.1-linux-x64.AppImage`, `WrenchBrowse-1.12.1-linux-x64.tar.gz` and `WrenchBrowse-Android-1.12.1.apk`). The desktop features from 1.12.0 are unchanged; Android remains a maintenance build with the 1.11.0 feature set.
+
 ## [1.12.0] - 2026-12-31
 
 The "everything in its place" release — tabs, the password vault and everyday privacy controls are rebuilt on Windows and Linux.

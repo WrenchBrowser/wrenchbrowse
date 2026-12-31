@@ -23,6 +23,7 @@ let toastTimer = null;
 let lastRenderedPrivate = false;
 let wizardOpen = false;
 let wizardDismissed = false;
+let csvGuideOpen = false;
 let genLast = '';
 let clearAllArmed = false;
 let clearAllTimer = null;
@@ -691,7 +692,19 @@ function wizardOpts() {
 
 /* ---------- panel + wizard overlay ---------- */
 function syncOverlay() {
-  window.api.setOverlay(!!(panelOpen || wizardOpen || tabSearchOpen));
+  window.api.setOverlay(!!(panelOpen || wizardOpen || tabSearchOpen || csvGuideOpen));
+}
+function showCsvGuide() {
+  csvGuideOpen = true;
+  $('csvGuide').hidden = false;
+  syncOverlay();
+  $('csvGuideClose').focus();
+}
+function closeCsvGuide() {
+  if (!csvGuideOpen) return;
+  csvGuideOpen = false;
+  $('csvGuide').hidden = true;
+  syncOverlay();
 }
 function showWizard() {
   wizardOpen = true;
@@ -868,6 +881,7 @@ for (const b of document.querySelectorAll('#side button[data-sec]')) b.onclick =
 $('donateBtn').onclick = () => window.api.openDonate();
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (csvGuideOpen) { closeCsvGuide(); return; }
   if (wizardOpen) { finishWizard(); return; }
   if (panelOpen) closePanel();
 });
@@ -1273,6 +1287,15 @@ for (const id of ['migWhy', 'openWhyFromSettings', 'openWhyAbout']) {
   if ($(id)) $(id).onclick = () => window.api.openWhy();
 }
 $('openWizardFromSettings').onclick = () => showWizard();
+
+/* ---------- password CSV export tutorial ---------- */
+for (const id of ['pwCsvGuide', 'migCsvGuide', 'wizCsvGuide']) {
+  const b = $(id);
+  if (b) b.onclick = showCsvGuide;
+}
+$('csvGuideClose').onclick = closeCsvGuide;
+$('csvGuideDone').onclick = closeCsvGuide;
+$('csvGuide').onclick = (e) => { if (e.target === $('csvGuide')) closeCsvGuide(); };
 
 /* ---------- first-run wizard wiring ---------- */
 $('wizClose').onclick = () => finishWizard();

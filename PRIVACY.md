@@ -128,9 +128,11 @@ choices you choose to import are merged into WrenchBrowse's own `bookmarks.json`
 `settings.json` and zoom map, with duplicates skipped.
 
 **Local-only pages.** The Support tab (opened every launch), the Why WrenchBrowse comparison page
-and the Switch to WrenchBrowse wizard are bundled local HTML pages. They load no remote scripts,
-styles, fonts or images and make zero network requests. The Support page's donation addresses
-come only from the bundled `app/donations.json`.
+and the Switch to WrenchBrowse wizard are bundled local HTML pages. The password CSV export
+tutorial is rendered in the main toolbar page, and file imports use native file pickers. None of
+these screens load remote scripts, styles, fonts or images or make network requests. The Support
+page's donation addresses come only from the bundled `app/donations.json`. The CSV tutorial only
+displays instructions; it does not read the CSV or browser password files.
 
 **On Android**, everything stays in the app's private storage (not readable by other apps on a
 normal device):
