@@ -86,8 +86,9 @@ or images, and is never uploaded, synced or shared. On Windows it is written to
 `saved-articles.json` in `$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`); on
 Android it is stored in the `saved_articles` table of the app's private `sites.db` database. Each
 platform keeps at most 200 saved articles and 8,000,000 characters in total, dropping the oldest
-snapshots first. The text-size setting is kept locally (Windows/Linux: browser `Local Storage`;
-Android: SharedPreferences for regular tabs, in-memory only for private tabs).
+snapshots first. The typography settings (text size, theme, font, reading width and line spacing)
+are kept locally in the reader window's `Local Storage`; on Android the text-size setting is kept
+in SharedPreferences for regular tabs and in memory only for private tabs.
 
 ## Data stored on your computer
 
@@ -101,12 +102,15 @@ are used on both desktop platforms:
 | `history.json` | Pages you visited (URL, title, time), so history and local suggestions work |
 | `bookmarks.json` | Bookmarks you saved |
 | `saved-articles.json` | Text-only snapshots of articles you saved for offline reading (URL, title, byline, site, excerpt, plain-text blocks, time; at most 200 articles and 8,000,000 characters) |
-| `settings.json` | Your selected search engine and custom search URL |
+| `settings.json` | Your selected search engine and custom search URL; appearance (theme, accent, bookmarks-bar toggle, new-tab clock/quick-links/reduced-motion toggles); Memory Saver on/off and idle minutes; vertical tabs and compact density; New Tab background, density and minimal-layout choices; cookie controls (block third-party cookies, clear on close, allowlist); whether the first-run wizard has been finished |
+| `tab-groups.json` | Tab groups you created (name, colour, collapsed state) and which tab belongs to which group. Tabs themselves are never saved there. |
+| `newtab-bg.<ext>` | A copy of the local image you chose as the New Tab background, if you picked one. WrenchBrowse never downloads background images. |
 | `zoom.json` | Per-site zoom levels, keyed by website origin (for example `https://example.com: 1.25`). Nothing is stored for pages at 100%. |
-| `vault.json` | Your password vault. Entries are encrypted with AES-256-GCM using a key derived from your master password with scrypt. Passwords and usernames are never written in plaintext; without the master password the file cannot be decrypted. |
+| `vault.json` | Your password vault. A random 256-bit data key encrypts the entries with AES-256-GCM; that data key is wrapped separately by keys derived from your master password and from your recovery key with scrypt (N=32768, r=8, p=1). Passwords, usernames and the recovery key are never written in plaintext; without the master password or the recovery key the file cannot be decrypted. |
+| `quick-unlock.bin` | Only if you enable OS-keychain quick unlock: the vault's random data key encrypted by the operating system (DPAPI on Windows, the OS keyring on Linux) and bound to the vault's id. It is deleted when quick unlock is turned off, the vault is reset, the master password changes, or the vault is recovered or gets a new recovery key. The master password is never stored. |
 | `pw-never.json` | Sites you told the browser never to offer to save a login for |
 | `adblock-engine.bin` | Cached copy of the downloaded filter lists |
-| Chromium profile folders (`Cache`, `Local Storage`, `Network`, `Partitions`, …) | Standard browser storage for the sites you visit, including cookies for sites where you sign in; your new tab's quick links and new tab engine choice are kept in `Local Storage` |
+| Chromium profile folders (`Cache`, `Local Storage`, `Network`, `Partitions`, …) | Standard browser storage for the sites you visit, including cookies and site data for sites where you sign in; your New Tab quick links, Reader typography preferences and new tab engine choice are kept in `Local Storage`. Cookie & site-data controls in Settings → Privacy clear this data by site, all at once, or when the browser closes if you enable clear-on-close (keeping your allowlisted domains and their subdomains). |
 
 WrenchBrowse does not upload any of these files anywhere. Find in page and the tab switcher work
 entirely inside the app and make no network requests. You can delete the files at any time by
@@ -114,6 +118,19 @@ closing the browser and removing `%APPDATA%\WrenchBrowse` on Windows or
 `$XDG_CONFIG_HOME/WrenchBrowse` on Linux; uninstalling the app or package leaves your data in place
 by default. The Gentoo package, AppImage and tarball all use the same XDG data folder, so your
 profile carries over between them.
+
+**Switching from another browser.** The first-run wizard and the Switch to WrenchBrowse panel read
+the chosen browser's local profile files on your PC only — Chromium `Bookmarks`, `Preferences` and
+`History` (the history SQLite database is opened from a temporary copy). That browser's encrypted
+`Login Data` is never opened; the wizard only shows CSV export instructions for passwords. The
+files are not modified and nothing is uploaded. Bookmarks, history, search-engine and appearance
+choices you choose to import are merged into WrenchBrowse's own `bookmarks.json`, `history.json`,
+`settings.json` and zoom map, with duplicates skipped.
+
+**Local-only pages.** The Support tab (opened every launch), the Why WrenchBrowse comparison page
+and the Switch to WrenchBrowse wizard are bundled local HTML pages. They load no remote scripts,
+styles, fonts or images and make zero network requests. The Support page's donation addresses
+come only from the bundled `app/donations.json`.
 
 **On Android**, everything stays in the app's private storage (not readable by other apps on a
 normal device):

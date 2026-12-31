@@ -1,7 +1,7 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const APPEARANCE = window.WBAppearance;
-const SECTIONS = ['bookmarks', 'history', 'downloads', 'saved', 'passwords', 'settings', 'about'];
+const SECTIONS = ['bookmarks', 'history', 'downloads', 'saved', 'passwords', 'groups', 'settings', 'migrate', 'about'];
 let state = null;
 let currentAppearance = APPEARANCE.appearanceDefaults();
 let urlFocused = false;
@@ -9,12 +9,23 @@ let panelOpen = false;
 let section = 'bookmarks';
 let histTimer = null;
 let pwEntries = [];
+let pwTag = '';
+let pwUndoEntry = null;
+let pwUndoTimer = null;
+let pwPendingKey = '';
+let pwPendingReason = '';
+let pwRecoveryOpen = false;
 let saveAfterUnlock = false;
 let tabSearchOpen = false;
 let tabSearchSel = 0;
 let savedRows = [];
 let toastTimer = null;
 let lastRenderedPrivate = false;
+let wizardOpen = false;
+let wizardDismissed = false;
+let genLast = '';
+let clearAllArmed = false;
+let clearAllTimer = null;
 
 function activeTab() {
   return state ? state.tabs.find((t) => t.id === state.active) : null;
@@ -56,18 +67,41 @@ function item(title, sub, onOpen, actions, cls) {
 }
 function emptyNote(parent, text) { parent.append(el('div', 'empty', text)); }
 
+/* ---------- tabs + tab groups ---------- */
 function renderTabs(s) {
   const tabsEl = $('tabs');
   tabsEl.textContent = '';
-  for (const t of s.tabs) {
-    const e = el('div', 'tab' + (t.id === s.active ? ' on' : '') + (t.sleeping ? ' zz' : '') + (t.private ? ' pv' : ''));
-    if (t.private) e.title = 'Private tab — no history is saved, and cookies, cache and site data are wiped when the last private tab closes.';
-    else if (t.sleeping) e.title = 'Sleeping to save memory. Click to wake it.';
+  const vertical = s.settings.tabsLayout === 'vertical';
+  const groupMap = new Map((s.groups || []).map((g) => [g.id, g]));
+  const addTab = (t) => {
+    const grp = t.groupId ? groupMap.get(t.groupId) : null;
+    const e = el('div', 'tab' + (t.id === s.active ? ' on' : '') + (t.sleeping ? ' zz' : '') + (t.private ? ' pv' : '') + (grp ? ' grouped' : ''));
+    if (grp) e.style.setProperty('--grp', grp.color);
+    const base = (t.private ? 'Private tab — no history is saved, and cookies, cache and site data are wiped when the last private tab closes.' : (t.sleeping ? 'Sleeping to save memory. Click to wake it.' : ''));
+    e.title = (grp ? `Group: ${grp.name}. ` : '') + (base || t.url || '');
     const x = el('b', '', '×');
     x.onclick = (ev) => { ev.stopPropagation(); window.api.closeTab(t.id); };
     e.onclick = () => window.api.selectTab(t.id);
     e.append(el('span', '', (t.loading ? '… ' : '') + (t.private ? '🕶 ' : '') + t.title), x);
     tabsEl.append(e);
+  };
+  const addGroupHead = (g, count) => {
+    const h = el('button', vertical ? 'grp-head' : 'grp-chip', `${g.collapsed ? '▸' : '▾'} ${g.name} (${count})`);
+    h.type = 'button';
+    h.style.setProperty('--grp', g.color);
+    h.title = `Group: ${g.name} — click to ${g.collapsed ? 'expand' : 'collapse'}`;
+    h.onclick = () => window.api.updateGroup(g.id, { collapsed: !g.collapsed });
+    tabsEl.append(h);
+  };
+  // Ungrouped tabs first, then one labelled run per group in the order the groups were created.
+  for (const t of s.tabs) {
+    if (!t.groupId || !groupMap.has(t.groupId)) addTab(t);
+  }
+  for (const g of s.groups || []) {
+    const members = s.tabs.filter((t) => t.groupId === g.id);
+    if (!members.length) continue;
+    addGroupHead(g, members.length);
+    if (!g.collapsed) for (const t of members) addTab(t);
   }
   tabsEl.append(btn('+', () => window.api.newTab()));
   const pv = btn('🕶', () => window.api.newPrivateTab());
@@ -183,51 +217,197 @@ async function loadHistory() {
   }
 }
 
-/* ---------- passwords ---------- */
+/* ---------- passwords vault ---------- */
 function pwView() {
-  const v = state && state.vault;
-  $('pwSetup').style.display = v && !v.exists ? 'block' : 'none';
-  $('pwLocked').style.display = v && v.exists && !v.unlocked ? 'block' : 'none';
-  $('pwMain').style.display = v && v.unlocked ? 'block' : 'none';
+  const v = (state && state.vault) || { exists: false, unlocked: false };
+  const showKey = !!pwPendingKey && !!v.unlocked;
+  $('pwSetup').style.display = !v.exists && !showKey ? 'block' : 'none';
+  $('pwLocked').style.display = v.exists && !v.unlocked && !pwRecoveryOpen && !showKey ? 'block' : 'none';
+  $('pwRecovery').hidden = !(v.exists && !v.unlocked && pwRecoveryOpen);
+  $('pwKeyPanel').hidden = !showKey;
+  $('pwMain').style.display = v.exists && v.unlocked && !showKey ? 'block' : 'none';
+  $('pwQuickWrap').hidden = !v.quickUnlockEnabled;
+  if (state && state.vault && state.vault.exists) {
+    $('pwRegenBtn').textContent = v.hasRecovery ? 'Generate a new recovery key (replaces the old one)' : 'Create a recovery key';
+  }
+  if (showKey) {
+    $('pwKeyText').textContent = pwPendingKey;
+    $('pwKeyReason').textContent = pwPendingReason || 'This is the only time it will be shown.';
+    const ack = $('pwKeyAck');
+    $('pwKeyContinue').disabled = !ack.checked;
+  }
+  const quick = $('pwQuickToggle');
+  if (quick && state && state.vault) {
+    quick.checked = !!v.quickUnlockEnabled;
+    quick.disabled = !v.quickUnlockAvailable;
+    $('pwQuickHint').textContent = v.quickUnlockAvailable
+      ? 'Stores a random vault key encrypted by this device\'s OS credential store (Windows DPAPI, macOS Keychain, or Linux libsecret/kwallet). Your master password is never stored. Anyone who can use your OS account can unlock the vault.'
+      : 'Not available: this system has no secure OS keychain that WrenchBrowse can use, so quick unlock stays off.';
+  }
+}
+function clearPendingKey() {
+  pwPendingKey = '';
+  pwPendingReason = '';
+  const ack = $('pwKeyAck');
+  if (ack) ack.checked = false;
+  const t = $('pwKeyText');
+  if (t) t.textContent = '';
+  const m = $('pwKeyMsg');
+  if (m) m.textContent = '';
+}
+function pwMsg(text, ok) {
+  const m = $('pwMsg');
+  m.textContent = text || '';
+  m.className = 'msg' + (ok ? ' ok' : '');
 }
 async function refreshPw() {
   pwView();
   if (!state || !state.vault.unlocked) return;
   const r = await window.api.pwList();
-  if (!r.ok) { $('pwMsg').textContent = r.error; return; }
+  if (!r.ok) { pwMsg(r.error); return; }
   pwEntries = r.entries;
+  renderPwTags();
   renderPwList();
+}
+function renderPwTags() {
+  const box = $('pwTags');
+  box.textContent = '';
+  const counts = new Map();
+  for (const e of pwEntries) for (const tag of e.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1);
+  if (pwTag && !counts.has(pwTag)) pwTag = '';
+  if (!counts.size) return;
+  const mk = (label, tag, n) => {
+    const b = btn(`${label}${n !== undefined ? ` (${n})` : ''}`, () => { pwTag = tag; renderPwTags(); renderPwList(); });
+    b.type = 'button';
+    b.className = 'chip' + (pwTag === tag ? ' on' : '');
+    return b;
+  };
+  box.append(mk('All logins', '', pwEntries.length));
+  for (const [tag, n] of [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]))) box.append(mk(tag, tag, n));
 }
 function renderPwList() {
   const list = $('pwList');
   list.textContent = '';
   const q = $('pq').value.trim().toLowerCase();
-  const rows = pwEntries.filter((e) => !q || `${e.title} ${e.url} ${e.username}`.toLowerCase().includes(q));
-  if (!rows.length) { emptyNote(list, pwEntries.length ? 'No matches.' : 'No logins yet. Add one, or import a CSV from your old browser.'); return; }
+  const favOnly = $('pwFavOnly').checked;
+  const rows = pwEntries.filter((e) => {
+    if (favOnly && !e.favorite) return false;
+    if (pwTag && !(e.tags || []).includes(pwTag)) return false;
+    if (!q) return true;
+    return `${e.title} ${e.url} ${e.username} ${(e.tags || []).join(' ')}`.toLowerCase().includes(q);
+  });
+  const sort = $('pwSort').value;
+  rows.sort((a, b) => {
+    if (sort === 'recent') return (b.updated || 0) - (a.updated || 0);
+    if (sort === 'site') return String(a.url).localeCompare(String(b.url)) || String(a.title).localeCompare(String(b.title));
+    return String(a.title || a.url).localeCompare(String(b.title || b.url));
+  });
+  if (!rows.length) {
+    emptyNote(list, pwEntries.length ? 'No matches.' : 'No logins yet. Add one, generate a strong password, or import a CSV from your old browser.');
+    return;
+  }
   for (const e of rows) {
-    const acts = [];
-    if (e.match) acts.push(btn('Fill', async () => { const r = await window.api.pwFill(e.id); if (!r.ok) $('pwMsg').textContent = r.error; }));
-    acts.push(btn('User', () => window.api.pwCopy(e.id, 'user').then(() => { $('pwMsg').textContent = 'Username copied.'; })));
-    acts.push(btn('Pass', () => window.api.pwCopy(e.id, 'pass').then(() => { $('pwMsg').textContent = 'Password copied. The clipboard clears in 30 seconds.'; })));
-    const made = item(e.title, `${e.username || '(no username)'} · ${e.url}`, null, acts, e.match ? 'match' : '');
+    const subline = `${e.username || '(no username)'} · ${e.url}`;
+    const made = item(e.title || e.url, subline, null, [], e.match ? 'match' : '');
+    const titleEl = made.row.querySelector('.t');
+    for (const tag of e.tags || []) titleEl.append(el('span', 'tagchip', tag));
+
+    const star = btn(e.favorite ? '★' : '☆', async () => {
+      const r = await window.api.pwSave({ id: e.id, favorite: !e.favorite });
+      if (!r.ok) { pwMsg(r.error); return; }
+      refreshPw();
+    });
+    star.type = 'button';
+    star.className = 'fav';
+    star.title = e.favorite ? 'Remove from favorites' : 'Mark as favorite';
+    star.setAttribute('aria-label', star.title);
+    made.row.insertBefore(star, made.row.firstChild);
+
+    const acts = el('div', 'item-actions');
+    if (e.match) acts.append(btn('Fill', async () => { const r = await window.api.pwFill(e.id); if (!r.ok) pwMsg(r.error); }));
+    acts.append(btn('Copy user', async () => {
+      const r = await window.api.pwCopy(e.id, 'user');
+      pwMsg(r.ok ? 'Username copied.' : r.error, r.ok);
+    }));
+    acts.append(btn('Copy pass', async () => {
+      const r = await window.api.pwCopy(e.id, 'pass');
+      pwMsg(r.ok ? 'Password copied. The clipboard clears in 30 seconds.' : r.error, r.ok);
+    }));
+
+    let shown = false;
+    let hideTimer = null;
     const showBtn = btn('Show', async () => {
+      if (shown) {
+        shown = false; showBtn.textContent = 'Show'; clearTimeout(hideTimer);
+        made.sub.textContent = subline;
+        return;
+      }
       const r = await window.api.pwReveal(e.id);
-      if (!r.ok) { $('pwMsg').textContent = r.error; return; }
-      made.sub.textContent = r.password;
-      setTimeout(() => { made.sub.textContent = `${e.username || '(no username)'} · ${e.url}`; }, 10000);
+      if (!r.ok) { pwMsg(r.error); return; }
+      shown = true; showBtn.textContent = 'Hide';
+      made.sub.textContent = `${e.username || '(no username)'} · ${r.password}`;
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => { shown = false; showBtn.textContent = 'Show'; made.sub.textContent = subline; }, 15000);
     });
-    const editBtn = btn('Edit', async () => {
+    acts.append(showBtn);
+
+    acts.append(btn('Edit', async () => {
       const r = await window.api.pwGet(e.id);
-      if (r.ok) openPwForm(r.entry); else $('pwMsg').textContent = r.error;
-    });
+      if (r.ok) { openPwForm(r.entry); $('pwForm').scrollIntoView({ block: 'nearest' }); }
+      else pwMsg(r.error);
+    }));
+
     let armed = false;
+    let armTimer = null;
     const delBtn = btn('Delete', async () => {
-      if (!armed) { armed = true; delBtn.textContent = 'Sure?'; setTimeout(() => { armed = false; delBtn.textContent = 'Delete'; }, 3000); return; }
+      if (!armed) {
+        armed = true; delBtn.textContent = 'Sure?';
+        clearTimeout(armTimer);
+        armTimer = setTimeout(() => { armed = false; delBtn.textContent = 'Delete'; }, 3000);
+        return;
+      }
+      clearTimeout(armTimer);
       const r = await window.api.pwDelete(e.id);
-      if (!r.ok) $('pwMsg').textContent = r.error; else refreshPw();
+      if (!r.ok) { pwMsg(r.error); return; }
+      if (r.entry) showPwUndo(r.entry);
+      pwMsg('');
+      refreshPw();
     });
-    made.row.append(showBtn, editBtn, delBtn);
+    acts.append(delBtn);
+    made.row.append(acts);
     list.append(made.row);
+  }
+}
+function showPwUndo(entry) {
+  clearTimeout(pwUndoTimer);
+  pwUndoEntry = entry;
+  $('pwUndoText').textContent = `Deleted “${entry.title || entry.url}”.`;
+  $('pwUndoWrap').hidden = false;
+  pwUndoTimer = setTimeout(hidePwUndo, 15000);
+}
+function hidePwUndo() {
+  clearTimeout(pwUndoTimer);
+  pwUndoTimer = null;
+  pwUndoEntry = null;
+  const w = $('pwUndoWrap');
+  if (w) w.hidden = true;
+}
+function renderPfHistory(hist) {
+  const wrap = $('pfHistoryWrap');
+  const box = $('pfHistory');
+  box.textContent = '';
+  if (!hist || !hist.length) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const entries = hist.filter((h) => h && h.password).slice().reverse();
+  if (!entries.length) { wrap.hidden = true; return; }
+  for (const h of entries) {
+    const row = el('div', '', `${new Date(h.changedAt || Date.now()).toLocaleString()} — `);
+    const pw = el('span', 'mono', '••••••••');
+    let vis = false;
+    const b = btn('Show', () => { vis = !vis; pw.textContent = vis ? h.password : '••••••••'; b.textContent = vis ? 'Hide' : 'Show'; });
+    b.style.height = '22px'; b.style.padding = '0 6px'; b.style.marginLeft = '4px'; b.style.fontSize = '11.5px';
+    row.append(pw, b);
+    box.append(row);
   }
 }
 function openPwForm(e) {
@@ -239,11 +419,51 @@ function openPwForm(e) {
   $('pfUser').value = x.username || '';
   $('pfPass').value = x.password || '';
   $('pfPass').type = 'password';
+  $('pfTags').value = (x.tags || []).join(', ');
+  $('pfUrls').value = (x.urls || []).join('\n');
+  $('pfFav').checked = !!x.favorite;
   $('pfNotes').value = x.notes || '';
+  renderPfHistory(x.passwordHistory || []);
 }
 function closePwForm() {
   $('pwForm').style.display = 'none';
-  for (const id of ['pfUrl', 'pfTitle', 'pfUser', 'pfPass', 'pfNotes']) $(id).value = '';
+  $('pwForm').dataset.id = '';
+  for (const id of ['pfUrl', 'pfTitle', 'pfUser', 'pfPass', 'pfTags', 'pfUrls', 'pfNotes']) $(id).value = '';
+  $('pfFav').checked = false;
+  $('pfHistoryWrap').hidden = true;
+  $('pfHistory').textContent = '';
+}
+function setGenOpen(open) {
+  $('pwGen').style.display = open ? 'block' : 'none';
+  if (open) {
+    syncGenMode();
+    runGen();
+  }
+}
+function syncGenMode() {
+  const pass = $('genMode').value === 'passphrase';
+  $('genRandomOpts').hidden = pass;
+  $('genPhraseOpts').hidden = !pass;
+}
+function genOpts() {
+  if ($('genMode').value === 'passphrase') {
+    return { mode: 'passphrase', words: Number($('genWords').value), separator: $('genSep').value, capitalize: $('genCap').checked };
+  }
+  return {
+    mode: 'random', length: Number($('genLen').value),
+    lowercase: $('genLower').checked, uppercase: $('genUpper').checked,
+    numbers: $('genNum').checked, symbols: $('genSym').checked,
+    excludeAmbiguous: $('genAmb').checked,
+  };
+}
+async function runGen() {
+  const r = await window.api.pwGenerate(genOpts());
+  if (!r.ok) { $('genOut').value = ''; genLast = ''; $('genStrengthLabel').textContent = r.error || 'Could not generate a password.'; $('genStrengthBar').style.width = '0%'; return; }
+  genLast = r.password;
+  $('genOut').value = r.password;
+  const st = r.strength || { score: 0, label: 'Very weak', bits: 0 };
+  $('genStrengthBar').style.width = [12, 30, 52, 76, 100][Math.max(0, Math.min(4, st.score))] + '%';
+  $('genStrengthLabel').textContent = `${st.label} · about ${st.bits} bits of entropy`;
 }
 
 /* ---------- settings ---------- */
@@ -252,6 +472,17 @@ function applyAppearanceToChrome(a) {
   APPEARANCE.apply(document.documentElement, norm);
   document.body.classList.toggle('nobm', !norm.bookmarksBar);
   return norm;
+}
+function applyLayout(st) {
+  const compact = st.compact === true;
+  const vertical = st.tabsLayout === 'vertical';
+  document.body.classList.toggle('compact', compact);
+  document.body.classList.toggle('vertical', vertical);
+  const root = document.documentElement.style;
+  root.setProperty('--tabs-h', (compact ? 28 : 40) + 'px');
+  root.setProperty('--bar-h', (compact ? 36 : 48) + 'px');
+  root.setProperty('--bm-h', (compact ? 26 : 32) + 'px');
+  root.setProperty('--rail-w', (compact ? 156 : 180) + 'px');
 }
 function syncAppearanceControls(a) {
   const norm = APPEARANCE.normalizeAppearance(a);
@@ -285,16 +516,212 @@ function fillSettings() {
   $('customUrl').value = state.settings.custom;
   $('customWrap').style.display = sel.value === 'custom' ? 'block' : 'none';
   syncAppearanceControls(currentAppearance);
+
+  const st = state.settings;
+  $('tabsLayout').value = st.tabsLayout === 'vertical' ? 'vertical' : 'horizontal';
+  $('optCompact').checked = st.compact === true;
+  $('optMemorySaver').checked = st.memorySaver !== false;
+  $('memoryMinutes').value = String(st.memorySaverMinutes || 5);
+  $('memWrap').hidden = st.memorySaver === false;
+  $('ntBackground').value = st.ntBackground || 'theme';
+  $('ntDensity').value = st.ntDensity || 'comfortable';
+  $('optNtMinimal').checked = st.ntMinimal === true;
+  $('optBlockThirdParty').checked = st.blockThirdPartyCookies === true;
+  $('optClearOnClose').checked = st.clearOnClose === true;
+  $('closeAllowlist').value = (st.closeAllowlist || []).join('\n');
 }
 
-/* ---------- panel ---------- */
+/* ---------- cookies & site data ---------- */
+async function loadSites() {
+  const list = $('siteDataList');
+  const r = await window.api.privacyStatus();
+  list.textContent = '';
+  if (!r || !r.ok) { emptyNote(list, 'Could not read stored cookies.'); return; }
+  if (!r.domains || !r.domains.length) { emptyNote(list, 'No cookies stored on this PC right now.'); return; }
+  for (const d of r.domains) {
+    const row = el('div', 'site-row');
+    const left = el('div');
+    left.append(el('span', 'host', d.domain), el('span', 'cnt', `${d.count} cookie${d.count === 1 ? '' : 's'}`));
+    left.style.minWidth = '0';
+    const clear = btn('Clear', async () => {
+      const res = await window.api.clearSiteData(d.domain);
+      if (!res.ok) { $('privacyMsg').textContent = res.error || 'Could not clear that site.'; return; }
+      $('privacyMsg').textContent = `Cleared cookies and site data for ${d.domain}.`;
+      loadSites();
+    });
+    clear.type = 'button';
+    row.append(left, clear);
+    list.append(row);
+  }
+}
+function resetClearAllButton() {
+  clearAllArmed = false;
+  clearTimeout(clearAllTimer);
+  $('clearAllCookies').textContent = 'Clear all cookies & site data now';
+}
+
+/* ---------- tab groups panel ---------- */
+function renderGroups() {
+  if (!state) return;
+  const groups = state.groups || [];
+  const list = $('grpList');
+  list.textContent = '';
+  if (!groups.length) emptyNote(list, 'No groups yet. Create one above, then assign tabs to it below.');
+  const colors = ['#8b5cf6', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#ec4899', '#14b8a6', '#64748b'];
+  const colorNames = { '#8b5cf6': 'Violet', '#3b82f6': 'Blue', '#22c55e': 'Green', '#f59e0b': 'Amber', '#ef4444': 'Red', '#ec4899': 'Pink', '#14b8a6': 'Teal', '#64748b': 'Slate' };
+  for (const g of groups) {
+    const row = el('div', 'grp-row');
+    const pill = el('span', 'bar-pill');
+    pill.style.background = g.color;
+    const name = el('input');
+    name.type = 'text'; name.value = g.name; name.maxLength = 40; name.spellcheck = false;
+    name.setAttribute('aria-label', 'Group name');
+    name.onchange = async () => {
+      const r = await window.api.updateGroup(g.id, { name: name.value });
+      if (!r.ok) $('grpMsg').textContent = r.error || 'Could not rename group.';
+    };
+    const col = el('select');
+    col.setAttribute('aria-label', 'Group color');
+    for (const c of colors) { const o = el('option', '', colorNames[c] || c); o.value = c; col.append(o); }
+    col.value = g.color;
+    col.onchange = async () => {
+      const r = await window.api.updateGroup(g.id, { color: col.value });
+      if (!r.ok) $('grpMsg').textContent = r.error || 'Could not change color.';
+    };
+    const count = state.tabs.filter((t) => t.groupId === g.id).length;
+    const toggle = btn(g.collapsed ? 'Expand' : 'Collapse', async () => {
+      const r = await window.api.updateGroup(g.id, { collapsed: !g.collapsed });
+      if (!r.ok) $('grpMsg').textContent = r.error || 'Could not update group.';
+    });
+    toggle.type = 'button';
+    let armed = false;
+    let armTimer = null;
+    const del = btn('Delete group', async () => {
+      if (!armed) {
+        armed = true; del.textContent = 'Sure? Tabs stay open';
+        clearTimeout(armTimer);
+        armTimer = setTimeout(() => { armed = false; del.textContent = 'Delete group'; }, 3500);
+        return;
+      }
+      clearTimeout(armTimer);
+      const r = await window.api.deleteGroup(g.id);
+      if (!r.ok) $('grpMsg').textContent = r.error || 'Could not delete group.';
+      else $('grpMsg').textContent = 'Group deleted. Its tabs are still open.';
+    });
+    del.type = 'button';
+    del.className = 'danger';
+    row.append(pill, name, el('span', 'small', `${count} tab${count === 1 ? '' : 's'}`), col, toggle, del);
+    list.append(row);
+  }
+  const tabList = $('grpTabList');
+  tabList.textContent = '';
+  if (!state.tabs.length) { emptyNote(tabList, 'No open tabs.'); return; }
+  for (const t of state.tabs) {
+    const row = el('div', 'site-row');
+    const left = el('div');
+    left.style.minWidth = '0';
+    left.append(el('span', 'host', (t.private ? '🕶 ' : '') + (t.title || 'New tab')), el('span', 'cnt', t.url || ''));
+    const sel = el('select');
+    sel.setAttribute('aria-label', `Group for ${t.title || 'tab'}`);
+    const none = el('option', '', 'No group'); none.value = ''; sel.append(none);
+    for (const g of groups) { const o = el('option', '', g.name); o.value = g.id; sel.append(o); }
+    sel.value = t.groupId && groups.some((g) => g.id === t.groupId) ? t.groupId : '';
+    sel.onchange = async () => {
+      const r = await window.api.setTabGroup(t.id, sel.value);
+      if (!r.ok) $('grpMsg').textContent = r.error || 'Could not move tab.';
+    };
+    row.append(left, sel);
+    tabList.append(row);
+  }
+}
+
+/* ---------- Switch to WrenchBrowse (migration) ---------- */
+async function scanProfilesInto(listEl, msgEl, getOpts) {
+  msgEl.textContent = 'Scanning this PC for browser profiles…';
+  listEl.textContent = '';
+  const r = await window.api.migrateScan();
+  if (!r || !r.ok) { msgEl.textContent = 'Could not scan browser profiles on this PC.'; return; }
+  const profiles = r.profiles || [];
+  const manual = r.manual || [];
+  if (!profiles.length && !manual.length) {
+    msgEl.textContent = 'No other browser profiles were found on this PC.';
+    emptyNote(listEl, 'Nothing to import automatically. You can still import a bookmarks HTML or JSON file.');
+    return;
+  }
+  msgEl.textContent = profiles.length ? `Found ${profiles.length} browser profile${profiles.length === 1 ? '' : 's'} on this PC. Nothing leaves this PC.` : 'No Chromium-based profiles were found on this PC.';
+  for (const p of profiles) {
+    const row = el('div', 'wiz-profile');
+    const left = el('div');
+    left.style.minWidth = '0';
+    left.append(el('strong', '', `${p.browser} — ${p.profile}`));
+    const parts = [`${p.bookmarks} bookmark${p.bookmarks === 1 ? '' : 's'}`, `${p.history} history entr${p.history === 1 ? 'y' : 'ies'}`];
+    if (p.hasPasswords) parts.push('passwords: use Export passwords');
+    left.append(el('div', 'u', parts.join(' · ')));
+    if (p.hasPasswords && p.passwordHint) left.append(el('div', 'u', p.passwordHint));
+    const b = btn('Import', async () => {
+      const o = getOpts();
+      if (!o.bookmarks && !o.history && !o.settings) { msgEl.textContent = 'Tick at least one thing to import.'; return; }
+      b.disabled = true;
+      const res = await window.api.migrateImport(p.id, o);
+      b.disabled = false;
+      if (!res || !res.ok) { msgEl.textContent = (res && res.error) || 'Import failed.'; return; }
+      const bits = [];
+      if (o.bookmarks) bits.push(`${res.bookmarks} new bookmarks (${res.bookmarksDup} already there)`);
+      if (o.history) bits.push(`${res.history} new history entries (${res.historyDup} already there)`);
+      if (o.settings) {
+        const keys = Object.keys(res.applied || {});
+        bits.push(keys.length ? `preferences applied: ${keys.join(', ')}` : 'preferences: nothing recognised to apply');
+      }
+      msgEl.textContent = `Imported from ${p.browser} (${p.profile}): ${bits.join('; ')}. You can run this again anytime; duplicates are skipped.`;
+    });
+    b.type = 'button';
+    row.append(left, b);
+    listEl.append(row);
+  }
+  for (const m of manual) {
+    const note = el('div', 'note');
+    note.append(el('strong', '', `${m.name}: `), document.createTextNode(m.hint || ''));
+    listEl.append(note);
+  }
+}
+function sectionMigrateOpts() { return { bookmarks: true, history: true, settings: true }; }
+function wizardOpts() {
+  return { bookmarks: $('wizOptBookmarks').checked, history: $('wizOptHistory').checked, settings: $('wizOptSettings').checked };
+}
+
+/* ---------- panel + wizard overlay ---------- */
+function syncOverlay() {
+  window.api.setOverlay(!!(panelOpen || wizardOpen || tabSearchOpen));
+}
+function showWizard() {
+  wizardOpen = true;
+  wizardDismissed = false;
+  $('wizard').hidden = false;
+  $('wizList').textContent = '';
+  $('wizMsg').textContent = '';
+  syncOverlay();
+  // Scan right away so Brave (or any other browser on this PC) is offered as the first-launch import option.
+  setTimeout(() => {
+    if (!wizardOpen) return;
+    scanProfilesInto($('wizList'), $('wizMsg'), wizardOpts);
+  }, 60);
+}
+async function finishWizard() {
+  if (!wizardOpen) return;
+  wizardOpen = false;
+  wizardDismissed = true;
+  $('wizard').hidden = true;
+  syncOverlay();
+  try { await window.api.finishOnboarding(); } catch { /* keep browsing */ }
+}
 function showSection() {
   for (const b of document.querySelectorAll('#side button[data-sec]')) b.classList.toggle('on', b.dataset.sec === section);
   for (const s of document.querySelectorAll('.sec')) s.style.display = s.id === 'sec-' + section ? 'block' : 'none';
   if (section === 'history') loadHistory();
   if (section === 'saved') loadSaved();
-  if (section === 'settings') fillSettings();
-  if (section === 'passwords') refreshPw();
+  if (section === 'settings') { fillSettings(); loadSites(); }
+  if (section === 'passwords') { pwView(); refreshPw(); }
+  if (section === 'groups') renderGroups();
   if (state) { renderBookmarksList(state); renderDownloads(state); }
 }
 function openPanel(sec) {
@@ -302,19 +729,22 @@ function openPanel(sec) {
   if (SECTIONS.includes(sec)) section = sec;
   panelOpen = true;
   $('panel').style.display = 'flex';
-  window.api.setOverlay(true);
+  syncOverlay();
   showSection();
 }
 function closePanel(notify) {
   panelOpen = false;
   $('panel').style.display = 'none';
-  if (notify !== false) window.api.setOverlay(false);
+  if (notify !== false) syncOverlay();
 }
 
 function render(s) {
+  if (!s) return;
   const prevUnlocked = state && state.vault.unlocked;
   state = s;
   currentAppearance = applyAppearanceToChrome(s.settings);
+  applyLayout(s.settings);
+  if (s.settings.onboarded === false && !wizardOpen && !wizardDismissed) showWizard();
   renderTabs(s);
   renderBar(s);
   const cur = s.tabs.find((t) => t.id === s.active);
@@ -347,8 +777,16 @@ function render(s) {
   if (panelOpen) {
     if (section === 'bookmarks') renderBookmarksList(s);
     if (section === 'downloads') renderDownloads(s);
+    if (section === 'groups') renderGroups();
     if (section === 'passwords') {
-      if (prevUnlocked !== s.vault.unlocked) { if (!s.vault.unlocked) { pwEntries = []; closePwForm(); } refreshPw(); } else pwView();
+      if (prevUnlocked !== s.vault.unlocked) {
+        if (!s.vault.unlocked) {
+          pwEntries = []; pwTag = '';
+          closePwForm(); hidePwUndo(); clearPendingKey();
+          if (prevUnlocked === true) pwMsg('');
+        }
+        refreshPw();
+      } else pwView();
     }
   }
 }
@@ -428,7 +866,11 @@ $('keyBtn').onclick = () => (panelOpen && section === 'passwords' ? closePanel()
 $('menu').onclick = () => (panelOpen ? closePanel() : openPanel('bookmarks'));
 for (const b of document.querySelectorAll('#side button[data-sec]')) b.onclick = () => { section = b.dataset.sec; showSection(); };
 $('donateBtn').onclick = () => window.api.openDonate();
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panelOpen) closePanel(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (wizardOpen) { finishWizard(); return; }
+  if (panelOpen) closePanel();
+});
 
 $('hq').oninput = () => { clearTimeout(histTimer); histTimer = setTimeout(loadHistory, 150); };
 $('hClear').onclick = async () => { await window.api.historyClear(); loadHistory(); };
@@ -438,56 +880,238 @@ $('bmExport').onclick = async () => {
 };
 $('bmImport').onclick = async () => {
   const r = await window.api.importBookmarks();
-  $('bmMsg').textContent = r.ok ? `Imported ${r.added} new bookmarks.` : r.error;
+  $('bmMsg').textContent = r.ok ? `Imported ${r.added} new bookmarks (${r.dup || 0} already there).` : r.error;
 };
 
+/* ---------- vault: setup, unlock, recovery, key panel ---------- */
+function optimisticVault(patch) { if (state && state.vault) Object.assign(state.vault, patch); }
 $('pwCreate').onclick = async () => {
   const a = $('pwNew1').value;
-  if (a !== $('pwNew2').value) { $('pwMsg').textContent = 'The two passwords do not match.'; return; }
+  if (a.length < 8) { pwMsg('Master password needs at least 8 characters.'); return; }
+  if (a !== $('pwNew2').value) { pwMsg('The two passwords do not match.'); return; }
   const r = await window.api.pwCreate(a);
   $('pwNew1').value = ''; $('pwNew2').value = '';
-  $('pwMsg').textContent = r.ok ? 'Vault created and unlocked.' : r.error;
-  if (r.ok) finishPendingSave();
+  if (!r.ok) { pwMsg(r.error); return; }
+  pwMsg('');
+  optimisticVault({ exists: true, unlocked: true, hasRecovery: true, quickUnlockEnabled: false });
+  pwRecoveryOpen = false;
+  pwPendingKey = r.recoveryKey || '';
+  pwPendingReason = 'This recovery key was just created for your new vault.';
+  $('pwKeyAck').checked = false;
+  pwView();
+  refreshPw();
+  finishPendingSave();
 };
 async function finishPendingSave() {
   if (!saveAfterUnlock) return;
   saveAfterUnlock = false;
   const r = await window.api.captureSave();
-  if (r.ok) $('pwMsg').textContent = 'Unlocked, and your new login is saved.';
+  if (r.ok) pwMsg('Unlocked, and your new login is saved.', true);
 }
 async function doUnlock() {
-  const r = await window.api.pwUnlock($('pwUnlockInput').value);
+  const master = $('pwUnlockInput').value;
+  if (!master) { pwMsg('Enter your master password.'); return; }
+  const r = await window.api.pwUnlock(master);
   $('pwUnlockInput').value = '';
-  $('pwMsg').textContent = r.ok ? '' : r.error;
-  if (r.ok) finishPendingSave();
+  if (!r.ok) { pwMsg(r.error); return; }
+  pwMsg('');
+  const hadRecovery = !!state.vault.hasRecovery;
+  optimisticVault({ unlocked: true });
+  pwRecoveryOpen = false;
+  pwView();
+  refreshPw();
+  if (!hadRecovery) pwMsg('Unlocked. This vault has no recovery key yet — open Vault settings and create one so a forgotten master password can be recovered.', true);
+  finishPendingSave();
 }
 $('pwUnlock').onclick = doUnlock;
 $('pwUnlockInput').onkeydown = (e) => { if (e.key === 'Enter') doUnlock(); };
+$('pwQuickUnlock').onclick = async () => {
+  const r = await window.api.pwQuickUnlock();
+  if (!r.ok) { pwMsg(r.error); optimisticVault({ quickUnlockEnabled: false }); pwView(); return; }
+  pwMsg('');
+  optimisticVault({ unlocked: true });
+  pwRecoveryOpen = false;
+  pwView();
+  refreshPw();
+  finishPendingSave();
+};
+$('pwForgot').onclick = () => {
+  pwRecoveryOpen = true;
+  pwMsg('');
+  for (const id of ['pwRecKey', 'pwRecNew1', 'pwRecNew2', 'pwResetConfirm']) $(id).value = '';
+  $('pwResetBtn').disabled = true;
+  pwView();
+  $('pwRecKey').focus();
+};
+$('pwRecoveryBack').onclick = () => {
+  pwRecoveryOpen = false;
+  for (const id of ['pwRecKey', 'pwRecNew1', 'pwRecNew2', 'pwResetConfirm']) $(id).value = '';
+  $('pwResetBtn').disabled = true;
+  pwView();
+};
+$('pwResetConfirm').addEventListener('input', () => {
+  $('pwResetBtn').disabled = $('pwResetConfirm').value.trim() !== 'RESET';
+});
+$('pwRecoverBtn').onclick = async () => {
+  const key = $('pwRecKey').value.trim();
+  const n1 = $('pwRecNew1').value;
+  const n2 = $('pwRecNew2').value;
+  if (!key) { pwMsg('Enter the recovery key you saved when the vault was created.'); return; }
+  if (n1.length < 8) { pwMsg('New master password needs at least 8 characters.'); return; }
+  if (n1 !== n2) { pwMsg('The two new passwords do not match.'); return; }
+  const r = await window.api.pwRecover(key, n1);
+  for (const id of ['pwRecKey', 'pwRecNew1', 'pwRecNew2']) $(id).value = '';
+  if (!r.ok) { pwMsg(r.error); return; }
+  pwMsg('');
+  optimisticVault({ exists: true, unlocked: true, hasRecovery: true });
+  pwRecoveryOpen = false;
+  pwPendingKey = r.recoveryKey || '';
+  pwPendingReason = 'Your vault was recovered. Your old recovery key no longer works; this is your new one.';
+  $('pwKeyAck').checked = false;
+  pwView();
+  refreshPw();
+  finishPendingSave();
+};
+$('pwResetBtn').onclick = async () => {
+  const confirmText = $('pwResetConfirm').value.trim();
+  if (confirmText !== 'RESET') return;
+  const r = await window.api.pwReset(confirmText);
+  $('pwResetConfirm').value = '';
+  $('pwResetBtn').disabled = true;
+  if (!r.ok) { pwMsg(r.error); return; }
+  clearPendingKey();
+  pwRecoveryOpen = false;
+  pwEntries = []; pwTag = '';
+  closePwForm(); hidePwUndo();
+  optimisticVault({ exists: false, unlocked: false, hasRecovery: false, quickUnlockEnabled: false });
+  pwMsg('Vault erased. Every saved login was deleted from this PC. Your bookmarks, history and settings were not touched.', true);
+  pwView();
+};
+$('pwKeyAck').addEventListener('change', () => { $('pwKeyContinue').disabled = !$('pwKeyAck').checked; });
+$('pwKeyCopy').onclick = async () => {
+  if (!pwPendingKey) return;
+  const r = await window.api.copySecret(pwPendingKey);
+  $('pwKeyMsg').textContent = r.ok ? 'Recovery key copied. Store it somewhere safe and offline.' : 'Could not copy the key.';
+};
+$('pwKeySave').onclick = async () => {
+  if (!pwPendingKey) return;
+  const r = await window.api.pwSaveRecoveryFile(pwPendingKey);
+  $('pwKeyMsg').textContent = r.ok ? `Saved to ${r.path}` : (r.error === 'Cancelled.' ? 'Cancelled — the key was not saved to a file.' : (r.error || 'Could not save the file.'));
+};
+$('pwKeyContinue').onclick = () => {
+  if (!$('pwKeyAck').checked) return;
+  clearPendingKey();
+  pwView();
+  refreshPw();
+  $('pwMsg').textContent = 'Recovery key saved. Keep it somewhere safe and offline.';
+};
 $('pwLock').onclick = () => window.api.pwLock();
 $('pq').oninput = renderPwList;
-$('pwAdd').onclick = () => openPwForm({});
+$('pwSort').onchange = renderPwList;
+$('pwFavOnly').onchange = renderPwList;
+$('pwAdd').onclick = () => { openPwForm({}); $('pwForm').scrollIntoView({ block: 'nearest' }); $('pfUrl').focus(); };
 $('pfCancel').onclick = closePwForm;
-$('pfGen').onclick = async () => {
-  const r = await window.api.pwGenerate({ length: 20 });
-  if (r.ok) { $('pfPass').value = r.password; $('pfPass').type = 'text'; }
-};
+$('pfGen').onclick = () => setGenOpen(true);
 $('pfSave').onclick = async () => {
   const r = await window.api.pwSave({
-    id: $('pwForm').dataset.id || undefined, url: $('pfUrl').value.trim(), title: $('pfTitle').value,
-    username: $('pfUser').value, password: $('pfPass').value, notes: $('pfNotes').value,
+    id: $('pwForm').dataset.id || undefined,
+    url: $('pfUrl').value.trim(),
+    title: $('pfTitle').value,
+    username: $('pfUser').value,
+    password: $('pfPass').value,
+    notes: $('pfNotes').value,
+    tags: $('pfTags').value.split(','),
+    urls: $('pfUrls').value.split(/\r?\n/),
+    favorite: $('pfFav').checked,
   });
-  if (!r.ok) { $('pwMsg').textContent = r.error; return; }
-  $('pwMsg').textContent = 'Saved.';
+  if (!r.ok) { pwMsg(r.error); return; }
+  pwMsg('Saved.', true);
   closePwForm();
   refreshPw();
 };
 $('pwImport').onclick = async () => {
+  if (!state || !state.vault.exists) { pwMsg('Create a vault first.'); return; }
+  if (!state.vault.unlocked) { pwMsg('Unlock the vault first.'); return; }
   const r = await window.api.pwImport();
-  if (!r.ok) { $('pwMsg').textContent = r.error; return; }
-  $('pwMsg').textContent = `Imported ${r.added} logins (${r.dup} already there, ${r.skipped} skipped). The CSV you exported is plain text, so delete that file now.`;
+  if (!r.ok) { pwMsg(r.error); return; }
+  pwMsg(`Imported ${r.added} logins (${r.dup} already there, ${r.skipped} skipped). The CSV you exported is plain text, so delete that file now.`, true);
+  refreshPw();
+};
+$('pwUndo').onclick = async () => {
+  const entry = pwUndoEntry;
+  hidePwUndo();
+  if (!entry) return;
+  const r = await window.api.pwRestore(entry);
+  pwMsg(r.ok ? 'Login restored.' : r.error, r.ok);
   refreshPw();
 };
 
+/* ---------- generator ---------- */
+function initGenerator() {
+  $('genMode').onchange = () => { syncGenMode(); runGen(); };
+  $('genLen').oninput = () => { $('genLenVal').textContent = $('genLen').value; };
+  $('genLen').onchange = runGen;
+  for (const id of ['genLower', 'genUpper', 'genNum', 'genSym', 'genAmb', 'genWords', 'genSep', 'genCap']) $(id).onchange = runGen;
+  $('genRun').onclick = runGen;
+  $('genCopy').onclick = async () => {
+    if (!genLast) return;
+    const r = await window.api.copySecret(genLast);
+    pwMsg(r.ok ? 'Password copied. The clipboard clears in 30 seconds.' : 'Could not copy the password.', r.ok);
+  };
+  $('genUse').onclick = () => {
+    if (!genLast) return;
+    if ($('pwForm').style.display === 'none') openPwForm({ password: genLast });
+    else { $('pfPass').value = genLast; $('pfPass').type = 'text'; }
+    setGenOpen(false);
+    pwMsg('Generated password placed in the form. Save the login to keep it.', true);
+  };
+  $('genClose').onclick = () => setGenOpen(false);
+  $('pwGenToggle').onclick = () => setGenOpen($('pwGen').style.display === 'none');
+}
+initGenerator();
+
+/* ---------- vault settings ---------- */
+$('pwToolsToggle').onclick = () => { $('pwTools').style.display = $('pwTools').style.display === 'none' ? 'block' : 'none'; pwView(); };
+$('pwQuickToggle').onchange = async () => {
+  const on = $('pwQuickToggle').checked;
+  const r = on ? await window.api.pwQuickEnable() : await window.api.pwQuickDisable();
+  if (!r.ok) { $('pwQuickToggle').checked = !on; pwMsg(r.error); return; }
+  optimisticVault({ quickUnlockEnabled: on });
+  pwMsg(on ? 'Quick unlock enabled for this device.' : 'Quick unlock turned off and its stored key removed.', true);
+  pwView();
+};
+$('pwChangeMasterBtn').onclick = async () => {
+  const cur = $('pwCurMaster').value;
+  const n1 = $('pwNewMaster').value;
+  const n2 = $('pwNewMaster2').value;
+  if (!cur) { pwMsg('Enter your current master password.'); return; }
+  if (n1.length < 8) { pwMsg('New master password needs at least 8 characters.'); return; }
+  if (n1 !== n2) { pwMsg('The two new passwords do not match.'); return; }
+  const r = await window.api.pwChangeMaster(cur, n1);
+  $('pwCurMaster').value = ''; $('pwNewMaster').value = ''; $('pwNewMaster2').value = '';
+  if (!r.ok) { pwMsg(r.error); return; }
+  pwMsg('Master password changed. Your existing recovery key still works — you can generate a new one below.', true);
+};
+$('pwRegenBtn').onclick = async () => {
+  const r = await window.api.pwRegenRecovery();
+  if (!r.ok) { pwMsg(r.error); return; }
+  pwMsg('');
+  pwPendingKey = r.recoveryKey || '';
+  pwPendingReason = 'This replaces your previous recovery key, which no longer works.';
+  $('pwKeyAck').checked = false;
+  $('pwTools').style.display = 'none';
+  pwView();
+};
+$('pwOpenRecovery').onclick = async () => {
+  await window.api.pwLock();
+  pwRecoveryOpen = true;
+  clearPendingKey();
+  $('pwTools').style.display = 'none';
+  pwMsg('');
+  pwView();
+};
+
+/* ---------- settings wiring ---------- */
 $('theme').textContent = '';
 for (const id of APPEARANCE.THEME_ORDER) {
   const o = el('option', '', APPEARANCE.THEMES[id].name);
@@ -528,6 +1152,138 @@ $('saveSearch').onclick = async () => {
   $('setMsg').textContent = r.ok ? 'Saved. New tabs and the address bar use it now.' : r.error;
 };
 
+$('tabsLayout').onchange = async () => {
+  const r = await window.api.setSettings({ tabsLayout: $('tabsLayout').value });
+  $('layoutMsg').textContent = r.ok ? 'Tab layout saved.' : r.error;
+};
+$('optCompact').onchange = async () => {
+  const r = await window.api.setSettings({ compact: $('optCompact').checked });
+  $('layoutMsg').textContent = r.ok ? 'Density saved.' : r.error;
+  if (!r.ok) $('optCompact').checked = !$('optCompact').checked;
+};
+$('optMemorySaver').onchange = async () => {
+  const on = $('optMemorySaver').checked;
+  const r = await window.api.setSettings({ memorySaver: on });
+  if (!r.ok) { $('optMemorySaver').checked = !on; $('layoutMsg').textContent = r.error; return; }
+  $('memWrap').hidden = !on;
+  $('layoutMsg').textContent = on ? `Memory Saver on. Inactive tabs sleep after ${$('memoryMinutes').value} minutes.` : 'Memory Saver off. Open tabs stay loaded until you close them.';
+};
+$('memoryMinutes').onchange = async () => {
+  const r = await window.api.setSettings({ memorySaverMinutes: Number($('memoryMinutes').value) });
+  $('layoutMsg').textContent = r.ok ? `Inactive tabs will sleep after ${$('memoryMinutes').value} minutes.` : r.error;
+};
+
+$('ntBackground').onchange = async () => {
+  const want = $('ntBackground').value;
+  const r = await window.api.setSettings({ ntBackground: want });
+  if (!r.ok) {
+    $('ntMsg').textContent = r.error;
+    $('ntBackground').value = (state && state.settings.ntBackground) || 'theme';
+    return;
+  }
+  $('ntMsg').textContent = want === 'image' ? 'Custom image background saved.' : 'New tab background saved.';
+};
+$('ntPickBg').onclick = async () => {
+  const r = await window.api.pickNewTabBg();
+  if (!r.ok) { $('ntMsg').textContent = r.error === 'Cancelled.' ? '' : r.error; return; }
+  $('ntBackground').value = 'image';
+  $('ntMsg').textContent = 'Background image saved to this PC and shown on New Tab pages.';
+};
+$('ntClearBg').onclick = async () => {
+  const r = await window.api.clearNewTabBg();
+  if (!r.ok) { $('ntMsg').textContent = r.error; return; }
+  $('ntBackground').value = 'theme';
+  $('ntMsg').textContent = 'Background image removed. New Tab matches your theme again.';
+};
+$('ntDensity').onchange = async () => {
+  const r = await window.api.setSettings({ ntDensity: $('ntDensity').value });
+  $('ntMsg').textContent = r.ok ? 'New tab density saved.' : r.error;
+};
+$('optNtMinimal').onchange = async () => {
+  const on = $('optNtMinimal').checked;
+  const r = await window.api.setSettings({ ntMinimal: on });
+  if (!r.ok) { $('optNtMinimal').checked = !on; $('ntMsg').textContent = r.error; return; }
+  $('ntMsg').textContent = on ? 'Minimal start page on.' : 'Minimal start page off.';
+};
+
+$('optBlockThirdParty').onchange = async () => {
+  const on = $('optBlockThirdParty').checked;
+  const r = await window.api.setSettings({ blockThirdPartyCookies: on });
+  if (!r.ok) { $('optBlockThirdParty').checked = !on; $('privacyMsg').textContent = r.error; return; }
+  $('privacyMsg').textContent = r.restartNeeded
+    ? 'Saved. Restart WrenchBrowse to apply third-party cookie blocking (the setting is read at startup).'
+    : 'Third-party cookie blocking setting saved.';
+};
+$('optClearOnClose').onchange = async () => {
+  const on = $('optClearOnClose').checked;
+  const r = await window.api.setSettings({ clearOnClose: on });
+  if (!r.ok) { $('optClearOnClose').checked = !on; $('privacyMsg').textContent = r.error; return; }
+  $('privacyMsg').textContent = on
+    ? 'WrenchBrowse will clear cookies and site data when it closes, except for the allowed sites below.'
+    : 'Cookies and site data will be kept when WrenchBrowse closes.';
+};
+$('savePrivacy').onclick = async () => {
+  const r = await window.api.setSettings({
+    blockThirdPartyCookies: $('optBlockThirdParty').checked,
+    clearOnClose: $('optClearOnClose').checked,
+    closeAllowlist: $('closeAllowlist').value,
+  });
+  if (!r.ok) { $('privacyMsg').textContent = r.error; return; }
+  $('privacyMsg').textContent = (r.restartNeeded
+    ? 'Saved. Restart WrenchBrowse to apply third-party cookie blocking. '
+    : '') + 'Cookie settings saved.';
+  loadSites();
+};
+$('clearAllCookies').onclick = async () => {
+  const b = $('clearAllCookies');
+  if (!clearAllArmed) {
+    clearAllArmed = true;
+    b.textContent = 'Click again to clear everything';
+    clearAllTimer = setTimeout(resetClearAllButton, 5000);
+    return;
+  }
+  resetClearAllButton();
+  const r = await window.api.clearAllCookies();
+  $('privacyMsg').textContent = r.ok ? 'All cookies, cache and site data were cleared.' : (r.error || 'Could not clear data.');
+  loadSites();
+};
+$('refreshSites').onclick = () => { $('privacyMsg').textContent = ''; loadSites(); };
+
+/* ---------- tab groups wiring ---------- */
+$('grpCreate').onclick = async () => {
+  const r = await window.api.createGroup($('grpName').value, $('grpColor').value);
+  if (!r.ok) { $('grpMsg').textContent = r.error || 'Could not create group.'; return; }
+  $('grpName').value = '';
+  $('grpMsg').textContent = 'Group created. Assign tabs to it below, or drag-free from the group header in the tab strip.';
+};
+
+/* ---------- migration wiring ---------- */
+$('migScan').onclick = () => scanProfilesInto($('migList'), $('migMsg'), sectionMigrateOpts);
+$('migBookmarksFile').onclick = async () => {
+  const r = await window.api.importBookmarks();
+  $('migMsg').textContent = r.ok ? `Imported ${r.added} new bookmarks (${r.dup || 0} already there).` : r.error;
+};
+$('migPasswordsFile').onclick = async () => {
+  const r = await window.api.pwImport();
+  $('migMsg').textContent = r.ok
+    ? `Imported ${r.added} logins into the vault (${r.dup} already there, ${r.skipped} skipped). Delete the exported CSV file now.`
+    : r.error;
+};
+for (const id of ['migWhy', 'openWhyFromSettings', 'openWhyAbout']) {
+  if ($(id)) $(id).onclick = () => window.api.openWhy();
+}
+$('openWizardFromSettings').onclick = () => showWizard();
+
+/* ---------- first-run wizard wiring ---------- */
+$('wizClose').onclick = () => finishWizard();
+$('wizDone').onclick = () => finishWizard();
+$('wizScan').onclick = () => scanProfilesInto($('wizList'), $('wizMsg'), wizardOpts);
+$('wizBookmarksFile').onclick = async () => {
+  const r = await window.api.importBookmarks();
+  $('wizMsg').textContent = r.ok ? `Imported ${r.added} new bookmarks (${r.dup || 0} already there).` : r.error;
+};
+$('wizWhy').onclick = async () => { await finishWizard(); window.api.openWhy(); };
+
 $('zoomBtn').onclick = () => window.api.resetZoom();
 $('openProject').onclick = () => window.api.openProject();
 
@@ -551,17 +1307,20 @@ $('findPrev').onclick = () => { if (findInput.value) window.api.findNext(true); 
 $('findClose').onclick = () => window.api.findClose();
 function openFindBar() {
   $('findbar').hidden = false;
+  document.body.classList.add('has-find');
   $('findCount').textContent = '';
   findInput.value = '';
   findInput.focus();
 }
 function focusFindBar() {
   $('findbar').hidden = false;
+  document.body.classList.add('has-find');
   findInput.focus();
   findInput.select();
 }
 function closeFindBar() {
   $('findbar').hidden = true;
+  document.body.classList.remove('has-find');
   findInput.value = '';
   $('findCount').textContent = '';
 }

@@ -16,8 +16,10 @@ Electron and Chromium, plus a native Kotlin app for Android 10+ built on Android
 started as a college project with one simple idea: a browser should just show you the web and stay
 out of your way. It ships with ad and tracker blocking on by default, private tabs on desktop and
 Android, Offline Reader Mode with locally saved articles on every platform, a local encrypted
-password vault on desktop, sleeping background tabs, address-bar suggestions that never leave your
-device, find-in-page, per-site zoom and a keyboard-first tab switcher.
+password vault with a recovery key and OS-keychain quick unlock on desktop, Memory Saver, vertical
+tabs, tab groups, New Tab customization, cookie and site-data controls, a first-run switcher that
+imports from Brave and other browsers, address-bar suggestions that never leave your device,
+find-in-page, per-site zoom and a keyboard-first tab switcher.
 
 You may also see it typed as **WrenchBrowser** — it's the same browser and the same repository.
 
@@ -32,7 +34,7 @@ Grab the latest installer or APK from the [Releases page](https://github.com/Wre
 
 **Windows**
 
-- **File:** `WrenchBrowse-Setup-1.11.0.exe`
+- **File:** `WrenchBrowse-Setup-1.12.0.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
 - **Upgrades:** install over an older version — your bookmarks, history, saved articles, settings and vault are kept
@@ -45,8 +47,8 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Linux (x86-64, including Gentoo)**
 
-- **Files:** `WrenchBrowse-1.11.0-linux-x64.tar.gz` (recommended — unpack and run
-  `./wrenchbrowse`) and an optional `WrenchBrowse-1.11.0-linux-x64.AppImage` (single file, requires
+- **Files:** `WrenchBrowse-1.12.0-linux-x64.tar.gz` (recommended — unpack and run
+  `./wrenchbrowse`) and an optional `WrenchBrowse-1.12.0-linux-x64.AppImage` (single file, requires
   FUSE/`libfuse2`)
 - **System:** Linux on x86-64 with glibc and a modern desktop (X11 or Wayland)
 - **Data:** stored in `$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`), the same
@@ -73,15 +75,15 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Run the tarball (recommended):**
 
   ```sh
-  tar -xzf WrenchBrowse-1.11.0-linux-x64.tar.gz
-  cd WrenchBrowse-1.11.0-linux-x64
+  tar -xzf WrenchBrowse-1.12.0-linux-x64.tar.gz
+  cd WrenchBrowse-1.12.0-linux-x64
   ./wrenchbrowse
   ```
 - **Run the optional AppImage:**
 
   ```sh
-  chmod +x WrenchBrowse-1.11.0-linux-x64.AppImage
-  ./WrenchBrowse-1.11.0-linux-x64.AppImage
+  chmod +x WrenchBrowse-1.12.0-linux-x64.AppImage
+  ./WrenchBrowse-1.12.0-linux-x64.AppImage
   ```
 
   The AppImage needs FUSE (`libfuse2`). Without it, launching from a file manager can silently do
@@ -95,7 +97,7 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Android**
 
-- **File:** `WrenchBrowse-Android-1.11.0.apk` (signed release build, about 3 MB)
+- **File:** `WrenchBrowse-Android-1.12.0.apk` (signed release build, about 3 MB)
 - **System:** Android 10 or newer (minSdk 29); ARM64 or x86-64 devices
 - **Install:** copy the APK to your phone or download it there, open it, and allow installs from
   that browser or file manager when Android asks (Settings → Apps → Special access → Install unknown
@@ -118,13 +120,49 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Blockers on from the start.** Ads and trackers are filtered by default with the open-source
   Ghostery ad-blocking engine and community filter lists (EasyList, EasyPrivacy, Peter Lowe,
   uBlock Origin). Lists are cached locally and refreshed weekly in the background.
-- **Password vault built in.** Save logins in an encrypted vault protected by a master password.
-  Data is sealed with AES-256-GCM using a memory-hard scrypt key and never leaves your disk.
-  The vault locks after 5 idle minutes, copied passwords clear from the clipboard after 30 seconds,
-  and you can import credentials from Chrome, Edge or Firefox CSV exports. There is also a built-in
-  offline password generator and an optional "save this login?" prompt when you sign in.
-- **Sleeping tabs.** Background tabs idle for 5 minutes go to sleep and release their memory. Click
-  a dimmed tab to wake it. Tabs playing audio or still loading are never put to sleep.
+- **Password vault built in, with a recovery key.** Save logins in an encrypted vault protected by
+  a master password. The random 256-bit data key behind AES-256-GCM is wrapped separately by your
+  master password and by a 32-character recovery key, so forgetting your master password no longer
+  has to mean losing every saved login: **Forgot master password?** opens the vault with the
+  recovery key, lets you set a new master password and shows a fresh recovery key. Without either
+  the master password or the recovery key the vault cannot be decrypted, and the UI says so
+  clearly. Vaults from older versions upgrade automatically on the next unlock. Organize logins
+  with tags, favorites, additional URLs, search, sorting and password history; undo deleted logins;
+  lock the vault manually or after 5 idle minutes; copied secrets clear from the clipboard after
+  30 seconds. On Windows and Linux you can enable **OS-keychain quick unlock** (DPAPI or the OS
+  keyring through Electron `safeStorage`) to reopen a locked vault without typing the master
+  password — the master password itself is never stored. Import credentials from Chrome, Edge or
+  Firefox CSV exports, use the rebuilt offline Generator 2.0 for random passwords or passphrases
+  with a live strength meter, and optionally save logins when you sign in.
+- **Memory Saver.** Background tabs go to sleep after an idle period you choose in Settings —
+  1, 5, 15, 30 or 60 minutes, or off — and release their memory. Click a dimmed tab to wake it.
+  The active tab, tabs playing audio and tabs still loading are never put to sleep.
+- **Vertical tabs & compact density.** Settings → General can move the tab strip to a left-hand
+  rail and tighten the toolbar, tabs, bookmarks bar and side panel. The page area follows the new
+  chrome size, and both options work with every theme.
+- **Tab groups.** Group tabs from the side panel with a name and color, collapse a group to a chip
+  in the tab strip, expand it again, rename it or delete the group while keeping its tabs open.
+  Groups are stored locally in `tab-groups.json`.
+- **New Tab customization.** Pick the theme background or Aurora, Sunset, Ocean, Forest, or a local
+  image; choose comfortable or compact density; use a minimal layout that hides the clock and
+  search; and add, edit or remove your own quick-link tiles. Tiles and backgrounds stay on your
+  device in `settings.json` (image backgrounds are copied into your WrenchBrowse data folder).
+- **Cookie & site data controls.** Settings → Privacy lists cookies and site data by site so you
+  can clear one site or everything, blocks third-party cookies on the next launch if you flip
+  that switch, and can clear cookies and site data whenever WrenchBrowse closes while keeping an
+  allowlist of domains (and their subdomains) such as your bank or email. Clearing site data
+  never touches bookmarks, history or passwords.
+- **Switch to WrenchBrowse — first-run wizard and repeatable import.** A fresh profile opens with
+  a short wizard that finds Chromium-based browsers on this PC (Brave first, plus Chrome, Edge,
+  Chromium, Vivaldi and Opera) and can bring over bookmarks, history, search engine and
+  appearance preferences from a chosen profile. The same panel stays available in Settings →
+  Import & Switch, re-scans whenever you open it, merges without duplicates and never reads
+  encrypted browser passwords (it points to each browser's own CSV export instead, which the
+  Passwords section can import). Firefox gets manual export instructions.
+- **Why WrenchBrowse.** A bundled, local-only comparison page opened from Settings or the side
+  panel shows how WrenchBrowse differs from mainstream browsers on telemetry, accounts, ads,
+  tracker blocking, offline reading, password vault, page size and cost. It follows your theme
+  and accent and makes zero network requests.
 - **Local-only suggestions.** Address-bar suggestions and inline autocomplete are ranked from your
   own history and bookmarks, right on your machine. No keystroke is sent anywhere.
 - **Find in page.** Press Ctrl+F for a find bar with a live match count. Enter and Shift+Enter
@@ -141,8 +179,9 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
   down to its title and text — no scripts, ads or trackers. The reader page is local, allows no
   scripts or remote assets, and renders every block as escaped plain text. **Save offline** stores a
   text-only snapshot on your PC (at most 200 articles, 8,000,000 characters) under **Saved articles**
-  in the side panel, where you can reopen or remove it without a connection. Text size adjusts with
-  A− / A+. Private tabs can use Reader view in memory, but never save articles and can't open the
+  in the side panel, where you can reopen or remove it without a connection. Reader typography
+  controls offer Dim, Sepia and Paper themes, serif/sans/mono fonts, A− / A+ text size, three
+  reading widths and three line spacings, all stored locally. Private tabs can use Reader view in memory, but never save articles and can't open the
   Saved articles library. On Android the same features live under ⋮ → **📖 Reader view**,
   **Save offline** and **Saved articles**, stored in the app's local `sites.db` database.
 - **Private tabs on desktop and Android.** On Windows and Linux, press Ctrl+Shift+N or click the 🕶
@@ -156,8 +195,9 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Shortcuts & About panel.** Press F1 or choose **Shortcuts & About** in the side panel for a
   full keyboard reference, the app version, a link to the source and the project credits.
 - **Minimal by design.** Tabs, an address bar, a bookmarks bar and a side panel with Bookmarks,
-  Saved articles, History, Downloads, Passwords, Settings and Shortcuts & About. Nothing else until
-  you open it.
+  Saved articles, History, Downloads, Passwords, Tab groups, Settings, Switch to WrenchBrowse and
+  Shortcuts & About. Nothing else until you open it (besides the Support tab on launch and the
+  first-run wizard).
 - **Search your way.** Brave Search, DuckDuckGo, Mojeek, Ecosia, Google, Bing — or plug in your own
   search URL with `%s` as the query placeholder.
 - **Customize the look.** Settings → Appearance lets you pick a theme (Wrench Dark, Midnight Blue,
@@ -228,15 +268,20 @@ out of. The only network traffic the desktop browser itself makes is:
 4. **Downloads you start** — saved to your Downloads folder (or the device's Downloads folder on
    Android).
 
-History, bookmarks, saved articles, quick links, settings, per-site zoom levels and the password
-vault are stored only on your computer: in `%APPDATA%\WrenchBrowse` on Windows and
-`$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`) on Linux. On Android, history,
-bookmarks and saved articles stay in the app's private storage and settings in its private
-SharedPreferences (there is no vault and no cloud sync). Reader view and saved articles work from
-plain text stored locally — the reader pages make no network requests, and saved articles are never
-uploaded. Desktop private tabs use a separate in-memory session and Android private tabs use a
-separate WebView profile that is wiped when the last private tab closes. Find in page and the tab
-switcher are local UI features and make no network requests.
+History, bookmarks, saved articles, quick links, settings, tab groups, per-site zoom levels, the
+password vault and the wizard's imported data are stored only on your computer: in
+`%APPDATA%\WrenchBrowse` on Windows and `$XDG_CONFIG_HOME/WrenchBrowse` (usually
+`~/.config/WrenchBrowse`) on Linux. Custom New Tab background images are copied into that data
+folder, and the Why WrenchBrowse, Switch to WrenchBrowse and Support pages load no remote assets.
+Browser migration reads the chosen browser's local profile files on this PC only and never uploads
+anything; encrypted browser passwords are never read. On Android, history, bookmarks and saved
+articles stay in the app's private storage and settings in its private SharedPreferences (there is
+no vault and no cloud sync). Reader view typography preferences live in the reader window's local
+storage, and reader pages and saved articles work from plain text stored locally — they make no
+network requests, and saved articles are never uploaded. Desktop private tabs use a separate
+in-memory session and Android private tabs use a separate WebView profile that is wiped when the
+last private tab closes. Find in page and the tab switcher are local UI features and make no
+network requests.
 Read the full [Privacy Policy](PRIVACY.md) for every file the app
 writes and every host it contacts.
 
@@ -288,7 +333,7 @@ npm start
 ```sh
 cd app
 npm test           # unit tests (Node's built-in test runner, no Electron needed)
-npm run smoke      # boots the real app with a temporary profile, checks the Support tab, copies an address, exercises Reader view and saved articles
+npm run smoke      # boots the real app with a temporary profile and exercises the wizard, appearance, layout, groups, vault recovery/quick unlock, privacy controls, Reader typography, Why page and migration scan
 ```
 
 `npm run smoke` writes its temporary profile and `report.json` to `app/.smoke/` and never touches
@@ -299,9 +344,9 @@ your real WrenchBrowse data (`%APPDATA%\WrenchBrowse` on Windows,
 
 ```sh
 cd app
-npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.11.0.exe
-npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.11.0-linux-x64.AppImage
-                    #          and ../release/WrenchBrowse-1.11.0-linux-x64.tar.gz
+npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.12.0.exe
+npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.12.0-linux-x64.AppImage
+                    #          and ../release/WrenchBrowse-1.12.0-linux-x64.tar.gz
 ```
 
 The Windows build is unsigned unless you configure a code-signing certificate for `electron-builder`.
@@ -371,12 +416,15 @@ WrenchBrowse/
 │  ├─ preload.js             toolbar API bridge (contextIsolation, sandboxed)
 │  ├─ page-preload.js        password-capture helper for web pages
 │  ├─ renderer.js / index.html  browser chrome: tabs, toolbar, find bar, tab switcher, side panel
-│  ├─ newtab.html            new tab page: clock, search, quick links
+│  ├─ newtab.html            new tab page: clock, search, editable quick links, backgrounds and density
+│  ├─ why.html / why.js      local-only Why WrenchBrowse comparison page (no network, theme-aware)
 │  ├─ donate.html/.js/-preload.js  local Support WrenchBrowse page
+│  ├─ cookies.js             pure cookie/site-data matching helpers (unit tested)
+│  ├─ importer.js            local browser profile discovery and bookmark/history/preferences import helpers
 │  ├─ reader.js              Reader article normalization + saved-articles list helpers (pure, unit tested)
-│  ├─ reader.html / reader-page.js  local script-free article reader (textContent only)
+│  ├─ reader.html / reader-page.js  local script-free article reader with typography controls (textContent only)
 │  ├─ reader-extract.js      shared DOM -> plain-text blocks extractor (also bundled in Android assets)
-│  ├─ vault.js               encrypted vault (scrypt + AES-256-GCM), CSV import, password generator
+│  ├─ vault.js               encrypted vault (envelope: master + recovery key wraps, scrypt + AES-256-GCM), CSV import, password generator
 │  ├─ suggest.js / suggest-* address-bar suggestions & inline autocomplete (local only)
 │  ├─ shortcuts.js           keyboard shortcut table (pure, unit tested)
 │  ├─ zoom.js                per-site zoom levels (pure, unit tested)

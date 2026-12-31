@@ -1,14 +1,20 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, session, dialog, shell, clipboard } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, dialog, shell, clipboard, safeStorage, webContents } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { pathToFileURL } = require('node:url');
 const { suggest } = require('./suggest');
-const { Vault, importCsvEntries, generatePassword, siteMatches, hostKey, parseWebUrl, MIN_MASTER } = require('./vault');
+const {
+  Vault, importCsvEntries, generatePasswordResult, siteMatches, entrySiteMatches, entryUrls,
+  hostKey, parseWebUrl, MIN_MASTER, normalizeRecoveryKey,
+} = require('./vault');
 const { commandFor, isRepeatable } = require('./shortcuts');
 const zoom = require('./zoom');
 const reader = require('./reader');
 const WBAppearance = require('./appearance');
+const cookies = require('./cookies');
+const importer = require('./importer');
 
 // Keep one stable data directory regardless of how the app was packaged, so bookmarks, history,
 // saved articles and the vault survive upgrades: %APPDATA%\WrenchBrowse on Windows and
@@ -18,8 +24,7 @@ app.setName('WrenchBrowse');
 if (process.env.WB_USER_DATA) app.setPath('userData', path.resolve(process.env.WB_USER_DATA));
 const PROJECT_URL = 'https://github.com/WrenchBrowser/wrenchbrowse';
 
-const TABS_TOOLBAR_H = 88; // tab strip 40 + toolbar 48
-const BOOKMARKS_BAR_H = 32;
+const LAYOUT = { tabsH: 40, barH: 48, bmH: 32, compactTabsH: 28, compactBarH: 36, compactBmH: 26, railW: 180, compactRailW: 156 };
 const FIND_H = 36;
 const ENGINES = {
   brave: { name: 'Brave Search', url: 'https://search.brave.com/search?q=%s' },
@@ -34,7 +39,24 @@ const MAX_BOOKMARKS = 5000;
 const MAX_CLOSED_TABS = 20;
 const dataFile = (n) => path.join(app.getPath('userData'), n);
 const READER_PAGE = path.join(__dirname, 'reader.html');
+const WHY_PAGE = path.join(__dirname, 'why.html');
 const WINDOW_ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+const TAB_GROUP_COLORS = ['#8b5cf6', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#ec4899', '#14b8a6', '#64748b'];
+const TAB_LAYOUTS = new Set(['horizontal', 'vertical']);
+const NT_BACKGROUNDS = new Set(['theme', 'aurora', 'sunset', 'ocean', 'forest', 'image']);
+const NT_DENSITIES = new Set(['comfortable', 'compact']);
+const MEMORY_MINUTE_OPTIONS = new Set([1, 5, 15, 30, 60]);
+const BG_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif']);
+
+// Third-party cookie blocking is enforced by Chromium's own tracking-protection switch, so it is
+// read before app ready. Other privacy controls use session APIs and apply immediately.
+const EARLY_SETTINGS = (() => {
+  try { return JSON.parse(fs.readFileSync(dataFile('settings.json'), 'utf8')); } catch { return null; }
+})();
+const HAD_SETTINGS_FILE = EARLY_SETTINGS !== null;
+if (EARLY_SETTINGS && EARLY_SETTINGS.blockThirdPartyCookies === true) {
+  app.commandLine.appendSwitch('test-third-party-cookie-phaseout');
+}
 // Bundled Readability + our plain-text block extractor, run inside the page when Reader is opened.
 const READER_EXTRACT_SRC = (() => {
   try {
@@ -56,20 +78,73 @@ let nextId = 1;
 let nextDl = 1;
 let activeId = null;
 let overlayOpen = false;
-let chromeH = TABS_TOOLBAR_H + BOOKMARKS_BAR_H;
+let chromeH = 0; // set from settings in loadSettingsFromDisk()/startup: see chromeMetrics()
 const tabs = new Map(); // id -> { id, view (null while sleeping), url, title, last }
 let closedTabs = []; // most recently closed last: { url, title, internal }
 let zoomMap = {}; // origin -> zoom factor
 let quickTabsOpen = false;
 const findState = { open: false, query: '', matches: 0, active: 0 };
-const SLEEP_AFTER_MS = Number(process.env.WB_SLEEP_MS) || 5 * 60 * 1000;
+// WB_SLEEP_MS (tests only) shortens both the idle delay and the check interval; read on every tick.
+const sleepTickMs = () => Math.max(250, Math.min(30000, Number(process.env.WB_SLEEP_MS) || 30000));
 let visitIndex = new Map(); // url -> { title, n, last }
 let sugView = null;
 let sugLoaded = null;
 let sugItems = [];
 let sugHover = false;
 let pushTimer = null;
-let settings = { engine: 'brave', custom: '', ...WBAppearance.appearanceDefaults() };
+const APP_DEFAULTS = {
+  memorySaver: true, memorySaverMinutes: 5,
+  tabsLayout: 'horizontal', compact: false,
+  ntBackground: 'theme', ntDensity: 'comfortable', ntMinimal: false, ntBgFile: '',
+  blockThirdPartyCookies: false, clearOnClose: false, closeAllowlist: [],
+  onboarded: false,
+};
+function defaultSettings() {
+  return { engine: 'brave', custom: '', ...WBAppearance.appearanceDefaults(), ...APP_DEFAULTS, closeAllowlist: [] };
+}
+function sanitizeAllowlist(raw) {
+  let list;
+  if (Array.isArray(raw)) list = raw;
+  else if (typeof raw === 'string') list = raw.split(/[\n,;]+/);
+  else return [];
+  const out = [];
+  for (const item of list) {
+    const s = String(item == null ? '' : item).trim();
+    // One domain or URL per line. Reject entries with embedded spaces ("bad domain")
+    // instead of silently turning them into two valid single-label hostnames.
+    if (!s || /\s/.test(s)) continue;
+    const d = cookies.normalizeDomain(s);
+    if (d && !out.includes(d)) out.push(d);
+    if (out.length >= 100) break;
+  }
+  return out;
+}
+function validBgFile(name) {
+  return typeof name === 'string' && /^newtab-bg\.[a-z0-9]+$/i.test(name) && BG_IMAGE_EXTS.has(path.extname(name).toLowerCase()) && (() => { try { return fs.existsSync(dataFile(name)); } catch { return false; } })();
+}
+function loadSettingsFromDisk() {
+  const saved = readObj('settings.json', {});
+  const s = defaultSettings();
+  if (typeof saved.engine === 'string' && (saved.engine === 'custom' || ENGINES[saved.engine])) s.engine = saved.engine;
+  if (validTemplate(saved.custom)) s.custom = saved.custom;
+  Object.assign(s, WBAppearance.normalizeAppearance(saved));
+  if (typeof saved.memorySaver === 'boolean') s.memorySaver = saved.memorySaver;
+  if (MEMORY_MINUTE_OPTIONS.has(saved.memorySaverMinutes)) s.memorySaverMinutes = saved.memorySaverMinutes;
+  if (TAB_LAYOUTS.has(saved.tabsLayout)) s.tabsLayout = saved.tabsLayout;
+  if (typeof saved.compact === 'boolean') s.compact = saved.compact;
+  if (NT_BACKGROUNDS.has(saved.ntBackground)) s.ntBackground = saved.ntBackground;
+  if (NT_DENSITIES.has(saved.ntDensity)) s.ntDensity = saved.ntDensity;
+  if (typeof saved.ntMinimal === 'boolean') s.ntMinimal = saved.ntMinimal;
+  if (validBgFile(saved.ntBgFile)) s.ntBgFile = saved.ntBgFile;
+  if (s.ntBackground === 'image' && !s.ntBgFile) s.ntBackground = 'theme';
+  if (typeof saved.blockThirdPartyCookies === 'boolean') s.blockThirdPartyCookies = saved.blockThirdPartyCookies;
+  if (typeof saved.clearOnClose === 'boolean') s.clearOnClose = saved.clearOnClose;
+  s.closeAllowlist = sanitizeAllowlist(saved.closeAllowlist);
+  if (typeof saved.onboarded === 'boolean') s.onboarded = saved.onboarded;
+  return s;
+}
+let settings = defaultSettings();
+let tabGroups = [];
 let bookmarks = [];
 let history = [];
 let savedArticles = []; // Offline Reader snapshots: { id, url, title, byline, site, excerpt, blocks, savedAt }
@@ -189,12 +264,40 @@ function searchTemplate() {
   if (settings.engine === 'custom' && validTemplate(settings.custom)) return settings.custom;
   return (ENGINES[settings.engine] || ENGINES.brave).url;
 }
-const baseChromeH = () => TABS_TOOLBAR_H + (settings.bookmarksBar ? BOOKMARKS_BAR_H : 0);
+// Pixel sizes shared with index.html. Compact density and the vertical tab rail change both the
+// DOM chrome and the bounds reserved for the page views below it.
+function chromeMetrics() {
+  const compact = settings.compact === true;
+  const vertical = settings.tabsLayout === 'vertical';
+  const barH = compact ? LAYOUT.compactBarH : LAYOUT.barH;
+  const bmH = settings.bookmarksBar ? (compact ? LAYOUT.compactBmH : LAYOUT.bmH) : 0;
+  const tabsH = vertical ? 0 : (compact ? LAYOUT.compactTabsH : LAYOUT.tabsH);
+  const railW = vertical ? (compact ? LAYOUT.compactRailW : LAYOUT.railW) : 0;
+  return { top: tabsH + barH + bmH, railW };
+}
+const baseChromeH = () => chromeMetrics().top;
 function appearanceSnapshot() { return WBAppearance.normalizeAppearance(settings); }
+function newTabPrefs() {
+  let bgUrl = '';
+  if (settings.ntBackground === 'image' && validBgFile(settings.ntBgFile)) {
+    try { bgUrl = pathToFileURL(dataFile(settings.ntBgFile)).href; } catch { bgUrl = ''; }
+  }
+  return {
+    background: settings.ntBackground === 'image' && !bgUrl ? 'theme' : settings.ntBackground,
+    bgUrl,
+    density: settings.ntDensity,
+    minimal: settings.ntMinimal === true,
+  };
+}
+function whyHash() {
+  const a = appearanceSnapshot();
+  return new URLSearchParams({ th: a.theme, ac: a.accent }).toString();
+}
 function applyAppearanceLive() {
   const a = appearanceSnapshot();
   const vars = WBAppearance.varsFor(a);
   const payload = JSON.stringify(a);
+  const ntPayload = JSON.stringify(newTabPrefs());
   if (win && !win.isDestroyed()) {
     try { win.setBackgroundColor(vars['--bg']); } catch { /* window closing */ }
   }
@@ -209,10 +312,15 @@ function applyAppearanceLive() {
     if (!wc) continue;
     let u = '';
     try { u = wc.getURL(); } catch { continue; }
-    if (!/^file:\/\/.*\/newtab\.html(#|$)/i.test(u)) continue;
-    try {
-      wc.executeJavaScript(`window.__wbApplyAppearance && window.__wbApplyAppearance(${payload})`).catch(() => {});
-    } catch { /* tab closing */ }
+    if (/^file:\/\/.*\/newtab\.html(#|$)/i.test(u)) {
+      try {
+        wc.executeJavaScript(`window.__wbApplyAppearance && window.__wbApplyAppearance(${payload}); window.__wbApplyNewTabPrefs && window.__wbApplyNewTabPrefs(${ntPayload})`).catch(() => {});
+      } catch { /* tab closing */ }
+    } else if (/^file:\/\/.*\/why\.html(#|$)/i.test(u)) {
+      try {
+        wc.executeJavaScript(`window.__wbApplyAppearance && window.__wbApplyAppearance(${payload})`).catch(() => {});
+      } catch { /* tab closing */ }
+    }
   }
 }
 function loadNewTab(wc) {
@@ -224,6 +332,11 @@ function loadNewTab(wc) {
   p.set('clk', a.ntClock ? '1' : '0');
   p.set('lnk', a.ntLinks ? '1' : '0');
   p.set('rm', a.reduceMotion ? '1' : '0');
+  const nt = newTabPrefs();
+  p.set('bgmode', nt.background);
+  if (nt.bgUrl) p.set('bg', nt.bgUrl);
+  p.set('dn', nt.density);
+  p.set('min', nt.minimal ? '1' : '0');
   wc.loadFile(path.join(__dirname, 'newtab.html'), { hash: p.toString() });
 }
 
@@ -296,17 +409,27 @@ function snapshot() {
         loading: !!wc && wc.isLoading(),
         canBack: isReaderRec(r) ? r.internal !== 'saved' : canGoBack(wc),
         canForward: !isReaderRec(r) && canGoForward(wc),
+        groupId: r.groupId || null,
       };
     }),
+    groups: tabGroups.map((g) => ({ ...g })),
     bookmarks,
     bookmarked: isWeb(curUrl) && bookmarks.some((b) => b.url === curUrl),
     reader: readerState(curRec),
     zoom: Math.round((cur && cur.webContents ? Math.max(0.01, cur.webContents.getZoomFactor()) : 1) * 100),
     version: APP_VERSION,
     downloads: downloads.map((d) => ({ id: d.id, name: d.name, received: d.received, total: d.total, state: d.state, canShow: !!d.path })),
-    settings: { engine: settings.engine, custom: settings.custom, ...appearanceSnapshot() },
+    settings: {
+      engine: settings.engine, custom: settings.custom, ...appearanceSnapshot(),
+      memorySaver: settings.memorySaver, memorySaverMinutes: settings.memorySaverMinutes,
+      tabsLayout: settings.tabsLayout, compact: settings.compact,
+      ntBackground: settings.ntBackground, ntDensity: settings.ntDensity, ntMinimal: settings.ntMinimal,
+      ntHasBg: !!settings.ntBgFile,
+      blockThirdPartyCookies: settings.blockThirdPartyCookies, clearOnClose: settings.clearOnClose,
+      closeAllowlist: [...settings.closeAllowlist], onboarded: settings.onboarded,
+    },
     engines: Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name })),
-    vault: { exists: !!vault && vault.exists(), unlocked: !!vault && vault.unlocked() },
+    vault: vaultStatus(),
     capture: currentCapture(),
   };
 }
@@ -365,7 +488,8 @@ function pushState() {
 function layout() {
   if (!win || win.isDestroyed()) return;
   const [w, h] = win.getContentSize();
-  const bounds = { x: 0, y: chromeH, width: w, height: Math.max(0, h - chromeH) };
+  const m = chromeMetrics();
+  const bounds = { x: m.railW, y: chromeH, width: Math.max(0, w - m.railW), height: Math.max(0, h - chromeH) };
   for (const [id, r] of tabs) {
     if (!r.view) continue;
     r.view.setBounds(bounds);
@@ -691,13 +815,18 @@ function createTab(url, internal, isPrivate) {
   const prev = tabs.get(activeId);
   if (prev) prev.last = Date.now();
   const id = nextId++;
-  const priv = isPrivate === true && internal !== 'donate';
-  const rec = { id, view: null, url: '', title: '', internal: internal === 'donate' ? 'donate' : null, private: priv, last: Date.now() };
+  const internalKind = internal === 'donate' ? 'donate' : (internal === 'why' ? 'why' : null);
+  const priv = isPrivate === true && !internalKind;
+  const rec = {
+    id, view: null, url: '', title: internalKind === 'why' ? 'Why WrenchBrowse?' : '',
+    internal: internalKind, groupId: null, private: priv, last: Date.now(),
+  };
   tabs.set(id, rec);
   const view = makeView(rec);
   activeId = id;
   layout();
   if (rec.internal === 'donate') view.webContents.loadFile(DONATE_PAGE);
+  else if (rec.internal === 'why') view.webContents.loadFile(WHY_PAGE, { hash: whyHash() });
   else if (url) view.webContents.loadURL(normalize(url));
   else loadNewTab(view.webContents);
   pushState();
@@ -836,6 +965,7 @@ function wakeTab(rec) {
   if (rec.view) return;
   const view = makeView(rec);
   if (rec.internal === 'donate') view.webContents.loadFile(DONATE_PAGE);
+  else if (rec.internal === 'why') view.webContents.loadFile(WHY_PAGE, { hash: whyHash() });
   else if (rec.internal === 'saved' || (rec.readerMode && rec.readerArticle)) view.webContents.loadFile(READER_PAGE);
   else if (!rec.url || /newtab\.html/.test(rec.url)) loadNewTab(view.webContents);
   else view.webContents.loadURL(rec.url);
@@ -851,15 +981,32 @@ function sleepTab(rec) {
   wc.close();
   rec.view = null;
 }
+// Memory Saver: inactive tabs are unloaded after the chosen idle time (never while playing audio
+// or loading). Turning Memory Saver off keeps every tab's renderer alive until it is closed.
+function effectiveSleepMs() {
+  if (settings.memorySaver === false) return Infinity;
+  const env = Number(process.env.WB_SLEEP_MS);
+  if (env > 0) return env;
+  const mins = MEMORY_MINUTE_OPTIONS.has(settings.memorySaverMinutes) ? settings.memorySaverMinutes : 5;
+  return mins * 60 * 1000;
+}
 function sleepIdleTabs() {
+  const limit = effectiveSleepMs();
+  if (!Number.isFinite(limit)) return;
   const now = Date.now();
+  let changed = false;
   for (const rec of tabs.values()) {
-    if (!rec.view || rec.id === activeId || now - rec.last < SLEEP_AFTER_MS) continue;
+    if (!rec.view || rec.id === activeId || now - rec.last < limit) continue;
     const wc = rec.view.webContents;
     if (wc.isLoading() || wc.isCurrentlyAudible()) continue;
     sleepTab(rec);
+    changed = true;
   }
-  pushState();
+  if (changed) pushState();
+}
+function scheduleSleepTick() {
+  const t = setTimeout(() => { sleepIdleTabs(); scheduleSleepTick(); }, sleepTickMs());
+  if (typeof t.unref === 'function') t.unref();
 }
 
 function selectTab(id, focusPage) {
@@ -871,6 +1018,11 @@ function selectTab(id, focusPage) {
   closeSuggest();
   const prev = tabs.get(activeId);
   if (prev) prev.last = Date.now();
+  // Selecting a tab inside a collapsed group (quick switcher, reopen) expands the group first.
+  if (rec.groupId) {
+    const g = tabGroups.find((x) => x.id === rec.groupId);
+    if (g && g.collapsed) { g.collapsed = false; writeJson('tab-groups.json', tabGroups); }
+  }
   activeId = id;
   rec.last = Date.now();
   wakeTab(rec);
@@ -1014,6 +1166,52 @@ function copySecret(text) {
   }, 30000);
 }
 
+// ---- vault helpers: OS-keychain quick unlock + status (all local, no network) ----
+const QUICK_UNLOCK_FILE = 'quick-unlock.bin';
+function quickUnlockAvailableNow() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return false;
+    // On Linux Electron can fall back to a plaintext "basic_text" backend when no keyring is
+    // available; never store a vault key there.
+    if (process.platform === 'linux' && typeof safeStorage.getSelectedStorageBackend === 'function') {
+      const backend = safeStorage.getSelectedStorageBackend();
+      if (!backend || backend === 'basic_text' || backend === 'unknown') return false;
+    }
+    return true;
+  } catch { return false; }
+}
+function disableQuickUnlock() {
+  try { fs.unlinkSync(dataFile(QUICK_UNLOCK_FILE)); } catch { /* not set up */ }
+}
+function quickUnlockEnabledNow() {
+  if (!vault || !vault.exists() || !quickUnlockAvailableNow()) return false;
+  try {
+    const o = JSON.parse(fs.readFileSync(dataFile(QUICK_UNLOCK_FILE), 'utf8'));
+    const id = vault.vaultId();
+    return !!(o && o.v === 1 && typeof o.data === 'string' && id && o.id === id);
+  } catch { return false; }
+}
+function enableQuickUnlock() {
+  if (!vault || !vault.unlocked()) throw new Error('Unlock the vault first.');
+  if (!quickUnlockAvailableNow()) throw new Error('This system does not provide secure OS keychain storage, so quick unlock is unavailable.');
+  const enc = safeStorage.encryptString(vault.exportKey());
+  if (!enc || !enc.length) throw new Error('The OS keychain refused to store the quick unlock key.');
+  const file = dataFile(QUICK_UNLOCK_FILE);
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify({ v: 1, id: vault.vaultId(), data: Buffer.from(enc).toString('base64') }), { mode: 0o600 });
+  fs.renameSync(tmp, file);
+}
+function vaultStatus() {
+  const exists = !!vault && vault.exists();
+  return {
+    exists,
+    unlocked: !!vault && vault.unlocked(),
+    hasRecovery: exists && vault.hasRecovery(),
+    quickUnlockAvailable: quickUnlockAvailableNow(),
+    quickUnlockEnabled: exists && quickUnlockEnabledNow(),
+  };
+}
+
 // Vault calls only come from our own toolbar window, never from a web page, and never throw across IPC.
 function vaultGuard(fn) {
   return async (e, ...args) => {
@@ -1031,8 +1229,8 @@ function vaultGuard(fn) {
 function registerPasswordIpc() {
   ipcMain.on('pw:captured', (e, d) => {
     const tab = [...tabs.values()].find((r) => r.view && r.view.webContents === e.sender);
-    // Never offer to save passwords typed into a private tab.
-    if (!tab || tab.private || !e.senderFrame || e.senderFrame !== e.sender.mainFrame) return;
+    // Never offer to save passwords typed into a private tab or our own built-in pages.
+    if (!tab || tab.private || tab.internal || !e.senderFrame || e.senderFrame !== e.sender.mainFrame) return;
     if (!d || typeof d.password !== 'string' || typeof d.username !== 'string') return;
     if (!d.password || d.password.length > 1024 || d.username.length > 256) return;
     const email = typeof d.email === 'string' && d.email.length <= 256 ? d.email : '';
@@ -1040,20 +1238,73 @@ function registerPasswordIpc() {
     const u = parseWebUrl(url);
     if (!u || neverSites.includes(hostKey(u))) return;
     if (vault && vault.unlocked()) {
-      const dup = vault.list().find((x) => siteMatches(x.url, url) && x.username === d.username);
+      const dup = vault.list().find((x) => entrySiteMatches(x, url) && x.username === d.username);
       if (dup && vault.get(dup.id).password === d.password) return;
     }
     capture = { host: hostKey(u), origin: u.origin, url, username: d.username, email, signup: d.signup === true, password: d.password, t: Date.now() };
     pushState();
   });
 
+  ipcMain.handle('pw:status', vaultGuard(async () => ({ ok: true, vault: vaultStatus() })));
   ipcMain.handle('pw:create', vaultGuard(async (_e, master) => {
-    await vault.create(String(master));
+    disableQuickUnlock();
+    const { recoveryKey } = await vault.create(String(master));
     pushState();
-    return { ok: true };
+    return { ok: true, recoveryKey };
   }));
   ipcMain.handle('pw:unlock', vaultGuard(async (_e, master) => {
     await vault.unlock(String(master));
+    pushState();
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:recover', vaultGuard(async (_e, recoveryKey, newMaster) => {
+    const out = await vault.recover(String(recoveryKey == null ? '' : recoveryKey), String(newMaster == null ? '' : newMaster));
+    // New credentials: never leave an older OS-keychain quick unlock behind.
+    disableQuickUnlock();
+    pushState();
+    return { ok: true, recoveryKey: out.recoveryKey };
+  }));
+  ipcMain.handle('pw:change-master', vaultGuard(async (_e, currentMaster, newMaster) => {
+    await vault.changeMaster(String(currentMaster == null ? '' : currentMaster), String(newMaster == null ? '' : newMaster));
+    disableQuickUnlock();
+    pushState();
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:regen-recovery', vaultGuard(async () => {
+    const { recoveryKey } = await vault.addRecoveryKey();
+    disableQuickUnlock();
+    pushState();
+    return { ok: true, recoveryKey };
+  }));
+  ipcMain.handle('pw:reset', vaultGuard(async (_e, confirm) => {
+    if (String(confirm == null ? '' : confirm) !== 'RESET') throw new Error('Type RESET to confirm deleting the vault.');
+    if (vaultTimer) { clearTimeout(vaultTimer); vaultTimer = null; }
+    vault.lock();
+    try { fs.unlinkSync(dataFile('vault.json')); } catch { /* already gone */ }
+    disableQuickUnlock();
+    capture = null;
+    pushState();
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:quick-enable', vaultGuard(async () => {
+    enableQuickUnlock();
+    pushState();
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:quick-disable', vaultGuard(async () => {
+    disableQuickUnlock();
+    pushState();
+    return { ok: true };
+  }));
+  ipcMain.handle('pw:quick-unlock', vaultGuard(async () => {
+    if (!quickUnlockEnabledNow()) throw new Error('Quick unlock is not set up for this vault.');
+    let key = '';
+    try {
+      const o = JSON.parse(fs.readFileSync(dataFile(QUICK_UNLOCK_FILE), 'utf8'));
+      key = safeStorage.decryptString(Buffer.from(o.data, 'base64'));
+    } catch { disableQuickUnlock(); throw new Error('Quick unlock failed. Unlock with your master password.'); }
+    try { await vault.unlockWithKey(key); }
+    catch { disableQuickUnlock(); throw new Error('Quick unlock failed. Unlock with your master password.'); }
     pushState();
     return { ok: true };
   }));
@@ -1065,7 +1316,7 @@ function registerPasswordIpc() {
   }));
   ipcMain.handle('pw:list', vaultGuard(async () => {
     const url = tabUrl(activeRec());
-    const entries = vault.list().map((x) => ({ ...x, match: siteMatches(x.url, url) }));
+    const entries = vault.list().map((x) => ({ ...x, match: entrySiteMatches(x, url) }));
     entries.sort((a, b) => (b.match - a.match) || a.title.localeCompare(b.title));
     return { ok: true, entries };
   }));
@@ -1074,7 +1325,14 @@ function registerPasswordIpc() {
     const saved = x && x.id ? vault.update(String(x.id), x) : vault.add(x || {});
     return { ok: true, id: saved.id };
   }));
-  ipcMain.handle('pw:delete', vaultGuard(async (_e, id) => { vault.remove(String(id)); return { ok: true }; }));
+  ipcMain.handle('pw:delete', vaultGuard(async (_e, id) => {
+    const entry = vault.remove(String(id));
+    return { ok: true, entry };
+  }));
+  ipcMain.handle('pw:restore', vaultGuard(async (_e, entry) => {
+    const restored = vault.restore(entry);
+    return { ok: true, id: restored.id };
+  }));
   ipcMain.handle('pw:reveal', vaultGuard(async (_e, id) => ({ ok: true, password: vault.get(String(id)).password })));
   ipcMain.handle('pw:copy', vaultGuard(async (_e, id, what) => {
     const en = vault.get(String(id));
@@ -1084,28 +1342,57 @@ function registerPasswordIpc() {
   ipcMain.handle('pw:fill', vaultGuard(async (_e, id) => {
     const en = vault.get(String(id));
     const tab = active();
-    if (!tab || !siteMatches(en.url, tab.webContents.getURL())) return { ok: false, error: 'This login is saved for a different site.' };
+    if (!tab || !entrySiteMatches(en, tab.webContents.getURL())) return { ok: false, error: 'This login is saved for a different site.' };
     closeOverlay();
     layout();
     tab.webContents.send('pw:fill', { username: en.username, password: en.password });
     return { ok: true };
   }));
-  ipcMain.handle('pw:generate', vaultGuard(async (_e, o) => ({ ok: true, password: generatePassword(o && o.length, o || {}) })));
+  ipcMain.handle('pw:generate', vaultGuard(async (_e, o) => {
+    const res = generatePasswordResult(o && typeof o === 'object' ? o : {});
+    return { ok: true, password: res.password, strength: res.strength };
+  }));
   ipcMain.handle('pw:import', vaultGuard(async () => {
+    if (!vault.exists()) return { ok: false, error: 'Create a vault first.' };
     if (!vault.unlocked()) return { ok: false, error: 'Unlock the vault first.' };
     const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'CSV', extensions: ['csv'] }] });
     if (r.canceled || !r.filePaths[0]) return { ok: false, error: 'Cancelled.' };
     if (fs.statSync(r.filePaths[0]).size > 10 * 1024 * 1024) return { ok: false, error: 'File is too large.' };
     const { entries, skipped } = importCsvEntries(fs.readFileSync(r.filePaths[0], 'utf8'));
     const { added, dup } = vault.addMany(entries);
+    pushState();
     return { ok: true, added, dup, skipped };
   }));
+  ipcMain.handle('pw:save-recovery-file', async (e, key) => {
+    if (!win || e.sender !== win.webContents) return { ok: false, error: 'Denied.' };
+    const norm = normalizeRecoveryKey(key);
+    if (!norm) return { ok: false, error: 'That recovery key is not valid.' };
+    try {
+      const r = await dialog.showSaveDialog(win, {
+        defaultPath: 'wrenchbrowse-recovery-key.txt',
+        filters: [{ name: 'Text', extensions: ['txt'] }],
+      });
+      if (r.canceled || !r.filePath) return { ok: false, error: 'Cancelled.' };
+      const text = [
+        'WrenchBrowse vault recovery key',
+        '',
+        norm,
+        '',
+        'Keep this file somewhere safe and offline. Anyone with this key and your vault.json',
+        'file can open the vault. You can use it to set a new master password if you forget it.',
+        'This key is shown only when it is created or regenerated.',
+        '',
+      ].join('\n');
+      fs.writeFileSync(r.filePath, text, 'utf8');
+      return { ok: true, path: r.filePath };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+  });
 
   ipcMain.handle('pw:capture-save', vaultGuard(async () => {
     if (!capture) return { ok: false, error: 'Nothing to save.' };
     if (!vault.exists()) return { ok: false, error: 'novault' };
     if (!vault.unlocked()) return { ok: false, error: 'locked' };
-    const existing = vault.list().find((x) => siteMatches(x.url, capture.url) && x.username === capture.username);
+    const existing = vault.list().find((x) => entrySiteMatches(x, capture.url) && x.username === capture.username);
     if (existing) vault.update(existing.id, { password: capture.password });
     else vault.add({ title: capture.host, url: capture.origin, username: capture.username, password: capture.password, notes: capture.email ? `Email: ${capture.email}` : '' });
     capture = null;
@@ -1120,6 +1407,93 @@ function registerPasswordIpc() {
     return { ok: true };
   }));
 
+}
+
+async function importBookmarksDialog() {
+  try {
+    const r = await dialog.showOpenDialog(win, {
+      properties: ['openFile'],
+      filters: [{ name: 'Bookmarks (HTML or JSON)', extensions: ['html', 'htm', 'json'] }],
+    });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, error: 'Cancelled.' };
+    const fp = r.filePaths[0];
+    if (fs.statSync(fp).size > 20 * 1024 * 1024) return { ok: false, error: 'File is too large.' };
+    const parsed = importer.parseBookmarkFile(fs.readFileSync(fp, 'utf8'), fp);
+    if (!parsed.length) return { ok: false, error: 'No bookmarks were found in that file.' };
+    const merged = importer.mergeBookmarks(bookmarks, parsed, MAX_BOOKMARKS);
+    bookmarks = merged.bookmarks;
+    writeJson('bookmarks.json', bookmarks);
+    pushState();
+    return { ok: true, added: merged.added, dup: merged.dup, total: bookmarks.length };
+  } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+}
+
+function migrateImport(profileId, opts) {
+  const fresh = importer.scanProfiles();
+  const p = fresh.profiles.find((x) => x.id === String(profileId || ''));
+  if (!p || !p.dir) return { ok: false, error: 'That browser profile is no longer available. Scan again.' };
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const wantBookmarks = o.bookmarks !== false;
+  const wantHistory = o.history !== false;
+  const wantSettings = o.settings === true;
+  let bmAdded = 0; let bmDup = 0; let histAdded = 0; let histDup = 0;
+  if (wantBookmarks) {
+    const m = importer.mergeBookmarks(bookmarks, importer.readChromiumBookmarks(p.dir), MAX_BOOKMARKS);
+    bookmarks = m.bookmarks; bmAdded = m.added; bmDup = m.dup;
+    if (bmAdded) writeJson('bookmarks.json', bookmarks);
+  }
+  if (wantHistory) {
+    const m = importer.mergeHistory(history, importer.readChromiumHistory(p.dir), MAX_HISTORY);
+    history = m.history; histAdded = m.added; histDup = m.dup;
+    if (histAdded) { rebuildIndex(); flushHistory(); }
+  }
+  const applied = {};
+  if (wantSettings) {
+    const prefs = importer.readChromiumPreferences(p.dir);
+    const next = { ...settings };
+    if (prefs.engine && (prefs.engine === 'custom' ? validTemplate(prefs.custom) : !!ENGINES[prefs.engine])) {
+      next.engine = prefs.engine;
+      if (prefs.engine === 'custom') next.custom = prefs.custom;
+      applied.engine = prefs.engine;
+    }
+    if (typeof prefs.bookmarksBar === 'boolean') { next.bookmarksBar = prefs.bookmarksBar; applied.bookmarksBar = prefs.bookmarksBar; }
+    if (Object.keys(applied).length) {
+      settings = next;
+      writeJson('settings.json', settings);
+      chromeH = baseChromeH() + (findState.open ? FIND_H : 0);
+      layout();
+      applyAppearanceLive();
+    }
+  }
+  pushState();
+  return { ok: true, bookmarks: bmAdded, bookmarksDup: bmDup, history: histAdded, historyDup: histDup, applied };
+}
+
+async function clearOnCloseData() {
+  if (!settings.clearOnClose || !ses) return;
+  try {
+    const allow = Array.isArray(settings.closeAllowlist) ? settings.closeAllowlist : [];
+    if (!allow.length) {
+      await ses.clearStorageData();
+      await ses.clearCache();
+      return;
+    }
+    const list = await ses.cookies.get({});
+    const toClear = cookies.cookiesToClear(list, allow);
+    const hosts = new Set();
+    for (const c of toClear) {
+      const h = cookies.cookieHost(c).replace(/^\./, '');
+      if (h) hosts.add(h);
+      try { await ses.cookies.remove(cookies.cookieRemovalUrl(c), c.name); } catch { /* best effort */ }
+    }
+    const storages = ['filesystem', 'indexdb', 'localstorage', 'shadercache', 'websql', 'serviceworkers', 'cachestorage'];
+    for (const h of hosts) {
+      for (const proto of ['https', 'http']) {
+        try { await ses.clearStorageData({ origin: `${proto}://${h}`, storages }); } catch { /* best effort */ }
+      }
+    }
+    try { await ses.clearCache(); } catch { /* best effort */ }
+  } catch { /* best effort on quit */ }
 }
 
 function registerIpc() {
@@ -1153,7 +1527,8 @@ function registerIpc() {
   ipcMain.handle('settings:set', (e, x) => {
     if (!win || e.sender !== win.webContents) return { ok: false, error: 'Denied.' };
     const patch = x && typeof x === 'object' ? x : {};
-    const next = { ...settings };
+    const next = { ...settings, closeAllowlist: [...settings.closeAllowlist] };
+    let restartNeeded = false;
     if ('engine' in patch || 'custom' in patch) {
       const engine = String(patch.engine || '');
       if (engine !== 'custom' && !ENGINES[engine]) return { ok: false, error: 'Unknown search engine.' };
@@ -1169,20 +1544,69 @@ function registerIpc() {
       for (const k of ['bookmarksBar', 'ntClock', 'ntLinks', 'reduceMotion']) {
         if (k in patch && typeof patch[k] !== 'boolean') return { ok: false, error: 'Invalid appearance option.' };
       }
-      Object.assign(next, WBAppearance.mergeAppearance(appearanceSnapshot(), patch));
+      Object.assign(next, WBAppearance.mergeAppearance(WBAppearance.normalizeAppearance(next), patch));
     }
-    const barChanged = next.bookmarksBar !== settings.bookmarksBar;
+    if ('tabsLayout' in patch) {
+      if (!TAB_LAYOUTS.has(patch.tabsLayout)) return { ok: false, error: 'Unknown tab layout.' };
+      next.tabsLayout = patch.tabsLayout;
+    }
+    if ('compact' in patch) {
+      if (typeof patch.compact !== 'boolean') return { ok: false, error: 'Invalid density option.' };
+      next.compact = patch.compact;
+    }
+    if ('memorySaver' in patch) {
+      if (typeof patch.memorySaver !== 'boolean') return { ok: false, error: 'Invalid Memory Saver option.' };
+      next.memorySaver = patch.memorySaver;
+    }
+    if ('memorySaverMinutes' in patch) {
+      const m = Number(patch.memorySaverMinutes);
+      if (!MEMORY_MINUTE_OPTIONS.has(m)) return { ok: false, error: 'Memory Saver delay must be 1, 5, 15, 30 or 60 minutes.' };
+      next.memorySaverMinutes = m;
+    }
+    if ('ntBackground' in patch) {
+      if (!NT_BACKGROUNDS.has(patch.ntBackground)) return { ok: false, error: 'Unknown new tab background.' };
+      if (patch.ntBackground === 'image' && !next.ntBgFile) return { ok: false, error: 'Choose a background image first.' };
+      next.ntBackground = patch.ntBackground;
+    }
+    if ('ntDensity' in patch) {
+      if (!NT_DENSITIES.has(patch.ntDensity)) return { ok: false, error: 'Unknown new tab density.' };
+      next.ntDensity = patch.ntDensity;
+    }
+    if ('ntMinimal' in patch) {
+      if (typeof patch.ntMinimal !== 'boolean') return { ok: false, error: 'Invalid new tab option.' };
+      next.ntMinimal = patch.ntMinimal;
+    }
+    if ('blockThirdPartyCookies' in patch) {
+      if (typeof patch.blockThirdPartyCookies !== 'boolean') return { ok: false, error: 'Invalid cookie option.' };
+      if (patch.blockThirdPartyCookies !== settings.blockThirdPartyCookies) restartNeeded = true;
+      next.blockThirdPartyCookies = patch.blockThirdPartyCookies;
+    }
+    if ('clearOnClose' in patch) {
+      if (typeof patch.clearOnClose !== 'boolean') return { ok: false, error: 'Invalid cookie option.' };
+      next.clearOnClose = patch.clearOnClose;
+    }
+    if ('closeAllowlist' in patch) {
+      if (!Array.isArray(patch.closeAllowlist) && typeof patch.closeAllowlist !== 'string') return { ok: false, error: 'Invalid allowlist.' };
+      next.closeAllowlist = sanitizeAllowlist(patch.closeAllowlist);
+    }
+    if ('onboarded' in patch) {
+      if (typeof patch.onboarded !== 'boolean') return { ok: false, error: 'Invalid option.' };
+      next.onboarded = patch.onboarded;
+    }
+    const prev = settings;
+    const chromeChanged = next.bookmarksBar !== prev.bookmarksBar || next.compact !== prev.compact || next.tabsLayout !== prev.tabsLayout;
     settings = next;
     writeJson('settings.json', settings);
-    if (barChanged) {
+    if (chromeChanged) {
       chromeH = baseChromeH() + (findState.open ? FIND_H : 0);
       layout();
     }
     applyAppearanceLive();
     pushState();
-    return { ok: true };
+    return restartNeeded ? { ok: true, restartNeeded: true } : { ok: true };
   });
-  ipcMain.handle('ui:overlay', (_e, open) => {
+  ipcMain.handle('ui:overlay', (e, open) => {
+    if (!fromToolbar(e)) return;
     if (open) closeFind();
     overlayOpen = !!open;
     layout();
@@ -1202,27 +1626,8 @@ function registerIpc() {
       return { ok: true, count: bookmarks.length };
     } catch (err) { return { ok: false, error: String(err.message || err) }; }
   });
-  ipcMain.handle('bm:import', async () => {
-    try {
-      const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
-      if (r.canceled || !r.filePaths[0]) return { ok: false, error: 'Cancelled.' };
-      const obj = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
-      if (!obj || obj.format !== 'wrenchbrowse-bookmarks' || !Array.isArray(obj.bookmarks)) {
-        return { ok: false, error: 'Not a WrenchBrowse bookmarks file.' };
-      }
-      let added = 0;
-      for (const b of obj.bookmarks) {
-        if (bookmarks.length >= MAX_BOOKMARKS) break;
-        if (b && typeof b.url === 'string' && isWeb(b.url) && !bookmarks.some((x) => x.url === b.url)) {
-          bookmarks.push({ url: b.url, title: String(b.title || b.url).slice(0, 300) });
-          added++;
-        }
-      }
-      writeJson('bookmarks.json', bookmarks);
-      pushState();
-      return { ok: true, added };
-    } catch (err) { return { ok: false, error: String(err.message || err) }; }
-  });
+  ipcMain.handle('bm:import', (e) => (fromToolbar(e) ? importBookmarksDialog() : { ok: false, error: 'Denied.' }));
+  ipcMain.handle('import:bookmarks-file', (e) => (fromToolbar(e) ? importBookmarksDialog() : { ok: false, error: 'Denied.' }));
 
   ipcMain.handle('hist:get', (_e, q) => {
     const needle = String(q || '').toLowerCase();
@@ -1263,9 +1668,189 @@ function registerIpc() {
     closeTab(rec.id, false); // closing the last tab opens a fresh new tab for you
     return { ok: true };
   });
+
+  // ---- tab groups (stored locally in tab-groups.json) ----
+  ipcMain.handle('group:create', (e, name, color) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    if (tabGroups.length >= 30) return { ok: false, error: 'Too many tab groups.' };
+    const clean = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) || 'Group';
+    const g = {
+      id: crypto.randomUUID(), name: clean,
+      color: TAB_GROUP_COLORS.includes(color) ? color : TAB_GROUP_COLORS[0], collapsed: false,
+    };
+    tabGroups.push(g);
+    writeJson('tab-groups.json', tabGroups);
+    pushState();
+    return { ok: true, id: g.id };
+  });
+  ipcMain.handle('group:update', (e, id, patch) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    const g = tabGroups.find((x) => x.id === String(id));
+    if (!g) return { ok: false, error: 'Group not found.' };
+    const p = patch && typeof patch === 'object' ? patch : {};
+    if ('name' in p) g.name = String(p.name == null ? '' : p.name).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) || 'Group';
+    if ('color' in p && TAB_GROUP_COLORS.includes(p.color)) g.color = p.color;
+    if ('collapsed' in p && typeof p.collapsed === 'boolean') g.collapsed = p.collapsed;
+    writeJson('tab-groups.json', tabGroups);
+    pushState();
+    return { ok: true };
+  });
+  ipcMain.handle('group:delete', (e, id) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    const key = String(id);
+    const before = tabGroups.length;
+    tabGroups = tabGroups.filter((g) => g.id !== key);
+    if (!tabGroups.length && before) { try { fs.unlinkSync(dataFile('tab-groups.json')); } catch { /* ignore */ } }
+    else if (tabGroups.length !== before) writeJson('tab-groups.json', tabGroups);
+    for (const r of tabs.values()) if (r.groupId === key) r.groupId = null;
+    pushState();
+    return { ok: true };
+  });
+  ipcMain.handle('tab:group', (e, tabId, groupId) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    const rec = tabs.get(Number(tabId));
+    if (!rec) return { ok: false, error: 'Tab not found.' };
+    if (groupId == null || groupId === '') { rec.groupId = null; pushState(); return { ok: true }; }
+    const g = tabGroups.find((x) => x.id === String(groupId));
+    if (!g) return { ok: false, error: 'Group not found.' };
+    rec.groupId = g.id;
+    if (g.collapsed) { g.collapsed = false; writeJson('tab-groups.json', tabGroups); }
+    pushState();
+    return { ok: true };
+  });
+
+  // ---- New Tab background image ----
+  ipcMain.handle('newtab:pick-bg', async (e) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    try {
+      const r = await dialog.showOpenDialog(win, {
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif'] }],
+      });
+      if (r.canceled || !r.filePaths[0]) return { ok: false, error: 'Cancelled.' };
+      const src = r.filePaths[0];
+      const ext = path.extname(src).toLowerCase();
+      if (!BG_IMAGE_EXTS.has(ext)) return { ok: false, error: 'Unsupported image type.' };
+      if (fs.statSync(src).size > 15 * 1024 * 1024) return { ok: false, error: 'Image is too large (15 MB max).' };
+      const name = 'newtab-bg' + ext;
+      const old = settings.ntBgFile;
+      fs.copyFileSync(src, dataFile(name));
+      settings.ntBgFile = name;
+      settings.ntBackground = 'image';
+      writeJson('settings.json', settings);
+      if (old && old !== name) { try { fs.unlinkSync(dataFile(old)); } catch { /* ignore */ } }
+      applyAppearanceLive();
+      pushState();
+      return { ok: true };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+  });
+  ipcMain.handle('newtab:clear-bg', (e) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    const old = settings.ntBgFile;
+    settings.ntBgFile = '';
+    if (settings.ntBackground === 'image') settings.ntBackground = 'theme';
+    writeJson('settings.json', settings);
+    if (old) { try { fs.unlinkSync(dataFile(old)); } catch { /* ignore */ } }
+    applyAppearanceLive();
+    pushState();
+    return { ok: true };
+  });
+
+  // ---- Cookie & site data controls ----
+  ipcMain.handle('privacy:status', async (e) => {
+    if (!fromToolbar(e)) return { ok: false };
+    let list = [];
+    try { list = await ses.cookies.get({}); } catch { /* no session yet */ }
+    return {
+      ok: true,
+      domains: cookies.groupCookies(list),
+      total: list.length,
+      allowlist: [...settings.closeAllowlist],
+      clearOnClose: settings.clearOnClose,
+      blockThirdPartyCookies: settings.blockThirdPartyCookies,
+    };
+  });
+  ipcMain.handle('privacy:clear-site', async (e, domain) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    const d = cookies.normalizeDomain(domain);
+    if (!d) return { ok: false, error: 'Invalid site address.' };
+    try {
+      let removed = 0;
+      const list = await ses.cookies.get({});
+      for (const c of list) {
+        const host = cookies.cookieHost(c);
+        if (host === d || host.endsWith('.' + d)) {
+          try { await ses.cookies.remove(cookies.cookieRemovalUrl(c), c.name); removed++; } catch { /* ignore */ }
+        }
+      }
+      const storages = ['cookies', 'filesystem', 'indexdb', 'localstorage', 'shadercache', 'websql', 'serviceworkers', 'cachestorage'];
+      for (const proto of ['https', 'http']) {
+        try { await ses.clearStorageData({ origin: `${proto}://${d}`, storages }); } catch { /* ignore */ }
+      }
+      return { ok: true, removed };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+  });
+  ipcMain.handle('privacy:clear-all', async (e) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    try {
+      await ses.clearStorageData();
+      await ses.clearCache();
+      await ses.clearAuthCache();
+      return { ok: true };
+    } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+  });
+
+  // ---- Switch to WrenchBrowse: profile scan, import, onboarding ----
+  ipcMain.handle('migrate:scan', (e) => {
+    if (!fromToolbar(e)) return { ok: false, profiles: [], manual: [] };
+    const res = importer.scanProfiles();
+    return {
+      ok: true,
+      profiles: res.profiles.map((p) => ({
+        id: p.id, browserId: p.browserId, browser: p.browser, profile: p.profile,
+        bookmarks: p.bookmarks, history: p.history, hasPasswords: p.hasPasswords,
+        passwordHint: p.passwordHint, settings: p.settings,
+      })),
+      manual: res.manual,
+    };
+  });
+  ipcMain.handle('migrate:import', (e, id, opts) => (fromToolbar(e) ? migrateImport(id, opts) : { ok: false, error: 'Denied.' }));
+  ipcMain.handle('onboard:finish', (e) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    if (settings.onboarded !== true) { settings.onboarded = true; writeJson('settings.json', settings); pushState(); }
+    return { ok: true };
+  });
+  ipcMain.handle('app:open-why', (e) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    createTab(undefined, 'why');
+    return { ok: true };
+  });
+  ipcMain.handle('clip:copy-secret', (e, text) => {
+    if (!fromToolbar(e)) return { ok: false };
+    const s = String(text == null ? '' : text).slice(0, 4096);
+    if (!s) return { ok: false };
+    copySecret(s);
+    return { ok: true };
+  });
 }
 
-app.on('before-quit', () => { flushHistory(); if (vault) vault.lock(); teardownPrivateSession(); });
+let quittingAfterClear = false;
+app.on('before-quit', (event) => {
+  if (settings.clearOnClose && !quittingAfterClear && ses) {
+    quittingAfterClear = true;
+    event.preventDefault();
+    clearOnCloseData().catch(() => {}).finally(() => {
+      flushHistory();
+      if (vault) vault.lock();
+      teardownPrivateSession();
+      app.quit();
+    });
+    return;
+  }
+  flushHistory();
+  if (vault) vault.lock();
+  teardownPrivateSession();
+});
 
 // Loaded after the window is up, and the compiled filter engine is cached on disk (refreshed weekly),
 // so startup no longer waits on the network.
@@ -1303,16 +1888,32 @@ app.whenReady().then(async () => {
   ses.setUserAgent(stripElectronUA(ses.getUserAgent()));
   ses.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'fullscreen'));
   try { fs.unlinkSync(dataFile('vpn.json')); } catch { /* VPN feature was removed; drop its old settings */ }
-  const saved = readObj('settings.json', {});
-  if (typeof saved.engine === 'string' && (saved.engine === 'custom' || ENGINES[saved.engine])) settings.engine = saved.engine;
-  if (validTemplate(saved.custom)) settings.custom = saved.custom;
-  Object.assign(settings, WBAppearance.normalizeAppearance(saved));
+  settings = loadSettingsFromDisk();
   chromeH = baseChromeH();
   zoomMap = zoom.sanitize(readObj('zoom.json', {}));
   bookmarks = readJson('bookmarks.json', []);
   history = readJson('history.json', []);
   savedArticles = reader.sanitizeSavedList(readJson('saved-articles.json', []));
   rebuildIndex();
+  tabGroups = (() => {
+    const raw = readJson('tab-groups.json', []);
+    const out = [];
+    const seen = new Set();
+    for (const g of raw) {
+      if (!g || typeof g !== 'object') continue;
+      const id = typeof g.id === 'string' ? g.id : '';
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push({
+        id,
+        name: (typeof g.name === 'string' ? g.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) : '') || 'Group',
+        color: TAB_GROUP_COLORS.includes(g.color) ? g.color : TAB_GROUP_COLORS[0],
+        collapsed: g.collapsed === true,
+      });
+      if (out.length >= 30) break;
+    }
+    return out;
+  })();
   vault = new Vault(dataFile('vault.json'));
   neverSites = readJson('pw-never.json', []);
   attachDownloads(ses);
@@ -1335,7 +1936,7 @@ app.whenReady().then(async () => {
   // The support page opens on every launch as its own tab; close it or press "Start browsing" to dismiss it.
   openDonateTab();
   win.on('closed', () => { win = null; teardownPrivateSession(); });
-  setInterval(sleepIdleTabs, Math.min(60 * 1000, SLEEP_AFTER_MS)).unref();
+  scheduleSleepTick();
   initBlocker();
 });
 

@@ -82,9 +82,32 @@ Out of scope:
   `$XDG_CONFIG_HOME/WrenchBrowse` on Linux; the Gentoo package keeps application binaries in
   root-owned `/opt/wrenchbrowse` and its `chrome-sandbox` helper root-owned setuid (`4755`), never
   running the browser as root.
-- The password vault is encrypted with AES-256-GCM under a scrypt-derived key (N=32768, r=8, p=1,
-  random salt); the master password is never stored. The vault auto-locks after 5 idle minutes and
+- The password vault uses envelope encryption: a random 256-bit data key seals entries with
+  AES-256-GCM (per-slot AAD), and that data key is wrapped in separate slots by keys derived with
+  scrypt (N=32768, r=8, p=1, per-slot random salt) from the master password and from a
+  high-entropy 32-character recovery key. Neither the master password nor the recovery key is
+  stored. Recovering or regenerating rotates the recovery key; changing the master password
+  re-wraps the data key. Legacy v1 vaults migrate on unlock using their old derived key as the
+  data key. If OS-keychain quick unlock is enabled, only the random data key is stored, encrypted
+  by Electron `safeStorage` (DPAPI or OS keyring) and bound to the vault's stable UUID; Linux
+  `basic_text`/`unknown` fallbacks are refused. The vault auto-locks after 5 idle minutes and
   copied passwords are cleared from the clipboard after 30 seconds.
+- Cookie and site-data controls are implemented in the main process: per-site clearing uses
+  `session.clearStorageData` scoped to the site's registrable domain, and clear-on-close runs
+  before quit only for the non-private session while preserving cookies for allowlisted domains
+  and their subdomains. Third-party cookie blocking uses Chromium's
+  `test-third-party-cookie-phaseout` switch applied at startup only when the setting is enabled.
+  The settings UI sanitizes allowlist entries and rejects values with embedded whitespace.
+- The first-run wizard and Switch to WrenchBrowse import read other browsers' local profile files
+  only, on the user's own machine; browser password files are never opened. The scan IPC strips
+  raw directory paths from the profile data returned to the toolbar and re-resolves profile ids
+  on import. Imported bookmark URLs are restricted to `http`/`https`, history merges deduplicate
+  and cap at 5000 entries, and search templates are validated before being stored. Tab-group
+  names, colours and assignments passed over IPC are validated and bounded.
+- New local-only pages (`why.html`, plus the existing Support and wizard pages) ship strict CSPs
+  with no remote assets and no privileged bridge beyond narrow channels validated to the toolbar.
+  The New Tab page's CSP allows images only from `file:` and `data:` so a user-chosen local
+  background can display without enabling any network origin.
 - Saved logins are only offered on the same host and port, and never on `http://` when saved for
   `https://`.
 - The address bar only loads explicit `http://` and `https://` URLs; other schemes become searches.

@@ -12,12 +12,28 @@
     --warn-bg: #3a2f1c; --warn-border: #7a6030; --danger: #ffb3c7; --match-bg: #263326; --busy-bg: #2d4a6b; --gold: #ffd166;
     --scrim: rgba(10, 8, 16, .62); --shadow: rgba(0, 0, 0, .45);
     --accent: #8b5cf6; --accent-soft: #cbb6fb; --accent-bg: #403065; --accent-border: #5d4f96;
+    --tabs-h: 40px; --bar-h: 48px; --bm-h: 32px; --rail-w: 180px; --find-h: 0px;
   }
+  body.has-find { --find-h: 36px; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 13px system-ui; background: var(--bg); color: var(--text); user-select: none; overflow: hidden; }
-  #tabs { display: flex; height: 40px; padding: 6px 6px 0; gap: 4px; }
+  #tabs { display: flex; height: var(--tabs-h); padding: 6px 6px 0; gap: 4px; align-items: stretch; }
   .tab { display: flex; align-items: center; gap: 6px; max-width: 200px; min-width: 90px; flex: 1; padding: 0 10px; background: var(--surface); border-radius: 8px 8px 0 0; cursor: pointer; }
   .tab.on { background: var(--surface-2); }
+  .tab.grouped { box-shadow: inset 0 -3px 0 var(--grp, var(--accent)); }
+  .grp-chip {
+    flex: none; height: 26px; padding: 0 9px; margin-top: 4px; border-radius: 999px; border: 1px solid var(--grp, var(--accent));
+    background: color-mix(in srgb, var(--grp, var(--accent)) 20%, transparent); color: var(--text); font-size: 11.5px; cursor: pointer;
+    max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .grp-chip:hover { filter: brightness(1.12); }
+  .grp-head {
+    display: flex; align-items: center; gap: 6px; width: 100%; flex: none; height: 26px; padding: 0 8px; margin: 4px 0 1px;
+    border: 0; border-radius: 6px; background: color-mix(in srgb, var(--grp, var(--accent)) 20%, transparent);
+    box-shadow: inset 3px 0 0 var(--grp, var(--accent)); color: var(--text); font-size: 11.5px; font-weight: 600; text-align: left; cursor: pointer;
+    overflow: hidden; white-space: nowrap;
+  }
+  .grp-head span { overflow: hidden; text-overflow: ellipsis; flex: 1; }
   .tab.zz { opacity: .55; }
   .tab.pv { background: var(--private-surface); }
   .tab.pv.on { background: var(--private-strong); }
@@ -27,8 +43,8 @@
   body.private #bm { background: var(--private-bm); }
   .tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
   .tab b { cursor: pointer; opacity: .6; }
-  #bar { display: flex; height: 48px; padding: 8px; gap: 6px; background: var(--surface-2); }
-  #bm { display: flex; height: 32px; padding: 3px 8px; gap: 4px; background: var(--hover-soft); overflow: hidden; align-items: center; white-space: nowrap; }
+  #bar { display: flex; height: var(--bar-h); padding: 8px; gap: 6px; background: var(--surface-2); }
+  #bm { display: flex; height: var(--bm-h); padding: 3px 8px; gap: 4px; background: var(--hover-soft); overflow: hidden; align-items: center; white-space: nowrap; }
   #bm .hint { opacity: .5; padding-left: 4px; }
   #bm .bmk { height: 24px; padding: 0 8px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: transparent; border-color: transparent; }
   #bm .bmk:hover { background: var(--hover); }
@@ -44,9 +60,10 @@
   #dlBtn.busy { background: var(--busy-bg); }
   #toast { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 30; max-width: min(520px, 90vw); padding: 9px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px var(--shadow); color: var(--text); font-size: 12.5px; pointer-events: none; }
   #toast[hidden] { display: none; }
-  #panel { display: none; position: absolute; left: 0; right: 0; top: 120px; bottom: 0; z-index: 5; background: var(--panel-bg); }
+  #panel { display: none; position: absolute; left: 0; right: 0; top: calc(var(--tabs-h) + var(--bar-h) + var(--bm-h) + var(--find-h)); bottom: 0; z-index: 5; background: var(--panel-bg); }
   body.nobm #bm { display: none; }
-  body.nobm #panel { top: 88px; }
+  body.nobm { --bm-h: 0px; }
+  body.nobm #panel { top: calc(var(--tabs-h) + var(--bar-h) + var(--find-h)); }
   #side { width: 170px; padding: 12px 8px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
   #side button { text-align: left; height: 34px; border-color: transparent; background: transparent; }
   #side button.on { background: var(--hover); }
@@ -106,6 +123,93 @@
   .keys td { padding: 5px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
   .keys td:first-child { width: 190px; white-space: nowrap; color: var(--accent-soft); font: 12px ui-monospace, Consolas, monospace; }
   .keys tr:last-child td { border-bottom: 0; }
+  [hidden] { display: none !important; }
+
+  /* ---- vertical tabs + compact density ---- */
+  body.vertical #tabs {
+    position: fixed; left: 0; top: calc(var(--bar-h) + var(--bm-h) + var(--find-h)); bottom: 0; z-index: 4;
+    width: var(--rail-w); height: auto; flex-direction: column; align-items: stretch; gap: 2px;
+    padding: 6px; background: var(--surface); border-right: 1px solid var(--line-soft); overflow-y: auto; overflow-x: hidden;
+  }
+  body.vertical #tabs .tab {
+    flex: none; width: 100%; max-width: none; min-width: 0; height: 32px; padding: 0 8px; border-radius: 7px; box-shadow: none;
+  }
+  body.vertical #tabs .tab.grouped { box-shadow: inset 3px 0 0 var(--grp, var(--accent)); }
+  body.vertical #tabs .tab.on { background: var(--hover); }
+  body.vertical #tabs > button:not(.grp-head) { flex: none; height: 30px; width: 100%; padding: 0 8px; background: transparent; border-color: transparent; text-align: left; }
+  body.vertical #tabs > button:not(.grp-head):hover { background: var(--hover-soft); }
+  body.vertical #panel { top: calc(var(--bar-h) + var(--bm-h) + var(--find-h)); }
+  body.vertical #tabSearch { padding-top: 48px; }
+
+  body.compact #tabs { padding: 4px 6px 0; gap: 3px; }
+  body.compact .tab { padding: 0 8px; font-size: 12px; border-radius: 6px 6px 0 0; }
+  body.compact #bar { padding: 4px 8px; gap: 4px; }
+  body.compact #bar button, body.compact #bar input { height: 26px; padding: 0 8px; font-size: 12px; }
+  body.compact #bm { padding: 2px 8px; }
+  body.compact #bm .bmk { height: 20px; font-size: 12px; }
+  body.compact #side { width: 150px; padding: 8px 6px; }
+  body.compact #side button { height: 28px; font-size: 12px; }
+  body.compact #content { padding: 12px 14px; }
+  body.compact button, body.compact input, body.compact select { height: 28px; font-size: 12px; }
+  body.compact textarea { font-size: 12px; }
+
+  /* ---- shared bits for the rebuilt panels ---- */
+  .note { max-width: 620px; margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .note strong { color: var(--text); }
+  .warn strong { color: var(--text); }
+  .card { max-width: 620px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--surface); }
+  .card h3 { margin-top: 0; }
+  .row { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  .inline { display: flex; gap: 6px; max-width: 420px; align-items: center; }
+  .inline input { flex: 1; min-width: 0; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; align-items: center; }
+  .chip { height: 24px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; background: var(--surface); border: 1px solid var(--line-soft); color: var(--muted); cursor: pointer; }
+  .chip.on { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent-soft); }
+  .tagchip { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--accent-bg); color: var(--accent-soft); font-size: 10.5px; }
+  .fav { flex: none; width: 28px; height: 26px; padding: 0; background: transparent; border-color: transparent; color: var(--gold); font-size: 15px; }
+  .item .star { color: var(--gold); margin-right: 4px; }
+  .danger { color: var(--danger); border-color: var(--line); }
+  .danger:hover { border-color: var(--danger); }
+  .msg.ok { color: var(--accent-soft); }
+  .pw-sec-title { margin: 14px 0 4px; font-size: 12px; color: var(--accent-soft); text-transform: uppercase; letter-spacing: .05em; }
+  .keybox {
+    display: block; max-width: 520px; margin: 8px 0 10px; padding: 12px 14px; border-radius: 10px;
+    border: 1px solid var(--accent-border); background: var(--surface); color: var(--accent-soft);
+    font: 600 17px/1.5 ui-monospace, Consolas, monospace; letter-spacing: .06em; word-break: break-all; user-select: all;
+  }
+  .strength { height: 8px; max-width: 380px; margin: 8px 0 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .strength > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+  .mono { font-family: ui-monospace, Consolas, monospace; }
+  .small { font-size: 12px; color: var(--muted); }
+  #pwForm, #pwGen, #pwTools { border: 1px solid var(--line-soft); border-radius: 10px; background: var(--surface); padding: 4px 14px 14px; margin: 0 0 12px; }
+  #pwForm textarea { min-height: 52px; }
+  .two-col { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .two-col > div { flex: 1; min-width: 150px; }
+  .swatches.sm { gap: 5px; margin: 4px 0; }
+  .swatch.sm { width: 18px; height: 18px; border-width: 1px; }
+  .item-actions { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .grp-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 7px 8px; border-radius: 8px; background: var(--surface); margin-bottom: 6px; }
+  .grp-row input[type="text"] { width: 150px; }
+  .grp-row select { max-width: 110px; }
+  .bar-pill { display: inline-block; width: 10px; height: 22px; border-radius: 4px; flex: none; }
+  .site-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 5px 8px; border-radius: 6px; }
+  .site-row:hover { background: var(--hover-soft); }
+  .site-row .host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .site-row .cnt { opacity: .55; font-size: 12px; margin-left: 6px; }
+  .site-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--line-soft); border-radius: 8px; max-width: 620px; padding: 4px; }
+
+  /* ---- first-run / switch wizard ---- */
+  #wizard { position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: var(--scrim); padding: 20px; }
+  .wiz-box { width: min(680px, 94vw); max-height: 88vh; overflow-y: auto; background: var(--panel-bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 60px var(--shadow); padding: 18px 20px; user-select: text; }
+  .wiz-box h2 { margin: 0 0 4px; font-size: 19px; }
+  .wiz-box h3 { margin: 14px 0 4px; }
+  .wiz-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .wiz-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+  .wiz-opts { display: flex; gap: 14px; flex-wrap: wrap; margin: 10px 0; }
+  .wiz-opts label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; opacity: 1; margin: 0; }
+  .wiz-opts input { width: auto; height: auto; accent-color: var(--accent); display: inline; }
+  .wiz-profile { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 9px; background: var(--surface); margin: 6px 0; flex-wrap: wrap; }
+  .wiz-profile .u { opacity: .55; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -143,7 +247,9 @@
     <button data-sec="downloads">Downloads (Ctrl+J)</button>
     <button data-sec="saved">Saved articles</button>
     <button data-sec="passwords">Passwords</button>
+    <button data-sec="groups">Tab groups</button>
     <button data-sec="settings">Settings</button>
+    <button data-sec="migrate">Switch to WrenchBrowse</button>
     <button data-sec="about">Shortcuts &amp; About</button>
     <button id="donateBtn" class="donate-link" title="Support WrenchBrowse">♥ Support WrenchBrowse</button>
   </div>
@@ -172,28 +278,165 @@
     <div class="sec form" id="sec-passwords">
       <h2>Passwords</h2>
       <div id="pwSetup">
-        <div class="warn">Create a master password. Your logins are encrypted with it on this PC. It cannot be recovered or reset, so if you forget it the vault is gone.</div>
-        <label>Master password (8+ characters)</label><input id="pwNew1" type="password">
-        <label>Repeat it</label><input id="pwNew2" type="password">
+        <div class="warn"><strong>Create a master password and keep the recovery key that comes next.</strong> Your logins are encrypted on this PC with AES-256-GCM using a key derived from your master password (scrypt). If you forget the master password, the recovery key is the <em>only</em> way back in. Without the recovery key <em>and</em> this PC's vault file, nobody — including us — can decrypt or reset the vault.</div>
+        <label>Master password (8+ characters)</label><input id="pwNew1" type="password" autocomplete="new-password">
+        <label>Repeat it</label><input id="pwNew2" type="password" autocomplete="new-password">
         <div class="row"><button id="pwCreate">Create vault</button></div>
       </div>
+
       <div id="pwLocked">
         <label>Master password</label>
-        <div class="inline"><input id="pwUnlockInput" type="password"><button id="pwUnlock">Unlock</button></div>
+        <div class="inline"><input id="pwUnlockInput" type="password" autocomplete="current-password"><button id="pwUnlock">Unlock</button></div>
+        <div class="row" id="pwQuickWrap" hidden><button id="pwQuickUnlock" type="button">Unlock with this device (OS keychain)</button></div>
+        <div class="row"><button id="pwForgot" type="button">Forgot master password?</button></div>
       </div>
+
+      <div id="pwRecovery" hidden>
+        <div class="card">
+          <h3>Unlock with your recovery key</h3>
+          <p class="small">Enter the recovery key you saved when the vault was created, then choose a new master password. The old recovery key stops working and a fresh one is generated.</p>
+          <label>Recovery key</label>
+          <input id="pwRecKey" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" spellcheck="false" autocomplete="off" class="mono">
+          <label>New master password (8+ characters)</label>
+          <input id="pwRecNew1" type="password" autocomplete="new-password">
+          <label>Repeat new master password</label>
+          <input id="pwRecNew2" type="password" autocomplete="new-password">
+          <div class="row"><button id="pwRecoverBtn" type="button">Recover vault</button><button id="pwRecoveryBack" type="button">Back to unlock</button></div>
+        </div>
+        <div class="card">
+          <h3>Reset vault</h3>
+          <p class="small">Lost both the master password and the recovery key? Resetting permanently deletes every saved login in the vault on this PC. Your bookmarks, history and settings are not affected. This cannot be undone.</p>
+          <p class="small">Type <strong>RESET</strong> to confirm you understand the saved logins will be erased.</p>
+          <div class="inline"><input id="pwResetConfirm" placeholder="Type RESET" spellcheck="false" autocomplete="off"><button id="pwResetBtn" type="button" class="danger" disabled>Erase vault</button></div>
+        </div>
+      </div>
+
+      <div id="pwKeyPanel" hidden>
+        <div class="warn"><strong>Save your recovery key now.</strong> <span id="pwKeyReason"></span> It is not stored anywhere in a readable form and will never be shown again. If you forget your master password later, this key is the only way to recover your logins.</div>
+        <code class="keybox" id="pwKeyText"></code>
+        <div class="row">
+          <button id="pwKeyCopy" type="button">Copy key</button>
+          <button id="pwKeySave" type="button">Save as text file…</button>
+        </div>
+        <label class="check"><input id="pwKeyAck" type="checkbox"> I have saved my recovery key somewhere safe and offline.</label>
+        <div class="row"><button id="pwKeyContinue" type="button" disabled>Continue to vault</button></div>
+        <div class="msg" id="pwKeyMsg"></div>
+      </div>
+
       <div id="pwMain">
-        <div class="tools"><input id="pq" placeholder="Search logins" spellcheck="false"><button id="pwAdd">Add</button><button id="pwImport">Import CSV…</button><button id="pwLock">Lock</button></div>
-        <div id="pwForm">
+        <div class="tools">
+          <input id="pq" placeholder="Search logins, sites, tags" spellcheck="false">
+          <select id="pwSort" title="Sort logins">
+            <option value="title">Name A–Z</option>
+            <option value="recent">Recently updated</option>
+            <option value="site">Website</option>
+          </select>
+          <button id="pwAdd" type="button">+ Add</button>
+          <button id="pwGenToggle" type="button">Generator</button>
+          <button id="pwImport" type="button">Import CSV…</button>
+          <button id="pwToolsToggle" type="button">Vault settings</button>
+          <button id="pwLock" type="button">Lock</button>
+        </div>
+        <label class="check" style="max-width:180px"><input id="pwFavOnly" type="checkbox"> Favorites only</label>
+        <div class="chips" id="pwTags"></div>
+
+        <div id="pwUndoWrap" hidden>
+          <div class="note" style="display:flex;align-items:center;gap:10px;justify-content:space-between">
+            <span id="pwUndoText"></span><button id="pwUndo" type="button">Undo delete</button>
+          </div>
+        </div>
+
+        <div id="pwForm" style="display:none">
           <label>Website</label><input id="pfUrl" placeholder="https://example.com" spellcheck="false">
           <label>Name (optional)</label><input id="pfTitle" spellcheck="false">
           <label>Username</label><input id="pfUser" spellcheck="false" autocomplete="off">
           <label>Password</label>
-          <div class="inline"><input id="pfPass" type="password" autocomplete="off"><button id="pfGen">Generate</button></div>
+          <div class="inline"><input id="pfPass" type="password" autocomplete="off"><button id="pfGen" type="button">Generate</button></div>
+          <div class="two-col">
+            <div>
+              <label>Tags (comma separated)</label><input id="pfTags" placeholder="work, banking" spellcheck="false">
+            </div>
+            <div>
+              <label class="check"><input id="pfFav" type="checkbox"> Favorite</label>
+            </div>
+          </div>
+          <label>Other websites that use this login (one per line, optional)</label>
+          <textarea id="pfUrls" placeholder="https://www.example.com&#10;https://app.example.com" spellcheck="false"></textarea>
           <label>Notes</label><textarea id="pfNotes"></textarea>
-          <div class="row"><button id="pfSave">Save</button><button id="pfCancel">Cancel</button></div>
+          <div id="pfHistoryWrap" hidden>
+            <div class="pw-sec-title">Previous passwords</div>
+            <div id="pfHistory" class="small"></div>
+          </div>
+          <div class="row"><button id="pfSave" type="button">Save</button><button id="pfCancel" type="button">Cancel</button></div>
         </div>
+
+        <div id="pwGen" style="display:none">
+          <h3 style="margin-top:10px">Password generator</h3>
+          <label>Type</label>
+          <select id="genMode">
+            <option value="random">Random password</option>
+            <option value="passphrase">Passphrase (word list)</option>
+          </select>
+          <div id="genRandomOpts">
+            <label>Length: <span id="genLenVal">20</span></label>
+            <input type="range" id="genLen" min="8" max="128" step="1" value="20" style="width:100%;max-width:380px;padding:0">
+            <div class="chips" style="margin-top:8px">
+              <label class="check"><input id="genLower" type="checkbox" checked> a–z</label>
+              <label class="check"><input id="genUpper" type="checkbox" checked> A–Z</label>
+              <label class="check"><input id="genNum" type="checkbox" checked> 0–9</label>
+              <label class="check"><input id="genSym" type="checkbox" checked> !@#$</label>
+              <label class="check"><input id="genAmb" type="checkbox" checked> Avoid look-alikes (il1LI0O)</label>
+            </div>
+          </div>
+          <div id="genPhraseOpts" hidden>
+            <div class="two-col">
+              <div>
+                <label>Words</label>
+                <select id="genWords">
+                  <option value="3">3 words</option><option value="4">4 words</option>
+                  <option value="5">5 words</option><option value="6" selected>6 words</option>
+                  <option value="8">8 words</option><option value="10">10 words</option>
+                </select>
+              </div>
+              <div>
+                <label>Separator</label>
+                <select id="genSep">
+                  <option value="-" selected>hyphen (-)</option><option value=" ">space</option>
+                  <option value=".">dot (.)</option><option value="_">underscore (_)</option><option value="">none</option>
+                </select>
+              </div>
+            </div>
+            <label class="check"><input id="genCap" type="checkbox"> Capitalize each word</label>
+          </div>
+          <div class="inline" style="max-width:520px;margin-top:10px">
+            <input id="genOut" class="mono" readonly spellcheck="false" aria-label="Generated password">
+            <button id="genRun" type="button">Regenerate</button>
+          </div>
+          <div class="strength"><i id="genStrengthBar"></i></div>
+          <div class="small" id="genStrengthLabel"></div>
+          <div class="row"><button id="genUse" type="button">Use in form</button><button id="genCopy" type="button">Copy password</button><button id="genClose" type="button">Close</button></div>
+        </div>
+
+        <div id="pwTools" style="display:none">
+          <h3 style="margin-top:10px">Vault settings</h3>
+          <div class="pw-sec-title">Quick unlock on this device</div>
+          <label class="check"><input id="pwQuickToggle" type="checkbox"> Allow quick unlock with this device's OS keychain</label>
+          <p class="small" id="pwQuickHint"></p>
+          <div class="pw-sec-title">Change master password</div>
+          <label>Current master password</label><input id="pwCurMaster" type="password" autocomplete="current-password">
+          <label>New master password (8+ characters)</label><input id="pwNewMaster" type="password" autocomplete="new-password">
+          <label>Repeat new master password</label><input id="pwNewMaster2" type="password" autocomplete="new-password">
+          <div class="row"><button id="pwChangeMasterBtn" type="button">Change master password</button></div>
+          <div class="pw-sec-title">Recovery key</div>
+          <p class="small">Regenerating replaces your old recovery key with a new one. The old key stops working immediately.</p>
+          <div class="row"><button id="pwRegenBtn" type="button">Generate a new recovery key</button></div>
+          <div class="pw-sec-title">Lost everything?</div>
+          <div class="row"><button id="pwOpenRecovery" type="button" class="danger">Recover with key / reset vault…</button></div>
+        </div>
+
         <div id="pwList"></div>
       </div>
+
       <div class="msg" id="pwMsg"></div>
     </div>
     <div class="sec form" id="sec-settings">
@@ -224,6 +467,100 @@
       </div>
       <div class="row"><button id="saveSearch" type="button">Save</button></div>
       <div class="msg" id="setMsg"></div>
+
+      <h3>Layout &amp; performance</h3>
+      <label for="tabsLayout">Tab strip</label>
+      <select id="tabsLayout">
+        <option value="horizontal">Horizontal tabs (top)</option>
+        <option value="vertical">Vertical tabs (side rail)</option>
+      </select>
+      <label class="check"><input id="optCompact" type="checkbox"> Compact density (tighter toolbar, tabs and panels)</label>
+      <label class="check"><input id="optMemorySaver" type="checkbox"> Memory Saver — unload inactive tabs to free memory</label>
+      <div id="memWrap">
+        <label for="memoryMinutes">Put inactive tabs to sleep after</label>
+        <select id="memoryMinutes">
+          <option value="1">1 minute</option>
+          <option value="5">5 minutes</option>
+          <option value="15">15 minutes</option>
+          <option value="30">30 minutes</option>
+          <option value="60">60 minutes</option>
+        </select>
+        <p class="small">Sleeping tabs keep their place in the tab strip and wake where you left off when clicked. Tabs playing audio or still loading are never put to sleep.</p>
+      </div>
+      <div class="msg" id="layoutMsg"></div>
+
+      <h3>New tab page</h3>
+      <label for="ntBackground">Background</label>
+      <select id="ntBackground">
+        <option value="theme">Match theme</option>
+        <option value="aurora">Aurora</option>
+        <option value="sunset">Sunset</option>
+        <option value="ocean">Ocean</option>
+        <option value="forest">Forest</option>
+        <option value="image">Custom image</option>
+      </select>
+      <div class="row">
+        <button id="ntPickBg" type="button">Choose background image…</button>
+        <button id="ntClearBg" type="button">Remove image</button>
+      </div>
+      <p class="small">Images are copied into this PC's WrenchBrowse data folder and shown only on the New Tab page. PNG, JPG, WebP, GIF, BMP or AVIF up to 15 MB.</p>
+      <label for="ntDensity">Density</label>
+      <select id="ntDensity">
+        <option value="comfortable">Comfortable</option>
+        <option value="compact">Compact</option>
+      </select>
+      <label class="check"><input id="optNtMinimal" type="checkbox"> Minimal start page (hide clock, logo and badge; keep search and links)</label>
+      <div class="msg" id="ntMsg"></div>
+
+      <h3>Cookies &amp; site data</h3>
+      <label class="check"><input id="optBlockThirdParty" type="checkbox"> Block third-party cookies (applies after restart)</label>
+      <label class="check"><input id="optClearOnClose" type="checkbox"> Clear cookies and site data when WrenchBrowse closes</label>
+      <label for="closeAllowlist">Sites allowed to keep cookies and site data when clearing on close (one address per line, e.g. example.com — subdomains included)</label>
+      <textarea id="closeAllowlist" spellcheck="false" style="max-width:420px;min-height:64px"></textarea>
+      <div class="row"><button id="savePrivacy" type="button">Save cookie settings</button><button id="clearAllCookies" type="button" class="danger">Clear all cookies &amp; site data now</button></div>
+      <div class="msg" id="privacyMsg"></div>
+      <div class="pw-sec-title">Cookies stored on this PC</div>
+      <div id="siteDataList" class="site-list"><div class="empty">Open this section to load stored cookies.</div></div>
+      <div class="row"><button id="refreshSites" type="button">Refresh list</button></div>
+
+      <h3>Switching browsers</h3>
+      <p class="small">Bring bookmarks, history, passwords and search/layout preferences over from another browser on this PC. Everything stays local.</p>
+      <div class="row"><button id="openWizardFromSettings" type="button">Open “Switch to WrenchBrowse” wizard</button><button id="openWhyFromSettings" type="button">Why WrenchBrowse?</button></div>
+    </div>
+    <div class="sec" id="sec-groups">
+      <h2>Tab groups</h2>
+      <p class="small">Group related tabs, colour-code them, collapse a group to hide its tabs, and rename or delete groups. Groups are stored only on this PC.</p>
+      <div class="tools">
+        <input id="grpName" placeholder="New group name" maxlength="40" spellcheck="false">
+        <select id="grpColor">
+          <option value="#8b5cf6">Violet</option>
+          <option value="#3b82f6">Blue</option>
+          <option value="#22c55e">Green</option>
+          <option value="#f59e0b">Amber</option>
+          <option value="#ef4444">Red</option>
+          <option value="#ec4899">Pink</option>
+          <option value="#14b8a6">Teal</option>
+          <option value="#64748b">Slate</option>
+        </select>
+        <button id="grpCreate" type="button">Create group</button>
+      </div>
+      <div id="grpList"></div>
+      <h3>Assign tabs to a group</h3>
+      <div id="grpTabList"></div>
+      <div class="msg" id="grpMsg"></div>
+    </div>
+    <div class="sec" id="sec-migrate">
+      <h2>Switch to WrenchBrowse</h2>
+      <p class="note">WrenchBrowse can read profiles already on this PC: <strong>Brave</strong>, Google Chrome, Microsoft Edge, Chromium, Vivaldi and Opera. It imports bookmarks, history, and your search engine / bookmarks-bar preference. Nothing is uploaded and no passwords are read from other browsers' encrypted stores — export a passwords CSV from the old browser and import it into your Wrench vault instead (the CSV is plain text, so delete it afterwards).</p>
+      <div class="row"><button id="migScan" type="button">Scan this PC for browsers</button><button id="migWhy" type="button">Why WrenchBrowse?</button></div>
+      <div id="migList"></div>
+      <h3>Import from a file</h3>
+      <div class="row">
+        <button id="migBookmarksFile" type="button">Import bookmarks file (HTML or JSON)…</button>
+        <button id="migPasswordsFile" type="button">Import passwords CSV into vault…</button>
+      </div>
+      <p class="small">You can repeat any import at any time; duplicates are skipped. Firefox users: Bookmarks → Manage bookmarks → Import and Backup → Export Bookmarks to HTML, then use the bookmarks file button above.</p>
+      <div class="msg" id="migMsg"></div>
     </div>
     <div class="sec" id="sec-about">
       <h2>Shortcuts &amp; About</h2>
@@ -232,9 +569,10 @@
         <p>A free, open-source, tracker-free desktop browser for Windows and Linux. No telemetry, no ads, no accounts.</p>
         <p><strong>Private tabs</strong> (Ctrl+Shift+N or 🕶 in the tab strip) don't save history, password prompts or zoom, and use an in-memory session. Cookies, cache and site data are wiped when the last private tab closes. Downloads you start in a private tab are still saved to your Downloads folder.</p>
         <p><strong>Reader view</strong> (F9 or 📖 in the toolbar) strips a page down to its title and text, with no scripts, ads or trackers. <strong>Save offline</strong> keeps a text-only snapshot on this PC under Saved articles. Private tabs can use Reader view, but articles are never saved from them.</p>
+        <p><strong>Memory Saver</strong> unloads inactive tabs after the delay you choose in Settings, keeping them in the tab strip to wake later. <strong>Tab groups</strong> live in the side panel. <strong>Cookie &amp; site data</strong> controls are in Settings.</p>
         <p>Created and maintained by <strong>slightlycrazyforyou on Discord (Owner)</strong>.</p>
         <p>MIT licensed. The full source code and issue tracker are on GitHub.</p>
-        <div class="about-actions"><button id="openProject">View source on GitHub</button></div>
+        <div class="about-actions"><button id="openProject">View source on GitHub</button> <button id="openWhyAbout" type="button">Why WrenchBrowse?</button></div>
       </div>
       <h3>Tabs</h3>
       <table class="keys">
@@ -261,6 +599,29 @@
         <tr><td>Esc</td><td>Close the find bar, tab switcher or side panel</td></tr>
       </table>
     </div>
+  </div>
+</div>
+<div id="wizard" hidden>
+  <div class="wiz-box" role="dialog" aria-modal="true" aria-label="Switch to WrenchBrowse">
+    <div class="wiz-head">
+      <div>
+        <h2>Switch to WrenchBrowse</h2>
+        <div class="small" id="wizLede">Bring your bookmarks, history and preferences over from another browser on this PC. Everything stays local — no account, no cloud, no telemetry.</div>
+      </div>
+      <button id="wizClose" type="button">Skip</button>
+    </div>
+    <div class="wiz-opts">
+      <label><input id="wizOptBookmarks" type="checkbox" checked> Bookmarks</label>
+      <label><input id="wizOptHistory" type="checkbox" checked> History</label>
+      <label><input id="wizOptSettings" type="checkbox" checked> Search engine &amp; bookmarks bar</label>
+    </div>
+    <div class="row"><button id="wizScan" type="button">Scan this PC for browsers</button><button id="wizWhy" type="button">Why WrenchBrowse?</button></div>
+    <div id="wizList"></div>
+    <h3>Files &amp; passwords</h3>
+    <p class="small">Passwords from Brave, Chrome, Edge, Firefox and similar can be moved through the browser's own “Export passwords” CSV, then imported into your encrypted Wrench vault (Passwords → create vault → Import CSV). The CSV is plain text — delete it after importing.</p>
+    <div class="row"><button id="wizBookmarksFile" type="button">Import bookmarks HTML/JSON…</button></div>
+    <div class="msg" id="wizMsg"></div>
+    <div class="wiz-foot"><button id="wizDone" type="button">Start browsing</button><span class="small">You can reopen this wizard anytime from Switch to WrenchBrowse in the menu.</span></div>
   </div>
 </div>
 <div id="toast" role="status" hidden></div>

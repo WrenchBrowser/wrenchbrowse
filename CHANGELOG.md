@@ -5,6 +5,108 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.12.0] - 2026-12-31
+
+The "everything in its place" release — tabs, the password vault and everyday privacy controls are rebuilt on Windows and Linux.
+
+### Added
+
+- **Rebuilt password vault with a recovery key.** New vaults use envelope encryption: a random
+  256-bit data key seals your logins with AES-256-GCM, and that data key is wrapped separately by
+  your master password and by a 32-character recovery key (8 groups of 4, no ambiguous characters).
+  Creating a vault or changing the master password shows the recovery key once, with copy and
+  confirmation controls; **Forgot master password?** unlocks with the recovery key, sets a new
+  master password and immediately shows a fresh recovery key — the old one stops working. Vaults
+  created by earlier versions upgrade automatically on their next unlock and keep working with the
+  old master password until a recovery key is added. The vault UI is rebuilt around search, tags,
+  favorites, per-login extra URLs, password history, undo for deleted logins, sorting and clear
+  warnings that if you lose the master password **and** the recovery key, the vault cannot be
+  decrypted. **Vault settings** adds guarded change-master-password and regenerate-recovery-key
+  actions, and a forgotten vault can be reset only after typing `RESET`; reset deletes only
+  `vault.json` and `quick-unlock.bin`, never bookmarks, history or settings.
+- **OS-keychain quick unlock.** Optionally store the vault's random data key through Electron's
+  `safeStorage` (DPAPI on Windows, the OS keyring on Linux) so a locked vault can be reopened with
+  one click. The master password is never stored, the key file is bound to the vault's id, and
+  Linux's plaintext `basic_text` fallback is refused. Turning quick unlock off, resetting the
+  vault, changing the master password, recovering the vault or regenerating the recovery key
+  removes the old key file.
+- **Generator 2.0.** The offline password generator now supports random passwords and passphrase
+  mode (word count, separator, capitalization), length and character-set controls, ambiguous
+  character exclusion, a live strength/entropy meter, and **Use in form** to fill the add-login
+  form. Everything runs locally with Node's built-in `crypto`.
+- **Memory Saver.** Settings → General can put inactive tabs to sleep after 1, 5, 15, 30 or 60
+  minutes, or be turned off entirely. The active tab, loading tabs and tabs playing audio are
+  never put to sleep.
+- **Vertical tabs and compact density.** Settings → General switches the tab strip to a left-hand
+  rail and offers a tighter density for tabs, toolbar, bookmarks bar, side panel and find bar; the
+  page area follows the new geometry. Both still work with the existing themes.
+- **Tab groups.** Create colored groups in the side panel, assign any open tab to a group,
+  collapse a group to a chip in the tab strip, expand it again, rename it or delete the group
+  without closing its tabs. Groups persist in `tab-groups.json`.
+- **New Tab customization.** Choose the theme background or Aurora, Sunset, Ocean, Forest, or a
+  local image file; switch between comfortable and compact density; use a minimal layout that
+  hides the clock and search; and add, edit or remove your own quick-link tiles. All choices stay
+  in local `settings.json`, and the new tab page loads no remote assets.
+- **Reader view typography.** Reader offers a theme (Dim, Sepia, Paper), font (serif, sans or
+  mono), text size, reading width and line spacing. Preferences live only in the reader window's
+  local storage, and the existing A− / A+ text-size preference migrates automatically.
+- **Cookie & site data controls.** Settings → Privacy lists cookies and site data by site with
+  per-site clearing, a one-click clear-all, a **block third-party cookies** switch (Chromium's
+  third-party-cookie phase-out switch, applied on the next launch) and **clear cookies and site
+  data when WrenchBrowse closes** with an allowlist that keeps the chosen domains and their
+  subdomains. Clearing site data covers cookies, local storage, IndexedDB, service workers, cache
+  storage and more; it never touches bookmarks, history or passwords.
+- **First-run "Switch to WrenchBrowse" wizard.** A fresh profile opens with a short wizard that
+  scans this PC for Chromium-based browsers (Brave, Chrome, Edge, Chromium, Vivaldi, Opera),
+  lists profiles that have bookmarks, history or preferences, and offers a one-click import.
+  Brave profiles are offered first. Firefox users get export instructions for bookmarks and
+  passwords. The wizard can be reopened from Settings → Import & Switch, and Escape or Skip
+  finishes onboarding without changing anything.
+- **Repeatable import.** Settings → Import & Switch can be used at any time: re-scan profiles,
+  choose which of bookmarks, history, search engine and appearance settings to merge, keep your
+  existing data, and skip duplicates. Encrypted browser passwords are deliberately never read —
+  the wizard points to each browser's own CSV export, which can then be imported from the
+  Passwords section.
+- **"Why WrenchBrowse" comparison.** A bundled, local-only page opened from Settings or the side
+  panel compares WrenchBrowse with mainstream browsers across telemetry, accounts, ads, tracker
+  blocking, offline reading, password vault, page size and cost, following the active theme and
+  accent. It makes zero network requests.
+- **Documentation and website** cover the new features on the landing page, in the README, in the
+  in-app Shortcuts & About panel and in `site/llms.txt`.
+
+### Changed
+
+- Version bumped to **1.12.0** (`app/package.json`, `app/package-lock.json`, Android
+  `versionName`/`versionCode` 11200, artifacts `WrenchBrowse-Setup-1.12.0.exe`,
+  `WrenchBrowse-1.12.0-linux-x64.AppImage`, `WrenchBrowse-1.12.0-linux-x64.tar.gz` and
+  `WrenchBrowse-Android-1.12.0.apk`). The Android build is a maintenance release keeping the
+  1.11.0 feature set; the new features in this release are desktop-focused.
+- New desktop modules `app/cookies.js`, `app/importer.js`, `app/why.html` and `app/why.js` are
+  included in the packaged app file allowlist. The blocker still runs in subresource interception
+  only and never blocks the page you navigate to.
+- The first-run flow no longer drops you straight onto the Support page alone: the Support tab
+  still opens on every launch with zero network requests, and the wizard appears on top for a
+  fresh profile until it is finished or skipped.
+
+### Fixed
+
+- **Forgotten master password no longer means a lost vault.** A written-down recovery key can
+  open the vault, set a new master password and rotate the recovery key in place, with explicit
+  warnings about the consequences of resetting instead.
+- Clearing cookies or site data from Settings no longer requires clearing all history, and the
+  allowlist accepts pasted URLs or domains while rejecting entries that contain spaces.
+- Toolbar-only IPC handlers, including the new vault, group, privacy, migration and overlay
+  channels, verify the sender is the toolbar; page content still receives no Node APIs.
+
+### Kept
+
+- WrenchBrowse is created and maintained by **slightlycrazyforyou on Discord (Owner)**.
+- No telemetry, analytics, trackers, ads, accounts or cloud sync. The Support screen still opens
+  on every launch with zero network requests, Android still requests only `INTERNET`, and nothing
+  in the new features contacts the network. Donations still come only from `app/donations.json`.
+- Existing bookmarks, history, saved articles, settings, tabs and v1 password vaults are kept on
+  upgrade.
+
 ## [1.11.0] - 2026-12-29
 
 The "make it yours" release — appearance customization lands on Windows, Linux and Android.

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Why WrenchBrowse?</title>
+<style>
+  :root {
+    --bg: #16131c; --panel-bg: #1c1825; --surface: #231f2d; --line: #4a4160; --text: #eeeeee; --muted: #b9b3cc;
+    --accent: #8b5cf6; --accent-soft: #cbb6fb; --accent-bg: #403065; --accent-border: #5d4f96; --good: #6ee7a8; --warn: #ffd166;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  html.light { color-scheme: light; --good: #137a3d; --warn: #9a5b00; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 36px 22px 72px; }
+  h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: .2px; }
+  .lede { margin: 0 0 26px; color: var(--muted); max-width: 760px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0 0 28px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card h2 { margin: 0 0 6px; font-size: 14px; color: var(--accent-soft); }
+  .card p { margin: 0; color: var(--muted); font-size: 13px; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-bg); }
+  table { width: 100%; border-collapse: collapse; min-width: 740px; font-size: 13px; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  thead th { position: sticky; top: 0; background: var(--surface); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  thead th.us { color: var(--accent-soft); }
+  tbody th { font-weight: 600; color: var(--muted); width: 190px; }
+  tr:last-child td, tr:last-child th { border-bottom: 0; }
+  td.us { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); }
+  .yes { color: var(--good); font-weight: 600; }
+  .no { color: var(--warn); }
+  .note { margin-top: 20px; padding: 14px 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+  .note strong { color: var(--text); }
+  .steps { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
+  .steps li { margin: 4px 0; }
+  .foot { margin-top: 26px; color: var(--muted); font-size: 12px; }
+  kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); font: 11px ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Why WrenchBrowse?</h1>
+  <p class="lede">A local, plain-language comparison with the browsers people usually switch from. It is built into the app and never makes a network request. Values describe each browser's typical default consumer build in early 2026 — vendors change things, so check their current documentation before relying on a specific detail.</p>
+
+  <div class="cards">
+    <div class="card"><h2>No telemetry at all</h2><p>No analytics, crash pings, usage pings, ads, sponsors or accounts. Not "opted out" — absent from the code.</p></div>
+    <div class="card"><h2>Local by design</h2><p>Bookmarks, history, saved articles, settings and passwords stay on your PC. There is no Wrench cloud.</p></div>
+    <div class="card"><h2>Free and open source</h2><p>MIT licensed. You can read, build and audit every line, including the ad/tracker blocking and vault code.</p></div>
+    <div class="card"><h2>Minimal, not stripped</h2><p>Tabs, private tabs, Reader view, downloads, find, zoom, bookmarks, history and a password vault — without a store or crypto wallet.</p></div>
+  </div>
+
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>What people ask about</th>
+          <th class="us">WrenchBrowse</th>
+          <th>Brave</th>
+          <th>Google Chrome</th>
+          <th>Microsoft Edge</th>
+          <th>Mozilla Firefox</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th>Telemetry / usage analytics</th>
+          <td class="us"><span class="yes">None built in</span></td>
+          <td>Optional privacy-preserving stats &amp; daily usage ping (can be turned off)</td>
+          <td>Yes — usage and crash reporting tied to Google services</td>
+          <td>Yes — optional diagnostics and usage data</td>
+          <td>Opt-out telemetry and studies</td>
+        </tr>
+        <tr>
+          <th>Account required / pushed</th>
+          <td class="us"><span class="yes">No accounts exist</span></td>
+          <td>Browser works without one; Brave sync/rewards use accounts</td>
+          <td>Sign-in pushed for sync, passwords and profile</td>
+          <td>Microsoft account pushed for sync and rewards</td>
+          <td>Works without one; Firefox Account offered for sync</td>
+        </tr>
+        <tr>
+          <th>Built-in ad / tracker blocking</th>
+          <td class="us"><span class="yes">Yes — on by default</span></td>
+          <td><span class="yes">Yes — Shields on by default</span></td>
+          <td><span class="no">No</span> (limited protections)</td>
+          <td>Basic tracking prevention, not an ad blocker</td>
+          <td>Enhanced Tracking Protection; ads not fully blocked</td>
+        </tr>
+        <tr>
+          <th>Cloud sync</th>
+          <td class="us"><span class="yes">None</span> — local export or your own folder only</td>
+          <td>Brave Sync (optional, encrypted)</td>
+          <td>Google Sync on by default when signed in</td>
+          <td>Microsoft Sync when signed in</td>
+          <td>Firefox Sync (optional)</td>
+        </tr>
+        <tr>
+          <th>Built-in crypto wallet / rewards</th>
+          <td class="us"><span class="yes">No</span></td>
+          <td>Brave Rewards and Wallet features included; can be hidden</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+        </tr>
+        <tr>
+          <th>Password manager</th>
+          <td class="us">Local encrypted vault (scrypt + AES-256-GCM), generator, recovery key, OS keychain quick unlock</td>
+          <td>Browser password manager with sync; optional Google/Apple import</td>
+          <td>Google Password Manager, synced to your Google account</td>
+          <td>Microsoft Password Monitor, synced to Microsoft account</td>
+          <td>Firefox password manager, syncs with Firefox Account</td>
+        </tr>
+        <tr>
+          <th>Extension store</th>
+          <td class="us"><span class="yes">No</span> — fewer moving parts by design</td>
+          <td>Chrome Web Store</td>
+          <td>Chrome Web Store</td>
+          <td>Chrome Web Store / Edge Add-ons</td>
+          <td>addons.mozilla.org</td>
+        </tr>
+        <tr>
+          <th>Open source</th>
+          <td class="us"><span class="yes">Yes — MIT, whole app</span></td>
+          <td>Yes — browser core is open source</td>
+          <td>Mostly Chromium; Chrome-branded parts are not</td>
+          <td>Mostly Chromium; Edge-branded parts are not</td>
+          <td>Yes — MPL</td>
+        </tr>
+        <tr>
+          <th>First-party ad business</th>
+          <td class="us"><span class="yes">None</span></td>
+          <td>No display-ad business, but Brave Rewards/BAT ties into an ad ecosystem</td>
+          <td><span class="no">Yes — Google advertising</span></td>
+          <td><span class="no">Yes — Microsoft advertising</span></td>
+          <td>No display-ad business; search/partner deals exist</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <strong>Switching without losing your stuff.</strong> Open <em>Settings → Switch to WrenchBrowse</em> (or the first-run wizard) to import bookmarks and history from Brave, Chrome, Edge, Chromium, Vivaldi or Opera on this PC. For passwords, use the browser's own <em>Export passwords</em> CSV (Brave: Menu → Passwords and autofill → Settings → Export passwords), then import it into the Wrench vault. The CSV is plain text — delete it after importing.
+    <ol class="steps">
+      <li>Import bookmarks, history and settings.</li>
+      <li>Create a vault and save its recovery key somewhere offline.</li>
+      <li>Choose your search engine and layout in Settings — everything is local.</li>
+      <li>Keep both browsers for a few days, then uninstall the old one when you are comfortable.</li>
+    </ol>
+  </div>
+
+  <p class="foot">WrenchBrowse is created and maintained by <strong>slightlycrazyforyou on Discord (Owner)</strong>. This page is bundled with the app and works offline.</p>
+</main>
+<script src="appearance.js"></script>
+<script src="why.js"></script>
+</body>
+</html>

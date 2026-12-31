@@ -2,27 +2,68 @@
 // Renders a Reader article using textContent only. Nothing from the source page is inserted as HTML.
 const $ = (id) => document.getElementById(id);
 const SIZE_MIN = 15;
-const SIZE_MAX = 28;
+const SIZE_MAX = 30;
 const SIZE_KEY = 'wb-reader-size';
+const PREFS_KEY = 'wb-reader-prefs';
+const FONT_STACKS = {
+  serif: 'Georgia, "Iowan Old Style", "Palatino Linotype", serif',
+  sans: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+  mono: 'ui-monospace, "Cascadia Mono", Consolas, monospace',
+};
+const WIDTHS = { 620: true, 740: true, 920: true };
+const LINES = { '1.5': true, '1.72': true, '2.0': true };
+const THEMES = { dim: true, sepia: true, paper: true };
+
 let size = 19;
 let info = null;
+const prefs = { font: 'serif', width: '740', line: '1.72', theme: 'dim' };
 
-function loadSize() {
-  try {
-    const v = parseInt(localStorage.getItem(SIZE_KEY) || '', 10);
+function readPrefs() {
+  let stored = null;
+  try { stored = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); } catch { stored = null; }
+  if (stored && typeof stored === 'object') {
+    if (typeof stored.font === 'string' && FONT_STACKS[stored.font]) prefs.font = stored.font;
+    if (typeof stored.width === 'string' && WIDTHS[stored.width]) prefs.width = stored.width;
+    if (typeof stored.line === 'string' && LINES[stored.line]) prefs.line = stored.line;
+    if (typeof stored.theme === 'string' && THEMES[stored.theme]) prefs.theme = stored.theme;
+    const v = parseInt(stored.size, 10);
     if (Number.isFinite(v)) size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, v));
+  }
+  // Migrate the old size-only preference.
+  try {
+    const legacy = parseInt(localStorage.getItem(SIZE_KEY) || '', 10);
+    if (Number.isFinite(legacy) && !(stored && Number.isFinite(parseInt(stored.size, 10)))) {
+      size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, legacy));
+    }
   } catch { /* storage may be unavailable on file:// */ }
-  applySize();
 }
-function applySize() {
-  document.documentElement.style.setProperty('--size', size + 'px');
+function savePrefs() {
+  try {
+    localStorage.setItem(SIZE_KEY, String(size));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({
+      size, font: prefs.font, width: prefs.width, line: prefs.line, theme: prefs.theme,
+    }));
+  } catch { /* ignore */ }
+}
+function applyPrefs() {
+  const root = document.documentElement.style;
+  root.setProperty('--size', size + 'px');
+  root.setProperty('--lh', prefs.line);
+  root.setProperty('--width', prefs.width + 'px');
+  root.setProperty('--article-font', FONT_STACKS[prefs.font]);
+  root.setProperty('--heading-font', prefs.font === 'mono' ? FONT_STACKS.sans : FONT_STACKS[prefs.font]);
+  document.body.className = 'theme-' + prefs.theme;
   $('smallerBtn').disabled = size <= SIZE_MIN;
   $('largerBtn').disabled = size >= SIZE_MAX;
+  $('readerFont').value = prefs.font;
+  $('readerWidth').value = prefs.width;
+  $('readerLine').value = prefs.line;
+  $('readerTheme').value = prefs.theme;
 }
 function changeSize(d) {
   size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size + d));
-  applySize();
-  try { localStorage.setItem(SIZE_KEY, String(size)); } catch { /* ignore */ }
+  applyPrefs();
+  savePrefs();
 }
 
 function render(data) {
@@ -134,7 +175,12 @@ function render(data) {
 
 $('smallerBtn').onclick = () => changeSize(-1);
 $('largerBtn').onclick = () => changeSize(1);
-loadSize();
+$('readerFont').onchange = () => { prefs.font = $('readerFont').value; applyPrefs(); savePrefs(); };
+$('readerWidth').onchange = () => { prefs.width = $('readerWidth').value; applyPrefs(); savePrefs(); };
+$('readerLine').onchange = () => { prefs.line = $('readerLine').value; applyPrefs(); savePrefs(); };
+$('readerTheme').onchange = () => { prefs.theme = $('readerTheme').value; applyPrefs(); savePrefs(); };
+readPrefs();
+applyPrefs();
 (async () => {
   try {
     const data = window.readerApi ? await window.readerApi.get() : null;
