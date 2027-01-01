@@ -21,7 +21,10 @@ object HomePage {
         val engineName = JSONObject.quote(engine.name)
         val searchUrl = JSONObject.quote(engine.url)
         // A private new-tab page stays plain: no history, no bookmark tiles, clear private notice.
+        val minimal = appearance.ntMinimal
         val showLinks = !privateMode && appearance.ntLinks
+        val showClock = appearance.ntClock && !minimal
+        val showSearch = appearance.ntSearch && !minimal
         val tiles = if (showLinks) bookmarks.filter { BrowserUtils.isWebUrl(it.url) }.take(6).joinToString("") { b ->
             val title = b.title.ifBlank { BrowserUtils.displayUrl(b.url) }
             val letter = title.trim().take(1).uppercase().ifBlank { "•" }
@@ -29,13 +32,17 @@ object HomePage {
         } else ""
         val tilesHtml = when {
             !showLinks -> ""
-            tiles.isEmpty() -> """<div class="hint">Bookmark pages and they'll show up here.</div>"""
+            tiles.isEmpty() -> if (minimal) "" else """<div class="hint">Bookmark pages and they'll show up here.</div>"""
             else -> """<div class="tiles">$tiles</div>"""
         }
         val pageTitle = if (privateMode) "Private Tab" else "New Tab"
         val privacyLabel = if (privateMode) "🕶 Private tab · not saved to history" else "No trackers on this page"
         val reduceClass = if (appearance.reduceMotion) " class=\"reduce\"" else ""
-        val clockCss = if (appearance.ntClock) "" else "\n  .clock { display: none; }"
+        val toggleCss = buildString {
+            if (!showClock) append("\n  .clock { display: none; }")
+            if (minimal) append("\n  .hero, .privacy { display: none; }")
+            if (!showSearch) append("\n  .search, .engine { display: none; }")
+        }
         return """<!doctype html>
 <html lang="en"$reduceClass>
 <head>
@@ -50,7 +57,7 @@ object HomePage {
   body { background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 64px 18px 26px; }
-  .clock { position: absolute; top: 18px; left: 20px; }$clockCss
+  .clock { position: absolute; top: 18px; left: 20px; }$toggleCss
   .clock strong { display: block; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
   .clock span { font-size: 12px; color: var(--muted); }
   .hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: 11px; isolation: isolate; width: 100%; }

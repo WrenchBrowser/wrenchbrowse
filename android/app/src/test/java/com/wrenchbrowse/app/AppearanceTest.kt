@@ -15,6 +15,8 @@ class AppearanceTest {
         assertTrue(d.ntClock)
         assertTrue(d.ntLinks)
         assertFalse(d.reduceMotion)
+        assertTrue(d.ntSearch)
+        assertFalse(d.ntMinimal)
         assertTrue(Appearance.validTheme("default") && Appearance.validTheme("light"))
         assertFalse(Appearance.validTheme("neon"))
         assertFalse(Appearance.validTheme(null))
@@ -32,6 +34,12 @@ class AppearanceTest {
         assertEquals(Appearance.DEFAULTS, Appearance.normalize("nope", "url(x)", null, null, null))
         val out = Appearance.normalize("light", "#ABCDEF", false, false, true)
         assertEquals(Appearance("light", "#abcdef", false, false, true), out)
+        assertEquals(Appearance.DEFAULTS, Appearance.normalize("light", null, null, null, null, null, null).copy(theme = "default"))
+        val custom = Appearance.normalize("light", "#ABCDEF", false, false, true, false, true)
+        assertEquals(Appearance("light", "#abcdef", false, false, true, ntSearch = false, ntMinimal = true), custom)
+        // Legacy callers that don't pass the new-tab flags keep the defaults.
+        assertTrue(out.ntSearch)
+        assertFalse(out.ntMinimal)
     }
 
     @Test
@@ -116,6 +124,21 @@ class AppearanceTest {
         assertFalse(priv.contains("class=\"tile\""))
         assertFalse(priv.contains("https://example.com/"))
         assertTrue(priv.contains("Private tab"))
+
+        // Hiding the search box leaves the clock and hero but hides search + engine label.
+        val noSearch = HomePage.build(engine, bookmarks, false, Appearance(ntSearch = false))
+        assertTrue(noSearch.contains(".search, .engine { display: none; }"))
+        assertFalse(noSearch.contains(".hero, .privacy { display: none; }"))
+        assertFalse(noSearch.contains(".clock { display: none; }"))
+
+        // Minimal hides the clock, hero/search and privacy pill; quick links stay.
+        val minimal = HomePage.build(engine, bookmarks, false, Appearance(ntMinimal = true))
+        assertTrue(minimal.contains(".clock { display: none; }"))
+        assertTrue(minimal.contains(".hero, .privacy { display: none; }"))
+        assertTrue(minimal.contains(".search, .engine { display: none; }"))
+        assertTrue(minimal.contains("class=\"tile\""))
+        val minimalEmpty = HomePage.build(engine, emptyList(), false, Appearance(ntMinimal = true))
+        assertFalse(minimalEmpty.contains("class=\"hint\""))
     }
 
     @Test

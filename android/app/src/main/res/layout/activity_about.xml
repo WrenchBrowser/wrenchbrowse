@@ -124,10 +124,25 @@
                 android:textSize="14sp" />
 
             <TextView
-                android:id="@+id/sourceBtn"
+                android:id="@+id/whyBtn"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
                 android:layout_marginTop="20dp"
+                android:background="@drawable/bg_button_ghost"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:tag="bg_ghost|fg_text"
+                android:text="@string/about_why"
+                android:textColor="?attr/wbText"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/sourceBtn"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="10dp"
                 android:background="@drawable/bg_button_primary"
                 android:clickable="true"
                 android:focusable="true"

@@ -23,6 +23,22 @@ class Prefs(context: Context) {
         get() = Reader.clampFont(sp.getInt("readerFont", Reader.DEFAULT_FONT))
         set(value) { sp.edit().putInt("readerFont", Reader.clampFont(value)).apply() }
 
+    var readerTheme: String
+        get() = Reader.normalizeTheme(sp.getString("readerTheme", Reader.DEFAULT_THEME))
+        set(value) { sp.edit().putString("readerTheme", Reader.normalizeTheme(value)).apply() }
+
+    var readerFontFamily: String
+        get() = Reader.normalizeFont(sp.getString("readerFontFamily", Reader.DEFAULT_FONT_FAMILY))
+        set(value) { sp.edit().putString("readerFontFamily", Reader.normalizeFont(value)).apply() }
+
+    var readerLineHeight: Float
+        get() = Reader.normalizeLineHeight(sp.getFloat("readerLineHeight", Reader.DEFAULT_LINE_HEIGHT))
+        set(value) { sp.edit().putFloat("readerLineHeight", Reader.normalizeLineHeight(value)).apply() }
+
+    var readerWidth: Int
+        get() = Reader.normalizeWidth(sp.getInt("readerWidth", Reader.DEFAULT_WIDTH))
+        set(value) { sp.edit().putInt("readerWidth", Reader.normalizeWidth(value)).apply() }
+
     // ---- Appearance (local only; mirrors desktop Settings -> Appearance) ----
 
     var ntClock: Boolean
@@ -37,22 +53,34 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("reduceMotion", false)
         set(value) { sp.edit().putBoolean("reduceMotion", value).apply() }
 
+    var ntSearch: Boolean
+        get() = sp.getBoolean("ntSearch", true)
+        set(value) { sp.edit().putBoolean("ntSearch", value).apply() }
+
+    var ntMinimal: Boolean
+        get() = sp.getBoolean("ntMinimal", false)
+        set(value) { sp.edit().putBoolean("ntMinimal", value).apply() }
+
     fun appearance(): Appearance = Appearance.normalize(
         sp.getString("appearanceTheme", null),
         sp.getString("appearanceAccent", null),
         if (sp.contains("ntClock")) sp.getBoolean("ntClock", true) else null,
         if (sp.contains("ntLinks")) sp.getBoolean("ntLinks", true) else null,
         if (sp.contains("reduceMotion")) sp.getBoolean("reduceMotion", false) else null,
+        if (sp.contains("ntSearch")) sp.getBoolean("ntSearch", true) else null,
+        if (sp.contains("ntMinimal")) sp.getBoolean("ntMinimal", false) else null,
     )
 
     fun setAppearance(a: Appearance) {
-        val n = Appearance.normalize(a.theme, a.accent, a.ntClock, a.ntLinks, a.reduceMotion)
+        val n = Appearance.normalize(a.theme, a.accent, a.ntClock, a.ntLinks, a.reduceMotion, a.ntSearch, a.ntMinimal)
         sp.edit()
             .putString("appearanceTheme", n.theme)
             .putString("appearanceAccent", n.accent)
             .putBoolean("ntClock", n.ntClock)
             .putBoolean("ntLinks", n.ntLinks)
             .putBoolean("reduceMotion", n.reduceMotion)
+            .putBoolean("ntSearch", n.ntSearch)
+            .putBoolean("ntMinimal", n.ntMinimal)
             .apply()
     }
 
@@ -63,7 +91,46 @@ class Prefs(context: Context) {
             .remove("ntClock")
             .remove("ntLinks")
             .remove("reduceMotion")
+            .remove("ntSearch")
+            .remove("ntMinimal")
             .apply()
+    }
+
+    // ---- Memory Saver, privacy toggles and tab groups (local only) ----
+
+    /** Minutes before an inactive tab is put to sleep; 0 means off. */
+    var memorySaverMinutes: Int
+        get() = normalizeMemorySaver(sp.getInt("memorySaverMinutes", 0))
+        set(value) { sp.edit().putInt("memorySaverMinutes", normalizeMemorySaver(value)).apply() }
+
+    var blockThirdPartyCookies: Boolean
+        get() = sp.getBoolean("blockThirdPartyCookies", false)
+        set(value) { sp.edit().putBoolean("blockThirdPartyCookies", value).apply() }
+
+    var clearOnClose: Boolean
+        get() = sp.getBoolean("clearOnClose", false)
+        set(value) { sp.edit().putBoolean("clearOnClose", value).apply() }
+
+    fun tabGroups(): List<TabGroup> = TabGroups.parse(sp.getString("tabGroups", null))
+
+    fun setTabGroups(groups: List<TabGroup>) {
+        sp.edit().putString("tabGroups", TabGroups.serialize(groups)).apply()
+    }
+
+    companion object {
+        val MEMORY_SAVER_OPTIONS = listOf(0, 1, 5, 15, 30, 60)
+
+        fun normalizeMemorySaver(minutes: Int): Int =
+            if (minutes in MEMORY_SAVER_OPTIONS) minutes else 0
+
+        fun memorySaverLabel(minutes: Int): String = when (normalizeMemorySaver(minutes)) {
+            0 -> "Off"
+            1 -> "After 1 minute"
+            5 -> "After 5 minutes"
+            15 -> "After 15 minutes"
+            30 -> "After 30 minutes"
+            else -> "After 60 minutes"
+        }
     }
 
     fun engine(): SearchEngine = BrowserUtils.engineFor(engineId, customEngine)

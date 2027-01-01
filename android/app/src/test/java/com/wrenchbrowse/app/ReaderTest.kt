@@ -154,4 +154,78 @@ class ReaderTest {
         assertTrue(small.contains(".article { font: 15px/1.72"))
         assertTrue(large.contains(".article { font: 28px/1.72"))
     }
+
+    @Test
+    fun readerTypographyOptionsChangeThemeFontSpacingAndWidth() {
+        assertEquals("app", Reader.normalizeTheme(null))
+        assertEquals("app", Reader.normalizeTheme("neon"))
+        assertEquals("sepia", Reader.normalizeTheme("sepia"))
+        assertEquals("serif", Reader.normalizeFont("comic"))
+        assertEquals("mono", Reader.normalizeFont("mono"))
+        assertEquals(Reader.DEFAULT_LINE_HEIGHT, Reader.normalizeLineHeight(Float.NaN))
+        assertEquals(Reader.MIN_LINE_HEIGHT, Reader.normalizeLineHeight(0.5f))
+        assertEquals(Reader.MAX_LINE_HEIGHT, Reader.normalizeLineHeight(9f))
+        assertEquals(Reader.MIN_WIDTH, Reader.normalizeWidth(10))
+        assertEquals(Reader.MAX_WIDTH_PX, Reader.normalizeWidth(5000))
+        assertEquals(listOf("app", "dim", "sepia", "paper"), Reader.THEMES)
+        assertEquals(listOf("serif", "sans", "mono"), Reader.FONT_FAMILIES)
+        assertEquals("Dim", Reader.themeLabel("dim"))
+        assertEquals("Match app", Reader.themeLabel("bogus"))
+        assertEquals("Monospace", Reader.fontLabel("mono"))
+        assertEquals("Tight", Reader.lineHeightLabel(1.4f))
+        assertEquals("Relaxed", Reader.lineHeightLabel(2.0f))
+        assertEquals("Wide", Reader.widthLabel(900))
+        assertEquals("Narrow", Reader.widthLabel(500))
+
+        val sepia = Reader.renderHtml(
+            sample,
+            Reader.RenderOptions(
+                live = true, privateMode = false, saved = false,
+                readerTheme = "sepia", font = "sans", lineHeight = 1.9f, width = 560,
+            ),
+        )
+        assertTrue(sepia.contains("color-scheme: light"))
+        assertTrue(sepia.contains("--bg:#f5ecd9"))
+        assertTrue(sepia.contains("max-width: 560px"))
+        assertTrue(sepia.contains("system-ui"))
+        assertTrue(sepia.contains("/1.90 system-ui"))
+        assertFalse(sepia.contains("Georgia"))
+
+        val paperMono = Reader.renderHtml(
+            sample,
+            Reader.RenderOptions(
+                live = true, privateMode = false, saved = false,
+                readerTheme = "paper", font = "mono", lineHeight = 1.4f, width = 900,
+            ),
+        )
+        assertTrue(paperMono.contains("--bg:#ffffff"))
+        assertTrue(paperMono.contains("max-width: 900px"))
+        assertTrue(paperMono.contains("ui-monospace"))
+        assertTrue(paperMono.contains("/1.40 ui-monospace"))
+
+        val dim = Reader.renderHtml(
+            sample,
+            Reader.RenderOptions(live = true, privateMode = false, saved = false, readerTheme = "dim"),
+        )
+        assertTrue(dim.contains("color-scheme: dark"))
+        assertTrue(dim.contains("--bg:#17171b"))
+        assertTrue(dim.contains("max-width: 700px"))
+        assertTrue(dim.contains("Georgia"))
+
+        // Invalid reader options fall back to the app theme instead of breaking the page.
+        val fallback = Reader.renderHtml(
+            sample,
+            Reader.RenderOptions(
+                live = true, privateMode = false, saved = false,
+                theme = "light", accent = "#ec4899",
+                readerTheme = "bogus", font = "bogus", lineHeight = 0f, width = -5,
+            ),
+        )
+        assertTrue(fallback.contains("--bg:#f7f5fc"))
+        assertTrue(fallback.contains("--accent:#ec4899"))
+        assertTrue(fallback.contains("/1.35 Georgia"))
+        assertTrue(fallback.contains("max-width: 480px"))
+        assertTrue(fallback.contains("default-src 'none'"))
+        assertFalse(fallback.contains("<script"))
+    }
 }

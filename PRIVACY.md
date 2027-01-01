@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: December 28, 2026**
+**Last updated: January 1, 2027**
 
 WrenchBrowse is a browser for Windows, Linux and Android. This policy explains, in plain language,
 what the browsers and the website do with your data. The short version: **nothing is collected, and
@@ -87,8 +87,8 @@ or images, and is never uploaded, synced or shared. On Windows it is written to
 Android it is stored in the `saved_articles` table of the app's private `sites.db` database. Each
 platform keeps at most 200 saved articles and 8,000,000 characters in total, dropping the oldest
 snapshots first. The typography settings (text size, theme, font, reading width and line spacing)
-are kept locally in the reader window's `Local Storage`; on Android the text-size setting is kept
-in SharedPreferences for regular tabs and in memory only for private tabs.
+are kept locally in the reader window's `Local Storage` on desktop; on Android the same typography
+settings are kept in SharedPreferences for regular tabs and in memory only for private tabs.
 
 ## Data stored on your computer
 
@@ -125,14 +125,18 @@ the chosen browser's local profile files on your PC only — Chromium `Bookmarks
 `Login Data` is never opened; the wizard only shows CSV export instructions for passwords. The
 files are not modified and nothing is uploaded. Bookmarks, history, search-engine and appearance
 choices you choose to import are merged into WrenchBrowse's own `bookmarks.json`, `history.json`,
-`settings.json` and zoom map, with duplicates skipped.
+`settings.json` and zoom map, with duplicates skipped. On Android, the system file picker gives
+WrenchBrowse access only to the single bookmark HTML file or password CSV you choose; other apps'
+data stays in the Android sandbox and is never read, and nothing is uploaded.
 
 **Local-only pages.** The Support tab (opened every launch), the Why WrenchBrowse comparison page
 and the Switch to WrenchBrowse wizard are bundled local HTML pages. The password CSV export
 tutorial is rendered in the main toolbar page, and file imports use native file pickers. None of
 these screens load remote scripts, styles, fonts or images or make network requests. The Support
 page's donation addresses come only from the bundled `app/donations.json`. The CSV tutorial only
-displays instructions; it does not read the CSV or browser password files.
+displays instructions; it does not read the CSV or browser password files. On Android, the Why
+WrenchBrowse page runs in its own activity with a `default-src 'none'` Content-Security-Policy, no
+scripts and no links.
 
 **On Android**, everything stays in the app's private storage (not readable by other apps on a
 normal device):
@@ -140,13 +144,16 @@ normal device):
 | Storage | Contents |
 | --- | --- |
 | SQLite database `sites.db` | History (URL, title, time), bookmarks, and saved articles (text-only snapshots: URL, title, byline, site, excerpt, plain-text blocks, save time; at most 200 articles and 8,000,000 characters) |
-| SharedPreferences `wrenchbrowse` | Search engine choice, custom search URL, whether ad blocking is on, per-site zoom levels, and the Reader view text size |
-| WebView storage (`app_webview`) | Standard WebView cookies, cache and site storage for the sites you visit, plus downloads you start |
-| Private WebView storage (`app_webview_private`) | Only while a private session is open; wiped and deleted when the last private tab closes or private mode is exited |
+| `vault.json` (in the app's private files directory) | Your optional password vault. A random 256-bit data key encrypts entries with AES-256-GCM; that data key is wrapped separately by keys derived from your master password and recovery key with PBKDF2-HMAC-SHA256 (210,000 iterations). Passwords, usernames and the recovery key are never written in plaintext. The file exists only after you create a vault, is hidden in private tabs, and resetting the vault deletes only this file. |
+| SharedPreferences `wrenchbrowse` | Search engine choice, custom search URL, whether ad blocking is on, per-site zoom levels; appearance and theme/accent, New Tab clock, quick links, reduced motion, hide-search and minimal-layout toggles; Reader view typography (text size, theme, font, line spacing, width); Memory Saver idle time; block-third-party-cookies and clear-on-close switches; and tab groups (id, name and color) as JSON |
+| WebView storage (`app_webview`) | Standard WebView cookies, cache and site storage for the sites you visit, plus downloads you start. With clear-on-close enabled, regular cookies, site data and form data are cleared when WrenchBrowse finishes (the vault file and bookmarks/history are not touched). |
+| Private WebView storage (`app_webview_private`) | Only while a private session is open; wiped and deleted when the last private tab closes or private mode is exited. Private tabs never show the vault or tab groups. |
 
 You can clear history, bookmarks, cookies or all browsing data from the app's menu and Settings,
-or wipe everything by clearing the app's storage in Android Settings or uninstalling it. Nothing
-from the app is backed up to a WrenchBrowse server, because there is none.
+or wipe everything by clearing the app's storage in Android Settings or uninstalling it. Copying a
+password from the Android vault puts it on the system clipboard for 30 seconds and then clears it
+(unless the clipboard has changed since). Nothing from the app is backed up to a WrenchBrowse
+server, because there is none.
 
 ## Permissions
 

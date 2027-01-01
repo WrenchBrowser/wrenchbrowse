@@ -115,6 +115,97 @@
                 android:layout_marginTop="10dp"
                 android:background="@drawable/bg_card"
                 android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="4dp"
+                android:tag="bg_card">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:tag="fg_text"
+                            android:text="Block third-party cookies"
+                            android:textColor="?attr/wbText"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:tag="fg_muted"
+                            android:text="Stops other sites' cookies from following you across websites. Some embedded content may stop working."
+                            android:textColor="?attr/wbMuted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/thirdPartyCookiesSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="switch_accent" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:tag="fg_text"
+                            android:text="Clear cookies &amp; site data when WrenchBrowse closes"
+                            android:textColor="?attr/wbText"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:tag="fg_muted"
+                            android:text="Signs you out of websites every time you fully close the app. Bookmarks, history and passwords stay."
+                            android:textColor="?attr/wbMuted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/clearOnCloseSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="switch_accent" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
                 android:padding="16dp"
                 android:tag="bg_card">
 
@@ -343,6 +434,66 @@
                         android:tag="switch_accent" />
                 </LinearLayout>
 
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:tag="fg_text"
+                        android:text="Show search box on new tab"
+                        android:textColor="?attr/wbText"
+                        android:textSize="14sp" />
+
+                    <Switch
+                        android:id="@+id/ntSearchSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="switch_accent" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:tag="fg_text"
+                            android:text="Minimal new tab"
+                            android:textColor="?attr/wbText"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:tag="fg_muted"
+                            android:text="Hides the clock, search box and privacy note; quick links stay."
+                            android:textColor="?attr/wbMuted"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/ntMinimalSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="switch_accent" />
+                </LinearLayout>
+
                 <TextView
                     android:id="@+id/resetAppearanceBtn"
                     android:layout_width="match_parent"
@@ -365,6 +516,297 @@
                     android:lineSpacingExtra="2dp"
                     android:tag="fg_muted"
                     android:text="Appearance is stored only on this device. No accounts, no cloud sync, no downloads."
+                    android:textColor="?attr/wbMuted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="22dp"
+                android:paddingBottom="10dp"
+                android:tag="fg_accent_soft"
+                android:text="Reader view"
+                android:textColor="?attr/wbAccentSoft"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:tag="bg_card">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingExtra="2dp"
+                    android:tag="fg_muted"
+                    android:text="Typography for Reader view. The A− / A+ buttons inside Reader still change text size."
+                    android:textColor="?attr/wbMuted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/readerThemeBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:tag="fg_text"
+                    android:text="Theme: Match app"
+                    android:textColor="?attr/wbText"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/readerFontBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:tag="fg_text"
+                    android:text="Font: Serif"
+                    android:textColor="?attr/wbText"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/readerSpacingBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:tag="fg_text"
+                    android:text="Line spacing: Normal"
+                    android:textColor="?attr/wbText"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/readerWidthBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="4dp"
+                    android:tag="fg_text"
+                    android:text="Reading width: Normal"
+                    android:textColor="?attr/wbText"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="22dp"
+                android:paddingBottom="10dp"
+                android:tag="fg_accent_soft"
+                android:text="Performance"
+                android:textColor="?attr/wbAccentSoft"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:tag="bg_card">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:tag="fg_text"
+                    android:text="Memory Saver"
+                    android:textColor="?attr/wbText"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:lineSpacingExtra="2dp"
+                    android:tag="fg_muted"
+                    android:text="Puts inactive tabs to sleep to free memory after the chosen time. The active tab and tabs still loading are never put to sleep."
+                    android:textColor="?attr/wbMuted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/memorySaverValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_button_ghost"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:tag="bg_ghost|fg_text"
+                    android:text="Off · Tap to change"
+                    android:textColor="?attr/wbText"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="22dp"
+                android:paddingBottom="10dp"
+                android:tag="fg_accent_soft"
+                android:text="Passwords"
+                android:textColor="?attr/wbAccentSoft"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:tag="bg_card">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingExtra="2dp"
+                    android:tag="fg_muted"
+                    android:text="The encrypted password vault, offline generator and CSV import stay on this device. The vault is hidden in private mode and locks itself after 5 minutes in the background."
+                    android:textColor="?attr/wbMuted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/openVaultBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_button_ghost"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:tag="bg_ghost|fg_text"
+                    android:text="🔑 Open password vault"
+                    android:textColor="?attr/wbText"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/openCsvGuideBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_button_ghost"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:tag="bg_ghost|fg_text"
+                    android:text="How to export a CSV from your old browser"
+                    android:textColor="?attr/wbText"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="22dp"
+                android:paddingBottom="10dp"
+                android:tag="fg_accent_soft"
+                android:text="Switch to WrenchBrowse"
+                android:textColor="?attr/wbAccentSoft"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:tag="bg_card">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingExtra="2dp"
+                    android:tag="fg_muted"
+                    android:text="Android keeps every app's data private, so WrenchBrowse can't read another browser directly. Export bookmarks from your old browser as an HTML file and import them here — saved passwords move with the CSV guide above."
+                    android:textColor="?attr/wbMuted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/importBookmarksBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_button_ghost"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:tag="bg_ghost|fg_text"
+                    android:text="Import bookmarks HTML…"
+                    android:textColor="?attr/wbText"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="22dp"
+                android:paddingBottom="10dp"
+                android:tag="fg_accent_soft"
+                android:text="Why WrenchBrowse?"
+                android:textColor="?attr/wbAccentSoft"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:tag="bg_card">
+
+                <TextView
+                    android:id="@+id/openWhyBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_button_ghost"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:tag="bg_ghost|fg_text"
+                    android:text="Open the local comparison page"
+                    android:textColor="?attr/wbText"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="2dp"
+                    android:tag="fg_muted"
+                    android:text="Bundled with the app, follows your theme and makes zero network requests."
                     android:textColor="?attr/wbMuted"
                     android:textSize="12sp" />
             </LinearLayout>

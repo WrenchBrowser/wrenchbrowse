@@ -47,5 +47,12 @@
         <activity android:name=".SavedArticlesActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".AboutActivity" android:exported="false" />
+        <activity
+            android:name=".VaultActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="Passwords"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".WhyActivity" android:exported="false" />
     </application>
 </manifest>

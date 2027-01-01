@@ -12,10 +12,14 @@ import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
@@ -38,8 +42,10 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebViewDatabase
 import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.EditText
@@ -85,12 +91,15 @@ open class BrowserActivity : ThemedActivity() {
         private const val MENU_READER = 15
         private const val MENU_SAVE_READER = 16
         private const val MENU_SAVED = 17
+        private const val MENU_PASSWORDS = 18
+        private const val MENU_WHY = 19
+        private const val MEMORY_TICK_MS = 15_000L
     }
 
     /** True inside [PrivateActivity]. Overridden with a getter so it is safe during construction. */
     protected open val privateMode: Boolean get() = false
 
-    private class Tab(val id: Long, val webView: WebView) {
+    private class Tab(val id: Long, var webView: WebView?) {
         var title: String = ""
         var url: String = BrowserUtils.NEW_TAB_URL
         var isHome: Boolean = true
@@ -102,6 +111,10 @@ open class BrowserActivity : ThemedActivity() {
         var readerLive: Boolean = false
         var readerArticle: ReaderArticle? = null
         var pendingScrollY: Int = 0
+        // Memory Saver + tab groups (in-memory session assignments).
+        var groupId: Long? = null
+        var lastActiveAt: Long = 0L
+        var sleeping: Boolean = false
     }
 
     private data class ClosedTab(val url: String, val title: String)
@@ -144,6 +157,15 @@ open class BrowserActivity : ThemedActivity() {
     private var readerScriptCache: String? = null
     private var privateReaderFont: Int? = null
     private var appliedAppearance: Appearance? = null
+    private val tabHandler = Handler(Looper.getMainLooper())
+    private var groups: List<TabGroup> = emptyList()
+    private val collapsedGroups = HashSet<Long>()
+    private val memorySaverTick = object : Runnable {
+        override fun run() {
+            runMemorySaver()
+            if (!isFinishing && !isDestroyed) tabHandler.postDelayed(this, MEMORY_TICK_MS)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -155,6 +177,7 @@ open class BrowserActivity : ThemedActivity() {
         suggestionsList.adapter = suggestionAdapter
         setupListeners()
         if (privateMode) applyPrivateStyling()
+        if (!privateMode) groups = prefs.tabGroups()
         appliedAppearance = palette.appearance
         applyChrome(palette)
         val savedId = intent.getLongExtra(EXTRA_OPEN_SAVED, -1L)
@@ -192,7 +215,7 @@ open class BrowserActivity : ThemedActivity() {
         tabCount.setTextColor(if (privateMode) ColorMath.argb(ColorMath.contrastInk(p.privateAccent)) else p.accentInkInt)
         suggestionsList.divider = ColorDrawable(p.lineInt)
         suggestionsList.setBackgroundColor(p.surfaceInt)
-        for (tab in tabs) tab.webView.setBackgroundColor(p.bgInt)
+        for (tab in tabs) tab.webView?.setBackgroundColor(p.bgInt)
         if (switcherOpen) rebuildTabSwitcher()
     }
 
@@ -218,8 +241,8 @@ open class BrowserActivity : ThemedActivity() {
     // ---------------- tabs ----------------
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun configureWebView(tab: Tab) {
-        val s = tab.webView.settings
+    private fun configureWebView(tab: Tab, web: WebView) {
+        val s = web.settings
         if (mobileUserAgent.isEmpty()) {
             val raw = s.userAgentString ?: ""
             val chrome = Regex("Chrome/([0-9.]+)").find(raw)?.groupValues?.getOrNull(1) ?: "120.0.0.0"
@@ -246,23 +269,19 @@ open class BrowserActivity : ThemedActivity() {
         s.setSafeBrowsingEnabled(false)
         s.userAgentString = if (tab.desktop) desktopUserAgent else mobileUserAgent
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(tab.webView, true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, !prefs.blockThirdPartyCookies)
         if (privateMode) {
             // Keep Android autofill from offering or storing logins typed into a private tab.
-            tab.webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            web.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
-        tab.webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
+        web.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
             startDownload(url, userAgent, contentDisposition, mimetype)
         }
-        tab.webView.setOnLongClickListener { handleLongPress(tab) }
+        web.setOnLongClickListener { handleLongPress(tab) }
     }
 
-    private fun newTab(): Tab {
-        val web = WebView(this)
-        web.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        web.setBackgroundColor(appColor(R.color.bg))
-        val tab = Tab(nextTabId++, web)
-        configureWebView(tab)
+    private fun attachWebView(tab: Tab, web: WebView) {
+        configureWebView(tab, web)
         web.webViewClient = TabClient(tab)
         web.webChromeClient = TabChrome(tab)
         web.setFindListener { total, activeMatch, _ ->
@@ -270,6 +289,15 @@ open class BrowserActivity : ThemedActivity() {
                 findCount.text = if (total <= 0) "0/0" else "${activeMatch + 1}/$total"
             }
         }
+    }
+
+    private fun newTab(): Tab {
+        val web = WebView(this)
+        web.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        web.setBackgroundColor(appColor(R.color.bg))
+        val tab = Tab(nextTabId++, web)
+        attachWebView(tab, web)
+        tab.lastActiveAt = SystemClock.elapsedRealtime()
         return tab
     }
 
@@ -283,45 +311,54 @@ open class BrowserActivity : ThemedActivity() {
             tab.title = BrowserUtils.displayUrl(webUrl)
         }
         tabs.add(tab)
-        if (webUrl != null) web.loadUrl(webUrl) else loadHome(tab)
+        if (webUrl != null) web?.loadUrl(webUrl) else loadHome(tab)
         if (select) selectTab(tab) else {
-            web.onPause()
+            web?.onPause()
             updateTabCount()
         }
         return tab
     }
 
     private fun loadHome(tab: Tab) {
+        val web = tab.webView ?: return
         tab.isHome = true
         tab.isReader = false
         tab.readerLive = false
         tab.readerArticle = null
         tab.url = BrowserUtils.NEW_TAB_URL
         tab.title = getString(R.string.new_tab)
-        tab.webView.settings.textZoom = 100
+        web.settings.textZoom = 100
         val html = HomePage.build(
             prefs.engine(),
             if (privateMode) emptyList() else store.bookmarks(),
             privateMode,
             palette.appearance,
         )
-        tab.webView.loadDataWithBaseURL(BrowserUtils.NEW_TAB_URL, html, "text/html", "utf-8", null)
+        web.loadDataWithBaseURL(BrowserUtils.NEW_TAB_URL, html, "text/html", "utf-8", null)
     }
 
     private fun selectTab(tab: Tab) {
+        val now = SystemClock.elapsedRealtime()
         val previous = active
-        if (previous === tab && tab.webView.parent === contentFrame) {
+        if (previous === tab && tab.webView != null && tab.webView?.parent === contentFrame) {
+            tab.lastActiveAt = now
             updateToolbar()
             return
         }
-        if (previous != null) {
-            contentFrame.removeView(previous.webView)
-            previous.webView.onPause()
+        if (previous != null && previous !== tab) {
+            previous.lastActiveAt = now
+            previous.webView?.let {
+                contentFrame.removeView(it)
+                it.onPause()
+            }
         }
         active = tab
-        (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
-        contentFrame.addView(tab.webView, 0)
-        tab.webView.onResume()
+        if (tab.sleeping || tab.webView == null) wakeTab(tab)
+        val web = tab.webView ?: return
+        tab.lastActiveAt = now
+        (web.parent as? ViewGroup)?.removeView(web)
+        contentFrame.addView(web, 0)
+        web.onResume()
         if (findOpen) closeFindBar()
         hideSuggestions()
         addressFocused = false
@@ -330,6 +367,64 @@ open class BrowserActivity : ThemedActivity() {
         applyZoom(tab)
         updateToolbar()
         if (switcherOpen) rebuildTabSwitcher()
+    }
+
+    /** Recreates a sleeping tab's WebView and restores its saved page, reader article or home page. */
+    private fun wakeTab(tab: Tab) {
+        if (!tab.sleeping && tab.webView != null) return
+        val web = WebView(this)
+        web.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        web.setBackgroundColor(palette.bgInt)
+        tab.webView = web
+        tab.sleeping = false
+        attachWebView(tab, web)
+        tab.lastActiveAt = SystemClock.elapsedRealtime()
+        when {
+            tab.isReader && tab.readerArticle != null -> renderReader(tab)
+            tab.isHome -> loadHome(tab)
+            BrowserUtils.isWebUrl(tab.url) -> {
+                tab.failed = false
+                tab.loading = true
+                web.loadUrl(tab.url)
+            }
+            else -> loadHome(tab)
+        }
+    }
+
+    /** Frees a background tab's WebView while keeping its metadata; selecting it wakes it again. */
+    private fun sleepTab(tab: Tab) {
+        val web = tab.webView ?: return
+        if (tab === active || tab.loading || tab.sleeping) return
+        if (findOpen && tab === active) closeFindBar()
+        (web.parent as? ViewGroup)?.removeView(web)
+        web.stopLoading()
+        web.onPause()
+        web.destroy()
+        tab.webView = null
+        tab.sleeping = true
+        tab.loading = false
+        tab.lastActiveAt = 0L
+    }
+
+    private fun runMemorySaver() {
+        if (isFinishing || isDestroyed) return
+        val minutes = prefs.memorySaverMinutes
+        if (minutes <= 0) return
+        val threshold = minutes * 60_000L
+        val now = SystemClock.elapsedRealtime()
+        var changed = false
+        for (tab in tabs) {
+            if (tab === active || tab.sleeping || tab.loading) continue
+            if (tab.lastActiveAt <= 0L) {
+                tab.lastActiveAt = now
+                continue
+            }
+            if (now - tab.lastActiveAt >= threshold) {
+                sleepTab(tab)
+                changed = true
+            }
+        }
+        if (changed && switcherOpen) rebuildTabSwitcher()
     }
 
     private fun closeTab(tab: Tab) {
@@ -343,12 +438,16 @@ open class BrowserActivity : ThemedActivity() {
             closedTabs.addLast(ClosedTab(tab.url, tab.title))
         }
         tabs.removeAt(index)
+        val web = tab.webView
         if (tab === active) {
             active = null
-            (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
-            tab.webView.stopLoading()
-            tab.webView.onPause()
-            tab.webView.destroy()
+            web?.let {
+                (it.parent as? ViewGroup)?.removeView(it)
+                it.stopLoading()
+                it.onPause()
+                it.destroy()
+            }
+            tab.webView = null
             if (tabs.isNotEmpty()) {
                 val next = tabs.getOrNull(index.coerceAtMost(tabs.lastIndex)) ?: tabs.last()
                 selectTab(next)
@@ -360,9 +459,13 @@ open class BrowserActivity : ThemedActivity() {
                 createTab(null, select = true)
             }
         } else {
-            (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
-            tab.webView.stopLoading()
-            tab.webView.destroy()
+            web?.let {
+                (it.parent as? ViewGroup)?.removeView(it)
+                it.stopLoading()
+                it.onPause()
+                it.destroy()
+            }
+            tab.webView = null
             updateTabCount()
         }
         if (switcherOpen) rebuildTabSwitcher()
@@ -386,7 +489,7 @@ open class BrowserActivity : ThemedActivity() {
     private fun applyZoom(tab: Tab) {
         // Reader pages have their own text-size control; site zoom only applies to live pages.
         val level = if (tab.isHome || tab.isReader) 100 else zoomFor(BrowserUtils.webHost(tab.url))
-        tab.webView.settings.textZoom = level
+        tab.webView?.settings?.textZoom = level
     }
 
     // ---------------- Offline Reader Mode ----------------
@@ -446,7 +549,8 @@ open class BrowserActivity : ThemedActivity() {
 
     private fun renderReader(tab: Tab, keepScroll: Boolean = false) {
         val article = tab.readerArticle ?: return
-        if (keepScroll) tab.pendingScrollY = tab.webView.scrollY
+        val web = tab.webView ?: return
+        if (keepScroll) tab.pendingScrollY = web.scrollY
         val saved = !tab.readerLive || (!privateMode && store.isArticleSaved(article.url))
         val html = Reader.renderHtml(
             article,
@@ -457,10 +561,14 @@ open class BrowserActivity : ThemedActivity() {
                 fontSize = readerFont(),
                 theme = palette.appearance.theme,
                 accent = palette.appearance.accent,
+                readerTheme = prefs.readerTheme,
+                font = prefs.readerFontFamily,
+                lineHeight = prefs.readerLineHeight,
+                width = prefs.readerWidth,
             ),
         )
-        tab.webView.settings.textZoom = 100
-        tab.webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+        web.settings.textZoom = 100
+        web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
     }
 
     private fun enterReader(tab: Tab) {
@@ -476,7 +584,7 @@ open class BrowserActivity : ThemedActivity() {
         }
         val requestedUrl = tab.url
         val requestedTitle = tab.title
-        val view = tab.webView
+        val view = tab.webView ?: return
         view.evaluateJavascript(script) { value ->
             // The page may have navigated, closed, or entered reader view while extracting.
             if (tab.isReader || tab.isHome || tab.url != requestedUrl || tabs.indexOf(tab) < 0 || tab.webView !== view) {
@@ -521,7 +629,7 @@ open class BrowserActivity : ThemedActivity() {
         closeFindBar()
         if (tab === active) updateToolbar()
         if (switcherOpen) rebuildTabSwitcher()
-        if (BrowserUtils.isWebUrl(url)) tab.webView.loadUrl(url)
+        if (BrowserUtils.isWebUrl(url)) tab.webView?.loadUrl(url)
     }
 
     private fun saveReaderArticle(tab: Tab) {
@@ -600,9 +708,10 @@ open class BrowserActivity : ThemedActivity() {
     private fun updateToolbar() {
         updateTabCount()
         val tab = active ?: return
+        val web = tab.webView ?: return
         if (!addressFocused) addressBar.setText(if (tab.isHome) "" else BrowserUtils.displayUrl(tab.url))
-        backBtn.isEnabled = tab.isReader || tab.webView.canGoBack()
-        forwardBtn.isEnabled = !tab.isReader && tab.webView.canGoForward()
+        backBtn.isEnabled = tab.isReader || web.canGoBack()
+        forwardBtn.isEnabled = !tab.isReader && web.canGoForward()
         reloadBtn.setImageResource(if (tab.loading) R.drawable.ic_close else R.drawable.ic_refresh)
         reloadBtn.contentDescription = getString(if (tab.loading) R.string.stop else R.string.reload)
         progressBar.visibility = if (tab.loading) View.VISIBLE else View.GONE
@@ -628,7 +737,8 @@ open class BrowserActivity : ThemedActivity() {
         t.readerLive = false
         t.readerArticle = null
         t.url = url
-        t.webView.loadUrl(url)
+        if (t.sleeping || t.webView == null) wakeTab(t)
+        t.webView?.loadUrl(url)
         updateToolbar()
     }
 
@@ -754,7 +864,7 @@ open class BrowserActivity : ThemedActivity() {
     }
 
     private fun handleLongPress(tab: Tab): Boolean {
-        val result = tab.webView.hitTestResult ?: return false
+        val result = tab.webView?.hitTestResult ?: return false
         val extra = result.extra ?: return false
         val type = result.type
         if (type != WebView.HitTestResult.SRC_ANCHOR_TYPE && type != WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE && type != WebView.HitTestResult.IMAGE_TYPE) return false
@@ -822,65 +932,243 @@ open class BrowserActivity : ThemedActivity() {
             reopenTabBtn.visibility = View.VISIBLE
             reopenTabBtn.isEnabled = closedTabs.isNotEmpty()
             reopenTabBtn.alpha = if (closedTabs.isNotEmpty()) 1f else 0.4f
+            // Drop assignments to groups that no longer exist.
+            val known = groups.map { it.id }.toHashSet()
+            for (tab in tabs) if (tab.groupId != null && tab.groupId !in known) tab.groupId = null
         }
         val activeColor = if (privateMode) appColor(R.color.private_accent) else appColor(R.color.accent)
         val activeFill = if (privateMode) appColor(R.color.private_surface) else appColor(R.color.surface2)
         val rowLine = if (privateMode) appColor(R.color.private_line) else appColor(R.color.line)
         tabList.removeAllViews()
-        for (tab in tabs) {
-            val isActive = tab === active
-            val row = LinearLayout(this).apply {
+        if (privateMode) {
+            for (tab in tabs) tabList.addView(buildTabRow(tab, activeColor, activeFill, rowLine))
+            return
+        }
+        for (g in groups) {
+            val members = tabs.filter { it.groupId == g.id }
+            tabList.addView(buildGroupHeader(g, members.size))
+            if (g.id !in collapsedGroups) {
+                for (tab in members) tabList.addView(buildTabRow(tab, activeColor, activeFill, rowLine))
+            }
+        }
+        val ungrouped = tabs.filter { it.groupId == null }
+        if (groups.isNotEmpty() && ungrouped.isNotEmpty()) {
+            val other = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = roundedBg(
-                    if (isActive) activeFill else appColor(R.color.surface),
-                    14,
-                    if (isActive) activeColor else rowLine,
-                    1
-                )
-                setPadding(dp(14), dp(10), dp(4), dp(10))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = dp(10)
-                }
-                isClickable = true
-                setOnClickListener {
-                    selectTab(tab)
-                    hideTabSwitcher()
-                }
+                setPadding(dp(10), dp(10), dp(6), dp(2))
             }
-            val texts = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            val title = tab.title.ifBlank { if (tab.isHome) getString(R.string.new_tab) else BrowserUtils.displayUrl(tab.url) }
-            val prefix = when {
-                privateMode -> (if (isActive) "● 🕶 " else "🕶 ")
-                isActive -> "● "
-                else -> ""
-            }
-            texts.addView(label(prefix + title, 15f, appColor(R.color.text), bold = true).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            })
-            val sub = when {
-                privateMode && tab.isReader -> "🕶 Private · Reader · " + BrowserUtils.displayUrl(tab.url)
-                tab.isReader -> "Reader · " + BrowserUtils.displayUrl(tab.url)
-                privateMode && tab.isHome -> "🕶 Private · not saved to history"
-                privateMode -> "🕶 Private · " + BrowserUtils.displayUrl(tab.url)
-                tab.isHome -> getString(R.string.address_hint)
-                else -> BrowserUtils.displayUrl(tab.url)
-            }
-            texts.addView(label(sub, 12f, appColor(R.color.muted)).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            })
-            val close = iconButton(R.drawable.ic_close, "Close tab", appColor(R.color.muted)) { closeTab(tab) }.apply {
-                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
-            }
-            row.addView(texts)
-            row.addView(close)
-            tabList.addView(row)
+            other.addView(label("Ungrouped", 12f, appColor(R.color.muted), bold = true))
+            tabList.addView(other)
         }
+        for (tab in ungrouped) tabList.addView(buildTabRow(tab, activeColor, activeFill, rowLine))
+    }
+
+    private fun buildGroupHeader(g: TabGroup, count: Int): View {
+        val collapsed = g.id in collapsedGroups
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(10), dp(8), dp(8))
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Group ${g.name}, ${if (collapsed) "collapsed" else "expanded"}. Long press to delete."
+            setOnClickListener {
+                if (!collapsedGroups.add(g.id)) collapsedGroups.remove(g.id)
+                rebuildTabSwitcher()
+            }
+            setOnLongClickListener {
+                confirmDeleteGroup(g)
+                true
+            }
+        }
+        header.addView(label(if (collapsed) "▸" else "▾", 14f, appColor(R.color.muted), bold = true).apply {
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.WRAP_CONTENT)
+        })
+        header.addView(View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(ColorMath.argb(g.color))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(8) }
+        })
+        header.addView(label(g.name, 13.5f, appColor(R.color.text), bold = true).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        header.addView(label(count.toString(), 12f, appColor(R.color.muted)).apply {
+            setPadding(dp(8), 0, dp(8), 0)
+        })
+        return header
+    }
+
+    private fun buildTabRow(tab: Tab, activeColor: Int, activeFill: Int, rowLine: Int): View {
+        val isActive = tab === active
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundedBg(
+                if (isActive) activeFill else appColor(R.color.surface),
+                14,
+                if (isActive) activeColor else rowLine,
+                1
+            )
+            setPadding(dp(14), dp(10), dp(4), dp(10))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(10)
+            }
+            isClickable = true
+            setOnClickListener {
+                selectTab(tab)
+                hideTabSwitcher()
+            }
+        }
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val title = tab.title.ifBlank { if (tab.isHome) getString(R.string.new_tab) else BrowserUtils.displayUrl(tab.url) }
+        val prefix = when {
+            privateMode -> (if (isActive) "● 🕶 " else "🕶 ")
+            isActive -> "● "
+            tab.sleeping -> "💤 "
+            else -> ""
+        }
+        texts.addView(label(prefix + title, 15f, appColor(R.color.text), bold = true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        val sub = when {
+            privateMode && tab.isReader -> "🕶 Private · Reader · " + BrowserUtils.displayUrl(tab.url)
+            tab.isReader -> (if (tab.sleeping) "Asleep · " else "") + "Reader · " + BrowserUtils.displayUrl(tab.url)
+            privateMode && tab.isHome -> "🕶 Private · not saved to history"
+            privateMode -> "🕶 Private · " + BrowserUtils.displayUrl(tab.url)
+            tab.sleeping && tab.isHome -> "Asleep · New tab"
+            tab.sleeping -> "Asleep · " + BrowserUtils.displayUrl(tab.url)
+            tab.isHome -> getString(R.string.address_hint)
+            else -> BrowserUtils.displayUrl(tab.url)
+        }
+        texts.addView(label(sub, 12f, appColor(R.color.muted)).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        row.addView(texts)
+        if (!privateMode) {
+            val group = TabGroups.find(groups, tab.groupId)
+            val groupBtn = label(if (group != null) "▣" else "▢", 18f, if (group != null) ColorMath.argb(group.color) else appColor(R.color.muted)).apply {
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(dp(36), dp(40))
+                contentDescription = if (group != null) "Group: ${group.name}" else "Move to group"
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showGroupPicker(tab) }
+            }
+            row.addView(groupBtn)
+        }
+        val close = iconButton(R.drawable.ic_close, "Close tab", appColor(R.color.muted)) { closeTab(tab) }.apply {
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+        }
+        row.addView(close)
+        return row
+    }
+
+    private fun showGroupPicker(tab: Tab) {
+        if (privateMode) return
+        val options = ArrayList<String>()
+        options.add("No group")
+        for (g in groups) options.add(g.name)
+        options.add("＋ New group…")
+        AlertDialog.Builder(dialogContext())
+            .setTitle("Move tab to group")
+            .setItems(options.toTypedArray()) { _, which ->
+                when {
+                    which == 0 -> {
+                        tab.groupId = null
+                        rebuildTabSwitcher()
+                    }
+                    which == options.size - 1 -> createGroupFlow(tab)
+                    else -> {
+                        tab.groupId = groups[which - 1].id
+                        rebuildTabSwitcher()
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun createGroupFlow(tab: Tab) {
+        if (groups.size >= TabGroups.MAX_GROUPS) {
+            Toast.makeText(this, "You can have up to ${TabGroups.MAX_GROUPS} tab groups", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(dialogContext())
+            .setTitle("Group colour")
+            .setItems(TabGroups.COLOR_NAMES.toTypedArray()) { _, which ->
+                pickGroupName(tab, TabGroups.COLORS.getOrElse(which) { TabGroups.COLORS[0] })
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun pickGroupName(tab: Tab, color: String) {
+        val input = EditText(this).apply {
+            hint = "Group name"
+            setSingleLine(true)
+            setTextColor(appColor(R.color.text))
+            setHintTextColor(appColor(R.color.muted))
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            isSaveEnabled = false
+        }
+        val wrap = FrameLayout(this).apply {
+            setPadding(dp(22), dp(6), dp(22), 0)
+            addView(input, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val dlg = AlertDialog.Builder(dialogContext())
+            .setTitle("New group")
+            .setView(wrap)
+            .setPositiveButton("Create", null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = TabGroups.normalizeName(input.text?.toString())
+                if (name.isEmpty()) {
+                    input.error = "Enter a group name"
+                    return@setOnClickListener
+                }
+                var id = System.currentTimeMillis()
+                while (id <= 0L || groups.any { it.id == id }) id++
+                val updated = TabGroups.add(groups, id, name, color)
+                if (updated == null) {
+                    input.error = "Can't add that group"
+                    return@setOnClickListener
+                }
+                groups = updated
+                prefs.setTabGroups(groups)
+                tab.groupId = id
+                dlg.dismiss()
+                rebuildTabSwitcher()
+            }
+        }
+        dlg.show()
+    }
+
+    private fun confirmDeleteGroup(g: TabGroup) {
+        AlertDialog.Builder(dialogContext())
+            .setTitle("Delete group \"${g.name}\"?")
+            .setMessage("Tabs in this group stay open and move back to ungrouped.")
+            .setPositiveButton("Delete") { _, _ ->
+                groups = TabGroups.remove(groups, g.id)
+                collapsedGroups.remove(g.id)
+                prefs.setTabGroups(groups)
+                for (tab in tabs) if (tab.groupId == g.id) tab.groupId = null
+                rebuildTabSwitcher()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     // ---------------- menu, zoom, fullscreen ----------------
@@ -918,6 +1206,7 @@ open class BrowserActivity : ThemedActivity() {
         add(MENU_BOOKMARKS, "Bookmarks")
         if (!privateMode) add(MENU_HISTORY, "History")
         if (!privateMode) add(MENU_SAVED, "Saved articles")
+        if (!privateMode) add(MENU_PASSWORDS, "🔑 Passwords")
         add(MENU_FIND, "Find in page")
         add(MENU_DESKTOP, if (tab.desktop) "Desktop site: On" else "Desktop site: Off")
         val zoom = if (tab.isHome) 100 else zoomFor(BrowserUtils.webHost(tab.url))
@@ -926,6 +1215,7 @@ open class BrowserActivity : ThemedActivity() {
         add(MENU_SETTINGS, "Settings")
         add(MENU_SUPPORT, "♥ Support WrenchBrowse")
         add(MENU_ABOUT, "About & help")
+        add(MENU_WHY, "Why WrenchBrowse?")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_NEW_TAB -> createTab(null, select = true)
@@ -941,8 +1231,8 @@ open class BrowserActivity : ThemedActivity() {
                 MENU_FIND -> openFindBar()
                 MENU_DESKTOP -> {
                     tab.desktop = !tab.desktop
-                    tab.webView.settings.userAgentString = if (tab.desktop) desktopUserAgent else mobileUserAgent
-                    tab.webView.reload()
+                    tab.webView?.settings?.userAgentString = if (tab.desktop) desktopUserAgent else mobileUserAgent
+                    tab.webView?.reload()
                     Toast.makeText(this, if (tab.desktop) "Desktop site on" else "Desktop site off", Toast.LENGTH_SHORT).show()
                 }
                 MENU_ZOOM -> showZoomDialog()
@@ -950,6 +1240,8 @@ open class BrowserActivity : ThemedActivity() {
                 MENU_SETTINGS -> startActivity(Intent(this, SettingsActivity::class.java))
                 MENU_SUPPORT -> startActivity(Intent(this, SupportActivity::class.java))
                 MENU_ABOUT -> startActivity(Intent(this, AboutActivity::class.java))
+                MENU_PASSWORDS -> startActivity(Intent(this, VaultActivity::class.java))
+                MENU_WHY -> startActivity(Intent(this, WhyActivity::class.java))
                 else -> return@setOnMenuItemClickListener false
             }
             true
@@ -1014,7 +1306,7 @@ open class BrowserActivity : ThemedActivity() {
             } else {
                 "Text size for $host: ${BrowserUtils.formatZoom(level)}"
             }
-            tab.webView.settings.textZoom = level
+            tab.webView?.settings?.textZoom = level
             saveZoom(host, level)
             minus.alpha = if (level <= BrowserUtils.ZOOM_LEVELS.first()) 0.4f else 1f
             plus.alpha = if (level >= BrowserUtils.ZOOM_LEVELS.last()) 0.4f else 1f
@@ -1338,30 +1630,69 @@ open class BrowserActivity : ThemedActivity() {
             applyChrome(fresh)
             if (appearanceChanged) {
                 for (tab in tabs) {
+                    if (tab.sleeping) continue
                     if (tab.isReader) renderReader(tab, keepScroll = true)
                     else if (tab.isHome) loadHome(tab)
                 }
             }
         }
-        active?.webView?.onResume()
+        // Privacy and Memory Saver settings may have changed in Settings.
+        val blockThird = prefs.blockThirdPartyCookies
+        for (tab in tabs) {
+            tab.webView?.let { web ->
+                try {
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(web, !blockThird)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        active?.let { tab ->
+            if (tab.sleeping) wakeTab(tab)
+            tab.lastActiveAt = SystemClock.elapsedRealtime()
+            tab.webView?.onResume()
+        }
         if (!firstResume) {
             val tab = active
-            if (tab != null) {
+            if (tab != null && tab.webView != null) {
                 if (tab.isHome && !appearanceChanged) loadHome(tab) else applyZoom(tab)
                 updateToolbar()
             }
         }
         firstResume = false
+        tabHandler.removeCallbacks(memorySaverTick)
+        if (prefs.memorySaverMinutes > 0) {
+            runMemorySaver()
+            tabHandler.postDelayed(memorySaverTick, MEMORY_TICK_MS)
+        }
     }
 
     override fun onPause() {
+        tabHandler.removeCallbacks(memorySaverTick)
         active?.webView?.onPause()
         // Private cookies stay in memory; they are never flushed to disk.
         if (!privateMode) CookieManager.getInstance().flush()
         super.onPause()
     }
 
+    private fun clearOnCloseData() {
+        try {
+            val cm = CookieManager.getInstance()
+            cm.removeAllCookies {
+                try {
+                    cm.flush()
+                } catch (_: Exception) {
+                }
+            }
+            cm.flush()
+            WebStorage.getInstance().deleteAllData()
+            WebViewDatabase.getInstance(this).clearFormData()
+        } catch (_: Exception) {
+            // Best effort; closing the app must never crash.
+        }
+    }
+
     override fun onDestroy() {
+        tabHandler.removeCallbacks(memorySaverTick)
         if (fullscreenView != null) {
             val view = fullscreenView
             fullscreenView = null
@@ -1369,12 +1700,17 @@ open class BrowserActivity : ThemedActivity() {
             (view?.parent as? ViewGroup)?.removeView(view)
         }
         for (tab in tabs) {
-            (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
-            tab.webView.stopLoading()
-            tab.webView.destroy()
+            tab.webView?.let { web ->
+                (web.parent as? ViewGroup)?.removeView(web)
+                web.stopLoading()
+                web.onPause()
+                web.destroy()
+            }
+            tab.webView = null
         }
         tabs.clear()
         active = null
+        if (!privateMode && prefs.clearOnClose && isFinishing) clearOnCloseData()
         try {
             store.close()
         } catch (_: Exception) {
@@ -1425,8 +1761,9 @@ open class BrowserActivity : ThemedActivity() {
             exitReader(tab)
             return
         }
-        if (tab != null && tab.webView.canGoBack()) {
-            tab.webView.goBack()
+        val web = tab?.webView
+        if (web != null && web.canGoBack()) {
+            web.goBack()
             return
         }
         super.onBackPressed()
@@ -1437,27 +1774,29 @@ open class BrowserActivity : ThemedActivity() {
     private fun setupListeners() {
         reloadBtn.setOnClickListener {
             val tab = active ?: return@setOnClickListener
+            val web = tab.webView ?: return@setOnClickListener
             if (tab.isReader) {
                 renderReader(tab, keepScroll = true)
             } else if (tab.loading) {
-                tab.webView.stopLoading()
+                web.stopLoading()
                 tab.loading = false
                 updateToolbar()
             } else {
-                tab.webView.reload()
+                web.reload()
             }
         }
         backBtn.setOnClickListener {
             val tab = active ?: return@setOnClickListener
+            val web = tab.webView ?: return@setOnClickListener
             if (tab.isReader) {
                 exitReader(tab)
-            } else if (tab.webView.canGoBack()) {
-                tab.webView.goBack()
+            } else if (web.canGoBack()) {
+                web.goBack()
             }
         }
         forwardBtn.setOnClickListener {
-            val tab = active
-            if (tab != null && tab.webView.canGoForward()) tab.webView.goForward()
+            val web = active?.webView ?: return@setOnClickListener
+            if (web.canGoForward()) web.goForward()
         }
         findViewById<ImageButton>(R.id.homeBtn).setOnClickListener { createTab(null, select = true) }
         findViewById<View>(R.id.tabBtn).setOnClickListener { showTabSwitcher() }

@@ -14,6 +14,7 @@ class AboutActivity : ThemedActivity() {
         setContentView(R.layout.activity_about)
         findViewById<ImageButton>(R.id.backBtn).setOnClickListener { finish() }
         findViewById<TextView>(R.id.versionText).text = getString(R.string.about_version, BuildConfig.VERSION_NAME)
+        findViewById<TextView>(R.id.whyBtn).setOnClickListener { startActivity(Intent(this, WhyActivity::class.java)) }
         findViewById<TextView>(R.id.sourceBtn).setOnClickListener { openUrl("https://github.com/WrenchBrowser/wrenchbrowse") }
         findViewById<TextView>(R.id.issuesBtn).setOnClickListener { openUrl("https://github.com/WrenchBrowser/wrenchbrowse/issues") }
     }

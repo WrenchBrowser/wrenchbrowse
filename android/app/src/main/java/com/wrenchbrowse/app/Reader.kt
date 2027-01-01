@@ -33,6 +33,17 @@ object Reader {
     const val MAX_BYLINE = 200
     const val MAX_SITE = 120
     const val MAX_EXCERPT = 500
+    const val DEFAULT_THEME = "app"
+    const val DEFAULT_FONT_FAMILY = "serif"
+    const val DEFAULT_LINE_HEIGHT = 1.72f
+    const val DEFAULT_WIDTH = 700
+    const val MIN_LINE_HEIGHT = 1.35f
+    const val MAX_LINE_HEIGHT = 2.2f
+    const val MIN_WIDTH = 480
+    const val MAX_WIDTH_PX = 960
+    val THEMES = listOf("app", "dim", "sepia", "paper")
+    val FONT_FAMILIES = listOf("serif", "sans", "mono")
+    val WIDTHS = listOf(560, 700, 860)
 
     private val BLOCK_TYPES = setOf("p", "h", "q", "li", "pre")
     private val SPACES = Regex("[\\s\\u00A0]+")
@@ -41,6 +52,40 @@ object Reader {
     private val MANY_NEWLINES = Regex("\\n{3,}")
 
     fun clampFont(v: Int): Int = v.coerceIn(MIN_FONT, MAX_FONT)
+
+    fun normalizeTheme(v: String?): String = if (v != null && v in THEMES) v else DEFAULT_THEME
+
+    fun normalizeFont(v: String?): String = if (v != null && v in FONT_FAMILIES) v else DEFAULT_FONT_FAMILY
+
+    fun normalizeLineHeight(v: Float): Float =
+        if (v.isNaN()) DEFAULT_LINE_HEIGHT else v.coerceIn(MIN_LINE_HEIGHT, MAX_LINE_HEIGHT)
+
+    fun normalizeWidth(v: Int): Int = v.coerceIn(MIN_WIDTH, MAX_WIDTH_PX)
+
+    fun themeLabel(v: String): String = when (normalizeTheme(v)) {
+        "dim" -> "Dim"
+        "sepia" -> "Sepia"
+        "paper" -> "Paper"
+        else -> "Match app"
+    }
+
+    fun fontLabel(v: String): String = when (normalizeFont(v)) {
+        "sans" -> "Sans serif"
+        "mono" -> "Monospace"
+        else -> "Serif"
+    }
+
+    fun lineHeightLabel(v: Float): String = when {
+        v <= 1.55f -> "Tight"
+        v >= 1.9f -> "Relaxed"
+        else -> "Normal"
+    }
+
+    fun widthLabel(v: Int): String = when {
+        v <= 620 -> "Narrow"
+        v >= 800 -> "Wide"
+        else -> "Normal"
+    }
 
     fun clean(raw: String?, max: Int): String {
         if (raw.isNullOrEmpty() || max <= 0) return ""
@@ -130,6 +175,10 @@ object Reader {
         val fontSize: Int = DEFAULT_FONT,
         val theme: String = Appearance.DEFAULTS.theme,
         val accent: String = Appearance.DEFAULTS.accent,
+        val readerTheme: String = DEFAULT_THEME,
+        val font: String = DEFAULT_FONT_FAMILY,
+        val lineHeight: Float = DEFAULT_LINE_HEIGHT,
+        val width: Int = DEFAULT_WIDTH,
     )
 
     /**
@@ -139,6 +188,17 @@ object Reader {
     fun renderHtml(article: ReaderArticle, opts: RenderOptions): String {
         val size = clampFont(opts.fontSize)
         val p = Palette(Appearance.normalize(opts.theme, opts.accent, null, null, null))
+        val rTheme = normalizeTheme(opts.readerTheme)
+        val rFont = normalizeFont(opts.font)
+        val lineHeight = normalizeLineHeight(opts.lineHeight)
+        val maxWidth = normalizeWidth(opts.width)
+        val style = readerStyle(rTheme, p)
+        val family = when (rFont) {
+            "sans" -> "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif"
+            "mono" -> "ui-monospace, \"SFMono-Regular\", Menlo, Consolas, monospace"
+            else -> "Georgia, \"Noto Serif\", \"Droid Serif\", serif"
+        }
+        val lineStr = String.format(Locale.ROOT, "%.2f", lineHeight)
         val title = escapeHtml(article.title.ifBlank { "Reader" })
 
         val meta = StringBuilder()
@@ -199,7 +259,7 @@ object Reader {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; form-action 'none'; base-uri 'none'">
 <title>$title — WrenchBrowse Reader</title>
 <style>
-  :root { color-scheme: ${p.scheme}; --bg:${p.startBg}; --surface:${p.startSurface}; --surface2:${p.startSurface2}; --line:${p.startLine}; --text:${p.text}; --muted:${p.startMuted}; --accent:${p.accent}; --soft:${p.accentSoft}; --accent-ink:${p.accentInk}; --accent-border:${p.accentBorder}; --bar-bg:${p.readerBarBg}; --quote:${p.quoteColor}; --pre:${p.preColor}; }
+  :root { color-scheme: ${style.scheme}; --bg:${style.bg}; --surface:${style.surface}; --surface2:${style.surface2}; --line:${style.line}; --text:${style.text}; --muted:${style.muted}; --accent:${style.accent}; --soft:${style.soft}; --accent-ink:${style.accentInk}; --accent-border:${style.accentBorder}; --bar-bg:${style.barBg}; --quote:${style.quote}; --pre:${style.pre}; }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text); }
   body { font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
@@ -211,14 +271,14 @@ object Reader {
   .btn.small { padding: 5px 9px; }
   .pill { color: var(--soft); font-size: 12px; font-weight: 600; padding: 4px 8px; border: 1px solid var(--accent-border); border-radius: 999px; }
   .note { color: var(--soft); font-size: 12px; font-weight: 600; }
-  .page { max-width: 700px; margin: 0 auto; padding: 22px 18px 64px; }
-  h1 { margin: 0 0 10px; font: 700 27px/1.24 Georgia, "Noto Serif", "Droid Serif", serif; letter-spacing: -.01em; overflow-wrap: break-word; }
+  .page { max-width: ${maxWidth}px; margin: 0 auto; padding: 22px 18px 64px; }
+  h1 { margin: 0 0 10px; font: 700 27px/1.24 $family; letter-spacing: -.01em; overflow-wrap: break-word; }
   .meta { color: var(--muted); font-size: 12.5px; margin-bottom: 20px; overflow-wrap: break-word; }
   .meta .dot { padding: 0 5px; opacity: .6; }
   .meta .saved { color: var(--soft); }
-  .article { font: ${size}px/1.72 Georgia, "Noto Serif", "Droid Serif", serif; overflow-wrap: break-word; }
+  .article { font: ${size}px/$lineStr $family; overflow-wrap: break-word; }
   .article p { margin: 0 0 1.05em; white-space: pre-wrap; }
-  .article h2 { margin: 1.6em 0 .55em; font-size: 1.28em; line-height: 1.3; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .article h2 { margin: 1.6em 0 .55em; font-size: 1.28em; line-height: 1.3; font-family: $family; }
   .article blockquote { margin: 1.2em 0; padding: .1em 0 .1em 1.05em; border-left: 3px solid var(--accent); color: var(--quote); font-style: italic; white-space: pre-wrap; }
   .article ul { margin: 0 0 1.15em; padding-left: 1.35em; }
   .article li { margin: 0 0 .45em; white-space: pre-wrap; }
@@ -241,5 +301,78 @@ object Reader {
 </body>
 </html>
 """
+    }
+
+    private data class ReaderStyle(
+        val scheme: String,
+        val bg: String,
+        val surface: String,
+        val surface2: String,
+        val line: String,
+        val text: String,
+        val muted: String,
+        val accent: String,
+        val soft: String,
+        val accentInk: String,
+        val accentBorder: String,
+        val barBg: String,
+        val quote: String,
+        val pre: String,
+    )
+
+    private fun readerStyle(readerTheme: String, p: Palette): ReaderStyle {
+        val accent = p.accent
+        return when (readerTheme) {
+            "dim" -> {
+                val bg = "#17171b"
+                val surface = "#222228"
+                val surface2 = "#2c2c34"
+                val line = "#3a3a45"
+                ReaderStyle(
+                    scheme = "dark", bg = bg, surface = surface, surface2 = surface2, line = line,
+                    text = "#d6d6dc", muted = "#9c9ca8", accent = accent,
+                    soft = ColorMath.mix(accent, "#ffffff", 0.45),
+                    accentInk = ColorMath.contrastInk(accent),
+                    accentBorder = ColorMath.mix(line, accent, 0.45),
+                    barBg = ColorMath.rgba(surface, 0.97), quote = "#e4e0f0", pre = "#d6d6dc",
+                )
+            }
+            "sepia" -> {
+                val bg = "#f5ecd9"
+                val surface = "#ede1c8"
+                val surface2 = "#e5d7b8"
+                val line = "#d5c49e"
+                val ink = ColorMath.mix(accent, "#000000", 0.35)
+                ReaderStyle(
+                    scheme = "light", bg = bg, surface = surface, surface2 = surface2, line = line,
+                    text = "#3a2e1e", muted = "#7a684c", accent = accent,
+                    soft = ColorMath.mix(ink, "#000000", 0.15),
+                    accentInk = ColorMath.contrastInk(accent),
+                    accentBorder = ColorMath.mix(line, accent, 0.45),
+                    barBg = ColorMath.rgba(surface, 0.97), quote = "#4a3a24", pre = "#3a2e1e",
+                )
+            }
+            "paper" -> {
+                val bg = "#ffffff"
+                val surface = "#f7f7f5"
+                val surface2 = "#efefec"
+                val line = "#dcdcd6"
+                val ink = ColorMath.mix(accent, "#000000", 0.3)
+                ReaderStyle(
+                    scheme = "light", bg = bg, surface = surface, surface2 = surface2, line = line,
+                    text = "#1c1c1e", muted = "#64646a", accent = accent,
+                    soft = ink,
+                    accentInk = ColorMath.contrastInk(accent),
+                    accentBorder = ColorMath.mix(line, accent, 0.45),
+                    barBg = ColorMath.rgba(surface, 0.97), quote = "#2a2a2e", pre = "#1c1c1e",
+                )
+            }
+            else -> ReaderStyle(
+                scheme = p.scheme, bg = p.startBg, surface = p.startSurface, surface2 = p.startSurface2,
+                line = p.startLine, text = p.text, muted = p.startMuted, accent = p.accent,
+                soft = p.accentSoft, accentInk = p.accentInk, accentBorder = p.accentBorder,
+                barBg = p.readerBarBg, quote = p.quoteColor, pre = p.preColor,
+            )
+        }
     }
 }

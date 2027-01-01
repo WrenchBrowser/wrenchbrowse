@@ -16,10 +16,11 @@ Electron and Chromium, plus a native Kotlin app for Android 10+ built on Android
 started as a college project with one simple idea: a browser should just show you the web and stay
 out of your way. It ships with ad and tracker blocking on by default, private tabs on desktop and
 Android, Offline Reader Mode with locally saved articles on every platform, a local encrypted
-password vault with a recovery key and OS-keychain quick unlock on desktop, Memory Saver, vertical
-tabs, tab groups, New Tab customization, cookie and site-data controls, a first-run switcher that
-imports from Brave and other browsers, address-bar suggestions that never leave your device,
-find-in-page, per-site zoom and a keyboard-first tab switcher.
+password vault with a recovery key on desktop and Android (plus OS-keychain quick unlock on
+desktop), Memory Saver, vertical tabs on desktop, tab groups, New Tab customization, Reader
+typography, cookie and site-data controls, a first-run switcher on desktop that imports from Brave
+and other browsers, address-bar suggestions that never leave your device, find-in-page, per-site
+zoom and a keyboard-first tab switcher on desktop.
 
 You may also see it typed as **WrenchBrowser** — it's the same browser and the same repository.
 
@@ -34,7 +35,7 @@ Grab the latest installer or APK from the [Releases page](https://github.com/Wre
 
 **Windows**
 
-- **File:** `WrenchBrowse-Setup-1.12.1.exe`
+- **File:** `WrenchBrowse-Setup-1.13.0.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
 - **Upgrades:** install over an older version — your bookmarks, history, saved articles, settings and vault are kept
@@ -47,8 +48,8 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Linux (x86-64, including Gentoo)**
 
-- **Files:** `WrenchBrowse-1.12.1-linux-x64.tar.gz` (recommended — unpack and run
-  `./wrenchbrowse`) and an optional `WrenchBrowse-1.12.1-linux-x64.AppImage` (single file, requires
+- **Files:** `WrenchBrowse-1.13.0-linux-x64.tar.gz` (recommended — unpack and run
+  `./wrenchbrowse`) and an optional `WrenchBrowse-1.13.0-linux-x64.AppImage` (single file, requires
   FUSE/`libfuse2`)
 - **System:** Linux on x86-64 with glibc and a modern desktop (X11 or Wayland)
 - **Data:** stored in `$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`), the same
@@ -75,15 +76,15 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Run the tarball (recommended):**
 
   ```sh
-  tar -xzf WrenchBrowse-1.12.1-linux-x64.tar.gz
-  cd WrenchBrowse-1.12.1-linux-x64
+  tar -xzf WrenchBrowse-1.13.0-linux-x64.tar.gz
+  cd WrenchBrowse-1.13.0-linux-x64
   ./wrenchbrowse
   ```
 - **Run the optional AppImage:**
 
   ```sh
-  chmod +x WrenchBrowse-1.12.1-linux-x64.AppImage
-  ./WrenchBrowse-1.12.1-linux-x64.AppImage
+  chmod +x WrenchBrowse-1.13.0-linux-x64.AppImage
+  ./WrenchBrowse-1.13.0-linux-x64.AppImage
   ```
 
   The AppImage needs FUSE (`libfuse2`). Without it, launching from a file manager can silently do
@@ -97,7 +98,7 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Android**
 
-- **File:** `WrenchBrowse-Android-1.12.1.apk` (signed release build, about 3 MB)
+- **File:** `WrenchBrowse-Android-1.13.0.apk` (signed release build, about 3 MB)
 - **System:** Android 10 or newer (minSdk 29); ARM64 or x86-64 devices
 - **Install:** copy the APK to your phone or download it there, open it, and allow installs from
   that browser or file manager when Android asks (Settings → Apps → Special access → Install unknown
@@ -136,25 +137,34 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
   with a live strength meter, and optionally save logins when you sign in. A built-in **How to export
   a CSV from your old browser** tutorial (also linked from Switch to WrenchBrowse and the first-run
   wizard) walks through exporting to CSV from Brave, Chrome, Edge, Firefox, Vivaldi and Opera, then
-  importing the file and deleting the plain-text export.
+  importing the file and deleting the plain-text export. **Android** has the same vault features
+  (envelope AES-256-GCM, PBKDF2-HMAC-SHA256 key wrapping, recovery key, tags, favorites, notes,
+  password history, search, CSV import through the system file picker, Generator 2.0, 30-second
+  clipboard clear, five-minute auto-lock); OS-keychain quick unlock is desktop-only.
 - **Memory Saver.** Background tabs go to sleep after an idle period you choose in Settings —
   1, 5, 15, 30 or 60 minutes, or off — and release their memory. Click a dimmed tab to wake it.
-  The active tab, tabs playing audio and tabs still loading are never put to sleep.
+  The active tab, tabs playing audio and tabs still loading are never put to sleep. Memory Saver
+  also runs on Android, where sleeping tabs show a 💤 in the tab switcher.
 - **Vertical tabs & compact density.** Settings → General can move the tab strip to a left-hand
   rail and tighten the toolbar, tabs, bookmarks bar and side panel. The page area follows the new
   chrome size, and both options work with every theme.
 - **Tab groups.** Group tabs from the side panel with a name and color, collapse a group to a chip
   in the tab strip, expand it again, rename it or delete the group while keeping its tabs open.
-  Groups are stored locally in `tab-groups.json`.
+  Groups are stored locally in `tab-groups.json`. On Android, tab groups live in the tab switcher —
+  colored, collapsible sections with a per-tab group picker, long-press to delete a group, and no
+  groups in private mode.
 - **New Tab customization.** Pick the theme background or Aurora, Sunset, Ocean, Forest, or a local
   image; choose comfortable or compact density; use a minimal layout that hides the clock and
   search; and add, edit or remove your own quick-link tiles. Tiles and backgrounds stay on your
   device in `settings.json` (image backgrounds are copied into your WrenchBrowse data folder).
+  Android adds **Hide the search box** and **Minimal layout** (hides the clock, search and privacy
+  pill so your quick links sit at the top).
 - **Cookie & site data controls.** Settings → Privacy lists cookies and site data by site so you
   can clear one site or everything, blocks third-party cookies on the next launch if you flip
   that switch, and can clear cookies and site data whenever WrenchBrowse closes while keeping an
   allowlist of domains (and their subdomains) such as your bank or email. Clearing site data
-  never touches bookmarks, history or passwords.
+  never touches bookmarks, history or passwords. Android offers the same third-party cookie
+  blocking and clear-on-close switches (WebView cannot selectively keep an allowlist there).
 - **Switch to WrenchBrowse — first-run wizard and repeatable import.** A fresh profile opens with
   a short wizard that finds Chromium-based browsers on this PC (Brave first, plus Chrome, Edge,
   Chromium, Vivaldi and Opera) and can bring over bookmarks, history, search engine and
@@ -186,7 +196,8 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
   controls offer Dim, Sepia and Paper themes, serif/sans/mono fonts, A− / A+ text size, three
   reading widths and three line spacings, all stored locally. Private tabs can use Reader view in memory, but never save articles and can't open the
   Saved articles library. On Android the same features live under ⋮ → **📖 Reader view**,
-  **Save offline** and **Saved articles**, stored in the app's local `sites.db` database.
+  **Save offline** and **Saved articles**, stored in the app's local `sites.db` database, and
+  Settings offers the same reading theme, font, line spacing and width controls plus A− / A+.
 - **Private tabs on desktop and Android.** On Windows and Linux, press Ctrl+Shift+N or click the 🕶
   button in the tab strip. On Android, tap ⋮ → **New private tab** or the **🕶 New private tab**
   button in the tab switcher. Private tabs don't write to history or suggestions, never offer to
@@ -230,15 +241,51 @@ Android views — no AndroidX, no Compose, no trackers, no accounts and no ads.
   still saved to your Downloads folder; bookmarks you explicitly save are kept.
 - **Appearance.** Settings → Appearance offers the same five themes (Wrench Dark, Midnight Blue,
   Forest, Ember and Daylight), nine accent presets plus a custom `#RRGGBB` color, and toggles for
-  the new tab clock, quick links and reduced motion. Theme, accent and toggles are stored only in
-  the app's private SharedPreferences. The browser restyles immediately without losing open tabs,
-  and dialogs, menus, the new tab page, Reader view and the Support, History, Bookmarks and About
-  screens follow the chosen palette.
+  the new tab clock, quick links, reduced motion, hiding the search box and a minimal new-tab
+  layout. Theme, accent and toggles are stored only in the app's private SharedPreferences. The
+  browser restyles immediately without losing open tabs, and dialogs, menus, the new tab page,
+  Reader view, Why WrenchBrowse and the Support, History, Bookmarks, Vault and About screens follow
+  the chosen palette.
 - **Reader view & saved articles.** Open ⋮ → **📖 Reader view** on any article page to show a clean,
-  text-only snapshot with adjustable text size (A− / A+). **Save offline** keeps it on the device under
+  text-only snapshot with adjustable text size (A− / A+). Settings → **Reader view** selects the
+  reading theme (app, dim, sepia, paper), font (serif, sans, monospace), line spacing and reading
+  width, stored only in SharedPreferences. **Save offline** keeps it on the device under
   ⋮ → **Saved articles**, where you can search, reopen or remove saved articles without a connection.
   The reader page is static HTML with a strict no-script, no-network Content-Security-Policy.
   Private tabs can use Reader view in memory, but never save articles and can't open Saved articles.
+- **Local encrypted password vault.** A master password or a one-time 32-character recovery key
+  unlocks a local vault encrypted with AES-256-GCM under a random data key; the data key is wrapped
+  separately by the master password and recovery key using PBKDF2-HMAC-SHA256 (210,000 iterations).
+  Organize logins with search, tags, favorites and notes, view password history, import CSV exports
+  through Android's system file picker, and generate random passwords or passphrases with the
+  offline Generator 2.0 and strength meter. **Forgot master password?** unlocks with the recovery key
+  and issues a fresh recovery key; change the master password, regenerate the recovery key, or reset
+  the forgotten vault by typing `RESET`. Copied passwords clear from the clipboard after 30 seconds
+  and the vault locks after five minutes in the background. The vault is hidden in private mode;
+  OS-keychain quick unlock is not available on Android.
+- **Password CSV export tutorial.** Settings → Passwords → **How to export a CSV** explains how to
+  export saved logins from Chrome Android and Brave Android, what to do on Edge, Firefox, Vivaldi and
+  Opera (export on a desktop browser and transfer the file), and how to import the CSV and delete the
+  unencrypted file from your phone.
+- **Memory Saver.** Put inactive tabs to sleep after 1, 5, 15, 30 or 60 minutes (or never) to release
+  their WebViews while keeping tab titles, URLs and history. Sleeping tabs show 💤 in the tab switcher
+  and wake when selected; the active and loading tabs never sleep.
+- **Tab groups.** Organize tabs into colored groups from the tab switcher. Group headers collapse and
+  expand (▾ / ▸), long-press a header to delete a group without closing its tabs, and each regular tab
+  has a button to pick or create a group. Groups are stored in SharedPreferences JSON; private mode has
+  no groups.
+- **New Tab customization.** Pick the clock, quick-links and reduced-motion toggles plus **Hide the
+  search box** and **Minimal layout** (no clock, search or privacy pill). Everything stays in private
+  SharedPreferences.
+- **Cookie & site data controls.** Settings → Privacy adds **Block third-party cookies** and **Clear
+  cookies, site data and form data when WrenchBrowse closes** (applies to regular tabs; the vault and
+  private mode are unaffected). Individual-site clearing remains in the menu's Clear browsing data.
+- **Switch to WrenchBrowse.** Settings → **Switch to WrenchBrowse** imports bookmarks from an HTML
+  export picked through the system file picker (duplicates skipped, 5,000-bookmark limit), opens the
+  CSV export guide and the vault. Android sandboxes app data, so WrenchBrowse cannot read another
+  browser's profile directly.
+- **Why WrenchBrowse.** A bundled, local-only comparison page reachable from the menu or About,
+  following your theme and accent with zero network requests and a strict no-script CSP.
 - **Ad and tracker blocking on by default.** A bundled blocklist of 91,974 domains (StevenBlack
   unified hosts, MIT licensed) is loaded into memory at startup and blocks matching subresources
   with an empty `204` response. The main page you navigate to is never blocked. The blocklist ships
@@ -277,14 +324,14 @@ password vault and the wizard's imported data are stored only on your computer: 
 `~/.config/WrenchBrowse`) on Linux. Custom New Tab background images are copied into that data
 folder, and the Why WrenchBrowse, Switch to WrenchBrowse and Support pages load no remote assets.
 Browser migration reads the chosen browser's local profile files on this PC only and never uploads
-anything; encrypted browser passwords are never read. On Android, history, bookmarks and saved
-articles stay in the app's private storage and settings in its private SharedPreferences (there is
-no vault and no cloud sync). Reader view typography preferences live in the reader window's local
-storage, and reader pages and saved articles work from plain text stored locally — they make no
-network requests, and saved articles are never uploaded. Desktop private tabs use a separate
-in-memory session and Android private tabs use a separate WebView profile that is wiped when the
-last private tab closes. Find in page and the tab switcher are local UI features and make no
-network requests.
+anything; encrypted browser passwords are never read. On Android, history, bookmarks, saved
+articles and the encrypted password vault stay in the app's private storage, and settings, reader
+typography, tab groups and privacy toggles in its private SharedPreferences — there is no cloud
+sync and no account. Reader pages and saved articles work from plain text stored locally — they
+make no network requests, and saved articles are never uploaded. Desktop private tabs use a
+separate in-memory session and Android private tabs use a separate WebView profile that is wiped
+when the last private tab closes. Find in page and the tab switcher are local UI features and make
+no network requests.
 Read the full [Privacy Policy](PRIVACY.md) for every file the app
 writes and every host it contacts.
 
@@ -347,9 +394,9 @@ your real WrenchBrowse data (`%APPDATA%\WrenchBrowse` on Windows,
 
 ```sh
 cd app
-npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.12.1.exe
-npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.12.1-linux-x64.AppImage
-                    #          and ../release/WrenchBrowse-1.12.1-linux-x64.tar.gz
+npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.13.0.exe
+npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.13.0-linux-x64.AppImage
+                    #          and ../release/WrenchBrowse-1.13.0-linux-x64.tar.gz
 ```
 
 The Windows build is unsigned unless you configure a code-signing certificate for `electron-builder`.
@@ -369,7 +416,7 @@ wrapper in `android/` downloads it for you).
 
 ```powershell
 cd android
-./gradlew.bat testDebugUnitTest      # unit tests (blocklist, URL/search helpers, reader rendering)
+./gradlew.bat testDebugUnitTest      # unit tests (blocklist, URL/search helpers, reader, vault, generator, import, tab groups, Why page)
 ./gradlew.bat assembleDebug          # debug APK with package id com.wrenchbrowse.app.debug
 ./gradlew.bat assembleRelease        # signed release APK, needs the signing env vars below
 ```

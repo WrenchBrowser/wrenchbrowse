@@ -5,6 +5,69 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.13.0] - 2027-01-01
+
+The 1.12 feature set reaches Android: the encrypted password vault, CSV export tutorial, Reader
+typography, Memory Saver, tab groups, New Tab layout options, privacy switches and a switch/import
+helper — all local-only, with zero telemetry, no accounts and no cloud sync.
+
+### Added
+
+- **Local encrypted password vault on Android.** New vaults use the same envelope design as
+  desktop: a random 256-bit data key encrypts the logins with AES-256-GCM and is wrapped
+  separately by the master password and a one-time 32-character recovery key (8 groups of 4, no
+  ambiguous characters) using PBKDF2-HMAC-SHA256 with 210,000 iterations. **Forgot master
+  password?** unlocks with the recovery key, sets a new master password and shows a fresh recovery
+  key; changing the master keeps the recovery key, regenerating it stops the old one working, and
+  a forgotten vault can be reset only after typing `RESET`. Entries support search, tags,
+  favorites, notes and password history; CSV exports import through Android's system file picker;
+  the offline Generator 2.0 supports random passwords and passphrases with a live strength meter
+  and **Use in form**. Copied secrets clear from the clipboard after 30 seconds, the vault locks
+  after 5 minutes in the background, and it is hidden in private mode. OS-keychain quick unlock
+  and biometric unlock are not included on Android.
+- **Password CSV export tutorial on Android.** A local-only guide covers exporting saved logins
+  from Chrome Android and Brave Android, the desktop-export-and-transfer route for Edge, Firefox,
+  Vivaldi and Opera (their Android apps cannot export a CSV), importing the file through
+  WrenchBrowse's file picker and deleting the unencrypted CSV from Downloads/Files. It loads no
+  remote assets and makes no network requests.
+- **Why WrenchBrowse on Android.** A bundled, local-only comparison page reachable from the menu
+  and About follows the active theme and accent, contains no scripts or links, uses a strict
+  `default-src 'none'` Content-Security-Policy and makes zero network requests.
+- **Reader typography on Android.** Settings → Reader view chooses the reading theme (app, dim,
+  sepia, paper), font (serif, sans, monospace), line spacing and reading width alongside the
+  existing A− / A+ text size. The choices are stored only in SharedPreferences and apply to
+  regular tabs; the reader page keeps its no-script, no-network CSP.
+- **Memory Saver on Android.** Settings → Performance puts inactive tabs to sleep after 1, 5, 15,
+  30 or 60 minutes, or never. Sleep releases the tab's WebView while keeping its title, URL and
+  history; sleeping tabs show 💤 in the tab switcher and wake when selected. The active tab and
+  loading tabs are never put to sleep.
+- **Tab groups in the Android tab switcher.** Create up to 12 colored groups and assign tabs from
+  a per-tab picker. Group headers collapse/expand (▾ / ▸), long-pressing a header deletes the
+  group without closing its tabs, and groups are stored locally in SharedPreferences JSON. Private
+  mode has no groups.
+- **New Tab customization on Android.** Settings → Appearance adds **Hide the search box** and
+  **Minimal layout** (hides the clock, search and privacy pill so quick links sit at the top).
+- **Cookie & site data switches on Android.** Settings → Privacy adds **Block third-party
+  cookies** (applied live and on the next launch) and **Clear cookies, site data and form data when
+  WrenchBrowse closes** for regular tabs. WebView has no selective allowlist, so clear-on-close
+  clears all regular cookie/site data; bookmarks, history and the vault are never touched.
+- **Switch to WrenchBrowse helpers on Android.** Settings adds **Import bookmarks HTML…**
+  (Netscape bookmark export through the system file picker, duplicates skipped against existing
+  bookmarks, 5,000-bookmark limit), the CSV export guide and **Open vault**. Android's sandbox
+  prevents WrenchBrowse from reading another browser's app data directly, and the screen says so.
+- **Unit tests** for the Android vault crypto and store round-trips, recovery and reset flows,
+  MiniJson, password generator and strength meter, bookmark HTML import, CSV guide, Why page and
+  tab groups, alongside updated Appearance and Reader typography tests.
+
+### Changed
+
+- Version bumped to **1.13.0** (`app/package.json`, `app/package-lock.json`, Android `versionName`
+  1.13.0 / `versionCode` 11300, artifacts `WrenchBrowse-Setup-1.13.0.exe`,
+  `WrenchBrowse-1.13.0-linux-x64.AppImage`, `WrenchBrowse-1.13.0-linux-x64.tar.gz` and
+  `WrenchBrowse-Android-1.13.0.apk`). The desktop build is feature-identical to 1.12.1; the
+  Android About text, README, privacy policy and website were updated to describe the new Android
+  features. Still no telemetry, no analytics, no ads and no accounts on any platform.
+
 ## [1.12.1] - 2026-12-31
 
 A small 1.12 patch: the tab-group picker no longer overlaps long tab URLs, and moving passwords in from another browser now has a built-in tutorial.

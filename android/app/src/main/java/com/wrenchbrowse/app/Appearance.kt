@@ -20,6 +20,8 @@ data class Appearance(
     val ntClock: Boolean = true,
     val ntLinks: Boolean = true,
     val reduceMotion: Boolean = false,
+    val ntSearch: Boolean = true,
+    val ntMinimal: Boolean = false,
 ) {
     companion object {
         val DEFAULTS = Appearance()
@@ -34,12 +36,16 @@ data class Appearance(
             ntClock: Boolean?,
             ntLinks: Boolean?,
             reduceMotion: Boolean?,
+            ntSearch: Boolean? = null,
+            ntMinimal: Boolean? = null,
         ): Appearance = Appearance(
             theme = if (validTheme(theme)) theme!! else DEFAULTS.theme,
             accent = if (validAccent(accent)) accent!!.lowercase(Locale.ROOT) else DEFAULTS.accent,
             ntClock = ntClock ?: DEFAULTS.ntClock,
             ntLinks = ntLinks ?: DEFAULTS.ntLinks,
             reduceMotion = reduceMotion ?: DEFAULTS.reduceMotion,
+            ntSearch = ntSearch ?: DEFAULTS.ntSearch,
+            ntMinimal = ntMinimal ?: DEFAULTS.ntMinimal,
         )
     }
 }
