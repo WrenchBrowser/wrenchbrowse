@@ -36,7 +36,7 @@ Grab the latest installer or APK from the [Releases page](https://github.com/Wre
 
 **Windows**
 
-- **File:** `WrenchBrowse-Setup-1.14.0.exe`
+- **File:** `WrenchBrowse-Setup-1.14.1.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
 - **Upgrades:** install over an older version — your bookmarks, history, saved articles, settings and vault are kept
@@ -49,8 +49,8 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Linux (x86-64, including Gentoo)**
 
-- **Files:** `WrenchBrowse-1.14.0-linux-x64.tar.gz` (recommended — unpack and run
-  `./wrenchbrowse`) and an optional `WrenchBrowse-1.14.0-linux-x64.AppImage` (single file, requires
+- **Files:** `WrenchBrowse-1.14.1-linux-x64.tar.gz` (recommended — unpack and run
+  `./wrenchbrowse`) and an optional `WrenchBrowse-1.14.1-linux-x64.AppImage` (single file, requires
   FUSE/`libfuse2`)
 - **System:** Linux on x86-64 with glibc and a modern desktop (X11 or Wayland)
 - **Data:** stored in `$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`), the same
@@ -77,15 +77,15 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Run the tarball (recommended):**
 
   ```sh
-  tar -xzf WrenchBrowse-1.14.0-linux-x64.tar.gz
-  cd WrenchBrowse-1.14.0-linux-x64
+  tar -xzf WrenchBrowse-1.14.1-linux-x64.tar.gz
+  cd WrenchBrowse-1.14.1-linux-x64
   ./wrenchbrowse
   ```
 - **Run the optional AppImage:**
 
   ```sh
-  chmod +x WrenchBrowse-1.14.0-linux-x64.AppImage
-  ./WrenchBrowse-1.14.0-linux-x64.AppImage
+  chmod +x WrenchBrowse-1.14.1-linux-x64.AppImage
+  ./WrenchBrowse-1.14.1-linux-x64.AppImage
   ```
 
   The AppImage needs FUSE (`libfuse2`). Without it, launching from a file manager can silently do
@@ -99,7 +99,7 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Android**
 
-- **File:** `WrenchBrowse-Android-1.14.0.apk` (signed release build, about 3 MB)
+- **File:** `WrenchBrowse-Android-1.14.1.apk` (signed release build, about 3 MB)
 - **System:** Android 10 or newer (minSdk 29); ARM64 or x86-64 devices
 - **Install:** copy the APK to your phone or download it there, open it, and allow installs from
   that browser or file manager when Android asks (Settings → Apps → Special access → Install unknown
@@ -416,9 +416,9 @@ your real WrenchBrowse data (`%APPDATA%\WrenchBrowse` on Windows,
 
 ```sh
 cd app
-npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.14.0.exe
-npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.14.0-linux-x64.AppImage
-                    #          and ../release/WrenchBrowse-1.14.0-linux-x64.tar.gz
+npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.14.1.exe
+npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.14.1-linux-x64.AppImage
+                    #          and ../release/WrenchBrowse-1.14.1-linux-x64.tar.gz
 ```
 
 The Windows build is unsigned unless you configure a code-signing certificate for `electron-builder`.

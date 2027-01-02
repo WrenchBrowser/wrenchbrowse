@@ -93,7 +93,7 @@ The Gentoo overlay lives in `packaging/gentoo/`. If you change the ebuild, test 
 2. Update `site/index.html` and `llms.txt` for the new version, then after the release build
    finishes update the package sizes and SHA-256 hashes (Windows installer, Linux AppImage, Linux
    tarball and Android APK).
-3. Commit, then push a tag: `git tag v1.14.0 && git push origin v1.14.0`.
+3. Commit, then push a tag: `git tag v1.14.1 && git push origin v1.14.1`.
 4. The **Release** workflow builds the Windows installer, Linux AppImage + tarball and signed
    Android APK, writes a combined `SHA256SUMS.txt` and attaches everything to the GitHub release.
 5. Download the real artifacts, verify their hashes/signature, generate the Gentoo `Manifest` from

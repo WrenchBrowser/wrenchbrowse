@@ -79,7 +79,10 @@ object NtBackground {
         val resolver = context.contentResolver
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return false
+            // decodeStream always returns null when inJustDecodeBounds is set; the dimensions land in
+            // bounds. Do not treat that null as a failed open, or every picked image is rejected.
+            val boundsStream = resolver.openInputStream(uri) ?: return false
+            boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
 
             var degrees = 0

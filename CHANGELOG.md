@@ -5,6 +5,29 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.14.1] - 2027-01-02
+
+A small Android bug-fix release for the new New Tab backgrounds.
+
+### Fixed
+
+- **Custom Android New Tab background images now import correctly.** The bounds pass that measures
+  a picked photo treated `BitmapFactory.decodeStream` returning `null` as an error, but that call
+  always returns `null` in `inJustDecodeBounds` mode because the dimensions are written into the
+  options instead. As a result every photo failed and Settings showed "Could not use that image".
+  The bounds are now read from the options after the stream closes, so photos from the gallery or
+  camera app are decoded, resized, rotated upright from EXIF and saved as a local JPEG as intended.
+  Existing backgrounds, settings and all other 1.14.0 features are unchanged. Still no telemetry,
+  no analytics, no ads and no accounts; WrenchBrowse is created and maintained by
+  **slightlycrazyforyou on Discord (Owner)**.
+
+### Changed
+
+- Version bumped to **1.14.1** (`app/package.json`, `app/package-lock.json`, Android `versionName`
+  1.14.1 / `versionCode` 11401, artifacts `WrenchBrowse-Setup-1.14.1.exe`,
+  `WrenchBrowse-1.14.1-linux-x64.AppImage`, `WrenchBrowse-1.14.1-linux-x64.tar.gz` and
+  `WrenchBrowse-Android-1.14.1.apk`).
+
 ## [1.14.0] - 2027-01-02
 
 A bigger, playable release: **Offline Arcade** arrives on Windows, Linux and Android, and the

@@ -7,11 +7,11 @@
 - Website: https://wrenchbrowser.github.io/wrenchbrowse/
 - Source code and issue tracker: https://github.com/WrenchBrowser/wrenchbrowse
 - Releases and downloads: https://github.com/WrenchBrowser/wrenchbrowse/releases
-- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.14.0.exe
-- Latest Linux tarball (x86-64, recommended): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.14.0-linux-x64.tar.gz
-- Optional Linux AppImage (x86-64, requires FUSE/libfuse2): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.14.0-linux-x64.AppImage
+- Latest installer (Windows x64): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Setup-1.14.1.exe
+- Latest Linux tarball (x86-64, recommended): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.14.1-linux-x64.tar.gz
+- Optional Linux AppImage (x86-64, requires FUSE/libfuse2): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-1.14.1-linux-x64.AppImage
 - Gentoo overlay (www-client/wrenchbrowse-bin): https://github.com/WrenchBrowser/wrenchbrowse/tree/main/packaging/gentoo
-- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.14.0.apk
+- Latest Android APK (Android 10+): https://github.com/WrenchBrowser/wrenchbrowse/releases/latest/download/WrenchBrowse-Android-1.14.1.apk
 - Changelog: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/CHANGELOG.md
 - Privacy policy: https://github.com/WrenchBrowser/wrenchbrowse/blob/main/PRIVACY.md
 
@@ -45,7 +45,7 @@ Desktop (Windows and Linux):
 
 Linux (x86-64):
 
-- Official tarball (WrenchBrowse-1.14.0-linux-x64.tar.gz, recommended: extract and run ./wrenchbrowse) and optional AppImage (WrenchBrowse-1.14.0-linux-x64.AppImage, requires FUSE/libfuse2) built on Ubuntu CI from the tagged source.
+- Official tarball (WrenchBrowse-1.14.1-linux-x64.tar.gz, recommended: extract and run ./wrenchbrowse) and optional AppImage (WrenchBrowse-1.14.1-linux-x64.AppImage, requires FUSE/libfuse2) built on Ubuntu CI from the tagged source.
 - Gentoo: a local Portage overlay in packaging/gentoo/ provides www-client/wrenchbrowse-bin (EAPI 8 binary ebuild). It installs the official tarball into /opt/wrenchbrowse, adds /usr/bin/wrenchbrowse, a desktop entry (wrenchbrowse.desktop), a 512x512 icon and a root-owned setuid chrome-sandbox helper.
 - Data folder on Linux: $XDG_CONFIG_HOME/WrenchBrowse, usually ~/.config/WrenchBrowse (same files as Windows). AppImage, tarball and Gentoo package share it.
 - Install on Gentoo: copy packaging/gentoo to /var/db/repos/wrenchbrowse, add a repos.conf entry and accept ~amd64 for www-client/wrenchbrowse-bin, then run emerge --ask www-client/wrenchbrowse-bin.
