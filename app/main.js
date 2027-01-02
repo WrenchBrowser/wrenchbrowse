@@ -40,6 +40,7 @@ const MAX_CLOSED_TABS = 20;
 const dataFile = (n) => path.join(app.getPath('userData'), n);
 const READER_PAGE = path.join(__dirname, 'reader.html');
 const WHY_PAGE = path.join(__dirname, 'why.html');
+const ARCADE_PAGE = path.join(__dirname, 'arcade.html');
 const WINDOW_ICON = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const TAB_GROUP_COLORS = ['#8b5cf6', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#ec4899', '#14b8a6', '#64748b'];
 const TAB_LAYOUTS = new Set(['horizontal', 'vertical']);
@@ -316,7 +317,7 @@ function applyAppearanceLive() {
       try {
         wc.executeJavaScript(`window.__wbApplyAppearance && window.__wbApplyAppearance(${payload}); window.__wbApplyNewTabPrefs && window.__wbApplyNewTabPrefs(${ntPayload})`).catch(() => {});
       } catch { /* tab closing */ }
-    } else if (/^file:\/\/.*\/why\.html(#|$)/i.test(u)) {
+    } else if (/^file:\/\/.*\/(?:why|arcade)\.html(#|$)/i.test(u)) {
       try {
         wc.executeJavaScript(`window.__wbApplyAppearance && window.__wbApplyAppearance(${payload})`).catch(() => {});
       } catch { /* tab closing */ }
@@ -620,12 +621,13 @@ function rememberClosed(rec) {
   if (!rec || rec.private || rec.internal === 'saved') return; // private tabs and saved readers are never remembered
   const wc = rec.view && rec.view.webContents;
   const url = tabUrl(rec) || (wc && wc.getURL()) || rec.url || '';
+  const internal = rec.internal === 'donate' || rec.internal === 'why' || rec.internal === 'arcade' ? rec.internal : null;
   const entry = {
     url,
     title: ((isReaderRec(rec) && rec.readerArticle && rec.readerArticle.title) || rec.title || ''),
-    internal: rec.internal === 'donate' ? 'donate' : null,
+    internal,
   };
-  if (entry.internal !== 'donate' && !isWeb(url)) return;
+  if (!entry.internal && !isWeb(url)) return;
   closedTabs.push(entry);
   if (closedTabs.length > MAX_CLOSED_TABS) closedTabs.splice(0, closedTabs.length - MAX_CLOSED_TABS);
 }
@@ -633,6 +635,8 @@ function reopenClosedTab() {
   const item = closedTabs.pop();
   if (!item) return;
   if (item.internal === 'donate') openDonateTab();
+  else if (item.internal === 'why') createTab(undefined, 'why');
+  else if (item.internal === 'arcade') createTab(undefined, 'arcade');
   else if (isWeb(item.url)) createTab(item.url);
 }
 
@@ -815,10 +819,12 @@ function createTab(url, internal, isPrivate) {
   const prev = tabs.get(activeId);
   if (prev) prev.last = Date.now();
   const id = nextId++;
-  const internalKind = internal === 'donate' ? 'donate' : (internal === 'why' ? 'why' : null);
+  const internalKind = internal === 'donate' ? 'donate'
+    : (internal === 'why' ? 'why' : (internal === 'arcade' ? 'arcade' : null));
   const priv = isPrivate === true && !internalKind;
+  const internalTitle = internalKind === 'why' ? 'Why WrenchBrowse?' : (internalKind === 'arcade' ? 'Offline Arcade' : '');
   const rec = {
-    id, view: null, url: '', title: internalKind === 'why' ? 'Why WrenchBrowse?' : '',
+    id, view: null, url: '', title: internalTitle,
     internal: internalKind, groupId: null, private: priv, last: Date.now(),
   };
   tabs.set(id, rec);
@@ -827,6 +833,7 @@ function createTab(url, internal, isPrivate) {
   layout();
   if (rec.internal === 'donate') view.webContents.loadFile(DONATE_PAGE);
   else if (rec.internal === 'why') view.webContents.loadFile(WHY_PAGE, { hash: whyHash() });
+  else if (rec.internal === 'arcade') view.webContents.loadFile(ARCADE_PAGE, { hash: whyHash() });
   else if (url) view.webContents.loadURL(normalize(url));
   else loadNewTab(view.webContents);
   pushState();
@@ -839,6 +846,8 @@ function createPrivateTab(url) { return createTab(url, undefined, true); }
 
 // Our built-in "Support WrenchBrowse" page. Opened on every launch and from the menu.
 function openDonateTab() { return createTab(undefined, 'donate'); }
+// Bundled Offline Arcade: local-only games, no network.
+function openArcadeTab() { return createTab(undefined, 'arcade'); }
 
 // ---- Offline Reader Mode (local reader.html in the same tab view) ----
 function readerTabFor(e) {
@@ -966,6 +975,7 @@ function wakeTab(rec) {
   const view = makeView(rec);
   if (rec.internal === 'donate') view.webContents.loadFile(DONATE_PAGE);
   else if (rec.internal === 'why') view.webContents.loadFile(WHY_PAGE, { hash: whyHash() });
+  else if (rec.internal === 'arcade') view.webContents.loadFile(ARCADE_PAGE, { hash: whyHash() });
   else if (rec.internal === 'saved' || (rec.readerMode && rec.readerArticle)) view.webContents.loadFile(READER_PAGE);
   else if (!rec.url || /newtab\.html/.test(rec.url)) loadNewTab(view.webContents);
   else view.webContents.loadURL(rec.url);
@@ -1823,6 +1833,11 @@ function registerIpc() {
   ipcMain.handle('app:open-why', (e) => {
     if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
     createTab(undefined, 'why');
+    return { ok: true };
+  });
+  ipcMain.handle('app:open-arcade', (e) => {
+    if (!fromToolbar(e)) return { ok: false, error: 'Denied.' };
+    openArcadeTab();
     return { ok: true };
   });
   ipcMain.handle('clip:copy-secret', (e, text) => {

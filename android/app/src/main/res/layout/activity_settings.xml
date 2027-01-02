@@ -495,6 +495,70 @@
                 </LinearLayout>
 
                 <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:tag="fg_text"
+                    android:text="New Tab background"
+                    android:textColor="?attr/wbText"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:lineSpacingExtra="2dp"
+                    android:tag="fg_muted"
+                    android:text="A gradient preset or a photo from this device. Images stay in private app storage and are never uploaded."
+                    android:textColor="?attr/wbMuted"
+                    android:textSize="11.5sp" />
+
+                <LinearLayout
+                    android:id="@+id/ntBgOptions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/ntBgPickBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_button_ghost"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:tag="bg_ghost|fg_text"
+                        android:text="Choose image"
+                        android:textColor="?attr/wbText"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/ntBgRemoveBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_button_ghost"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:tag="bg_ghost|fg_muted"
+                        android:text="Remove image"
+                        android:textColor="?attr/wbMuted"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <TextView
                     android:id="@+id/resetAppearanceBtn"
                     android:layout_width="match_parent"
                     android:layout_height="42dp"

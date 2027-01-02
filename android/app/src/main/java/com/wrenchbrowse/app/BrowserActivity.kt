@@ -93,6 +93,7 @@ open class BrowserActivity : ThemedActivity() {
         private const val MENU_SAVED = 17
         private const val MENU_PASSWORDS = 18
         private const val MENU_WHY = 19
+        private const val MENU_ARCADE = 20
         private const val MEMORY_TICK_MS = 15_000L
     }
 
@@ -328,11 +329,15 @@ open class BrowserActivity : ThemedActivity() {
         tab.url = BrowserUtils.NEW_TAB_URL
         tab.title = getString(R.string.new_tab)
         web.settings.textZoom = 100
+        val bgImage = if (!privateMode && palette.appearance.ntBackground == "image") {
+            NtBackground.loadDataUrl(this, prefs)
+        } else null
         val html = HomePage.build(
             prefs.engine(),
             if (privateMode) emptyList() else store.bookmarks(),
             privateMode,
             palette.appearance,
+            bgImage,
         )
         web.loadDataWithBaseURL(BrowserUtils.NEW_TAB_URL, html, "text/html", "utf-8", null)
     }
@@ -721,8 +726,24 @@ open class BrowserActivity : ThemedActivity() {
     // ---------------- navigation ----------------
 
     private fun navigateFromInput(input: String) {
+        if (input.trim().equals("wrenchbrowse://arcade", ignoreCase = true) || input.trim().equals("wrenchbrowse://arcade/", ignoreCase = true)) {
+            hideSuggestions()
+            addressFocused = false
+            addressBar.clearFocus()
+            hideKeyboard(addressBar)
+            openArcade()
+            return
+        }
         val url = BrowserUtils.normalizeInput(input, prefs.engine().url) ?: return
         navigateTo(url)
+    }
+
+    private fun openArcade() {
+        try {
+            startActivity(Intent(this, ArcadeActivity::class.java))
+        } catch (_: Exception) {
+            Toast.makeText(this, "Offline Arcade could not open", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun navigateTo(url: String, tab: Tab? = active) {
@@ -745,6 +766,10 @@ open class BrowserActivity : ThemedActivity() {
     private fun handleUrl(uri: Uri?): Boolean {
         if (uri == null) return true
         val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return true
+        if (scheme == "wrenchbrowse" && uri.host?.lowercase(Locale.ROOT) == "arcade") {
+            openArcade()
+            return true
+        }
         return when (scheme) {
             "http", "https" -> false
             // Internal / local schemes are never loadable from page content.
@@ -1216,6 +1241,7 @@ open class BrowserActivity : ThemedActivity() {
         add(MENU_SUPPORT, "♥ Support WrenchBrowse")
         add(MENU_ABOUT, "About & help")
         add(MENU_WHY, "Why WrenchBrowse?")
+        add(MENU_ARCADE, "Offline Arcade")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_NEW_TAB -> createTab(null, select = true)
@@ -1242,6 +1268,7 @@ open class BrowserActivity : ThemedActivity() {
                 MENU_ABOUT -> startActivity(Intent(this, AboutActivity::class.java))
                 MENU_PASSWORDS -> startActivity(Intent(this, VaultActivity::class.java))
                 MENU_WHY -> startActivity(Intent(this, WhyActivity::class.java))
+                MENU_ARCADE -> openArcade()
                 else -> return@setOnMenuItemClickListener false
             }
             true

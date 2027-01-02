@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Offline Arcade</title>
+<!--WB_THEME-->
+<style>
+  :root {
+    --bg: #13131a; --panel-bg: #1c1825; --surface: #231f2d; --surface-2: #332c44;
+    --line: #4a4160; --line-soft: #2c2638; --text: #eeeeee; --muted: #b9b3cc;
+    --accent: #8b5cf6; --accent-soft: #cbb6fb; --accent-ink: #ffffff;
+    --accent-bg: #403065; --accent-border: #5d4f96;
+    --good: #6ee7a8; --warn: #ffd166; --bad: #ff8fa3;
+    --shadow: rgba(0, 0, 0, .45); --scrim: rgba(10, 8, 16, .62);
+    --m1: #6a9bff; --m2: #4fc98a; --m3: #ff7a8a; --m4: #b58cff;
+    --m5: #f0b84a; --m6: #43c6d1; --m7: #e08cff; --m8: #a8a2bd;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app { max-width: 920px; margin: 0 auto; padding: 22px 16px 34px; }
+  header.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: clamp(24px, 5vw, 32px); letter-spacing: .2px; }
+  .sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; max-width: 620px; }
+  .foot { margin-top: 28px; text-align: center; color: var(--muted); font-size: 11.5px; }
+  .foot strong { color: var(--text); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 38px; padding: 8px 13px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600;
+    cursor: pointer; user-select: none; touch-action: manipulation;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .42; cursor: default; transform: none; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.on { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent-soft); }
+  .btn.small { min-height: 32px; padding: 5px 10px; font-size: 12px; }
+
+  /* hub */
+  .hub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 10px; }
+  .card {
+    display: flex; flex-direction: column; gap: 10px; padding: 18px;
+    background: linear-gradient(160deg, var(--surface), var(--panel-bg));
+    border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 28px var(--shadow);
+  }
+  .card-icon {
+    width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px;
+    background: var(--accent-bg); border: 1px solid var(--accent-border); color: var(--accent-soft);
+    font-size: 22px; font-weight: 800;
+  }
+  .card h3 { margin: 0; font-size: 19px; }
+  .card p { margin: 0; color: var(--muted); font-size: 13px; flex: 1; }
+  .card-stat { color: var(--accent-soft); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .card .btn { width: 100%; }
+  .hub-note { margin-top: 18px; color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .hub-note button { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: 12px; padding: 4px; }
+
+  /* shared game chrome */
+  .game { max-width: 700px; margin: 0 auto; }
+  .game-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .game-head h2 { margin: 0; font-size: 22px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chip b { color: var(--text); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 10px 0; }
+  .status { min-height: 22px; text-align: center; color: var(--muted); font-size: 13px; margin: 8px 0 2px; }
+  .status.good { color: var(--good); }
+  .status.bad { color: var(--bad); }
+  .hint { text-align: center; color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg .btn { border: 0; min-height: 30px; padding: 4px 10px; font-size: 12px; background: transparent; }
+  .seg .btn.on { background: var(--accent-bg); color: var(--accent-soft); }
+
+  /* 2048 */
+  .board-wrap { position: relative; width: min(100%, 440px); margin: 0 auto; }
+  .g2048-board {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 10px;
+    aspect-ratio: 1; background: var(--surface-2); border: 1px solid var(--line); border-radius: 16px;
+    touch-action: none; user-select: none; -webkit-user-select: none; outline: none;
+  }
+  .tile2048 {
+    display: grid; place-items: center; border-radius: 10px; font-weight: 800;
+    font-size: clamp(18px, 5.4vw, 34px); line-height: 1; font-variant-numeric: tabular-nums;
+    background: var(--surface); color: transparent; border: 1px solid var(--line-soft);
+    transition: background .1s ease, color .1s ease;
+  }
+  .tile2048.empty { background: var(--surface); opacity: .55; border-style: dashed; }
+  .tile2048.pop { animation: pop .16s ease; }
+  @keyframes pop { 0% { transform: scale(.82); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
+  .v2 { background: #eee4da; color: #776e65; } .v4 { background: #ede0c8; color: #776e65; }
+  .v8 { background: #f2b179; color: #fff8f0; } .v16 { background: #f59563; color: #fff8f0; }
+  .v32 { background: #f67c5f; color: #fff8f0; } .v64 { background: #f65e3b; color: #fff8f0; }
+  .v128 { background: #edcf72; color: #4a3b16; } .v256 { background: #edcc61; color: #4a3b16; }
+  .v512 { background: #edc850; color: #4a3b16; } .v1024 { background: #edc53f; color: #4a3b16; }
+  .v2048 { background: #edc22e; color: #3b2e0c; } .vsuper { background: #3c3a32; color: #fff; }
+  .overlay {
+    position: absolute; inset: 0; display: grid; place-items: center; padding: 18px;
+    background: var(--scrim); border-radius: 16px; text-align: center;
+  }
+  .overlay-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; box-shadow: 0 18px 40px var(--shadow); max-width: 300px; }
+  .overlay-box h3 { margin: 0 0 4px; font-size: 20px; }
+  .overlay-box p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .overlay-box .row { margin: 0; }
+
+  /* Minesweeper */
+  .mine-grid {
+    display: grid; grid-template-columns: repeat(var(--cols, 9), minmax(0, 1fr)); gap: 3px;
+    width: min(100%, 460px); margin: 0 auto; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  .mine-cell {
+    aspect-ratio: 1; display: grid; place-items: center; padding: 0; border-radius: 6px;
+    border: 1px solid var(--line); border-top-color: var(--surface-2); border-left-color: var(--surface-2);
+    background: var(--surface-2); color: var(--text); font-weight: 800; line-height: 1;
+    font-size: clamp(10px, calc(min(88vw, 460px) / var(--cols, 9) * 0.5), 18px); cursor: pointer;
+  }
+  .mine-cell:active { filter: brightness(1.18); }
+  .mine-cell.revealed { background: var(--surface); border: 1px solid var(--line-soft); cursor: default; }
+  .mine-cell.flag { color: var(--warn); }
+  .mine-cell.mine { color: var(--bad); }
+  .mine-cell.exploded { background: var(--bad); color: #241018; }
+  .mine-cell.n1 { color: var(--m1); } .mine-cell.n2 { color: var(--m2); }
+  .mine-cell.n3 { color: var(--m3); } .mine-cell.n4 { color: var(--m4); }
+  .mine-cell.n5 { color: var(--m5); } .mine-cell.n6 { color: var(--m6); }
+  .mine-cell.n7 { color: var(--m7); } .mine-cell.n8 { color: var(--m8); }
+
+  /* Sudoku */
+  .sudoku-grid {
+    display: grid; grid-template-columns: repeat(9, 1fr); width: min(100%, 460px); margin: 0 auto;
+    aspect-ratio: 1; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface);
+  }
+  .s-cell {
+    position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0;
+    border: 0; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft);
+    background: var(--surface); color: var(--text); font: inherit; font-weight: 600;
+    font-size: clamp(15px, 4.7vw, 27px); line-height: 1; cursor: pointer; touch-action: manipulation;
+  }
+  .s-cell.br { border-right: 2px solid var(--line); }
+  .s-cell.bb { border-bottom: 2px solid var(--line); }
+  .s-cell.lastcol { border-right: 0; }
+  .s-cell.lastrow { border-bottom: 0; }
+  .s-cell.given { color: var(--muted); font-weight: 800; background: var(--panel-bg); cursor: default; }
+  .s-cell.same { color: var(--accent-soft); }
+  .s-cell.peer { background: var(--panel-bg); }
+  .s-cell.sel { background: var(--accent-bg); box-shadow: inset 0 0 0 2px var(--accent); z-index: 1; }
+  .s-cell.bad { color: var(--bad); }
+  .s-cell .notes { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: 100%; height: 100%; padding: 2px; font-size: 30%; font-weight: 600; color: var(--muted); pointer-events: none; }
+  .s-cell .notes span { display: grid; place-items: center; }
+  .numpad { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; width: min(100%, 460px); margin: 12px auto 0; }
+  .num { aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: clamp(16px, 4.2vw, 22px); font-weight: 700; cursor: pointer; touch-action: manipulation; }
+  .num:hover { background: var(--surface-2); }
+  .num:active { background: var(--accent-bg); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+  @media (max-width: 420px) {
+    #app { padding: 16px 12px 28px; }
+    .card { padding: 15px; }
+    .tile2048 { border-radius: 8px; }
+    .g2048-board { gap: 7px; padding: 7px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div>
+      <h1>Offline Arcade</h1>
+      <p class="sub">Three complete games bundled with WrenchBrowse. They run entirely on this device — no network, no ads, no accounts.</p>
+    </div>
+    <button id="hubBtn" class="btn" type="button" hidden>← All games</button>
+  </header>
+
+  <main id="hub" class="hub">
+    <div class="hub-grid">
+      <div class="card" data-card="2048">
+        <div class="card-icon" aria-hidden="true">2048</div>
+        <h3>2048</h3>
+        <p>Slide and merge equal tiles until you reach 2048. One-step undo is built in, so a wrong swipe is never fatal.</p>
+        <div class="card-stat" id="hub2048">Best score: 0</div>
+        <button class="btn primary" type="button" data-play="2048">Play 2048</button>
+      </div>
+      <div class="card" data-card="mines">
+        <div class="card-icon" aria-hidden="true">✸</div>
+        <h3>Minesweeper</h3>
+        <p>Clear every safe square without detonating a mine. First click is always safe, with flood fill, flags and three difficulties.</p>
+        <div class="card-stat" id="hubMines">Best time: —</div>
+        <button class="btn primary" type="button" data-play="mines">Play Minesweeper</button>
+      </div>
+      <div class="card" data-card="sudoku">
+        <div class="card-icon" aria-hidden="true">9</div>
+        <h3>Sudoku</h3>
+        <p>Fresh puzzles with a unique solution, pencil notes, conflict highlighting, undo and hints. Easy, medium and hard.</p>
+        <div class="card-stat" id="hubSudoku">Best time: —</div>
+        <button class="btn primary" type="button" data-play="sudoku">Play Sudoku</button>
+      </div>
+    </div>
+    <div class="hub-note">
+      <span>High scores and best times are stored only on this device.</span>
+      <button id="clearRecords" type="button">Reset local records</button>
+    </div>
+  </main>
+
+  <!-- 2048 -->
+  <section id="game-2048" class="game" hidden aria-label="2048">
+    <div class="game-head">
+      <h2>2048</h2>
+      <div class="chips"><span class="chip">Score <b id="s2048Score">0</b></span><span class="chip">Best <b id="s2048Best">0</b></span></div>
+    </div>
+    <div class="row">
+      <button id="s2048New" class="btn primary" type="button">New game</button>
+      <button id="s2048Undo" class="btn" type="button">Undo</button>
+    </div>
+    <div class="board-wrap">
+      <div id="s2048Board" class="g2048-board" tabindex="0" role="application" aria-label="2048 board. Swipe or use arrow keys."></div>
+      <div id="s2048Over" class="overlay" hidden>
+        <div class="overlay-box">
+          <h3 id="s2048OverTitle">Game over</h3>
+          <p id="s2048OverText"></p>
+          <div class="row">
+            <button id="s2048OverUndo" class="btn" type="button">Undo</button>
+            <button id="s2048OverKeep" class="btn" type="button" hidden>Keep going</button>
+            <button id="s2048OverNew" class="btn primary" type="button">Try again</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="hint">Swipe the board, or use arrow keys / WASD on a keyboard. Equal tiles merge once per move.</p>
+  </section>
+
+  <!-- Minesweeper -->
+  <section id="game-mines" class="game" hidden aria-label="Minesweeper">
+    <div class="game-head">
+      <h2>Minesweeper</h2>
+      <div class="chips"><span class="chip">Mines <b id="sMinesLeft">10</b></span><span class="chip">Time <b id="sMinesTime">0s</b></span><span class="chip">Best <b id="sMinesBest">—</b></span></div>
+    </div>
+    <div class="row">
+      <div class="seg" id="sMinesDiff" role="group" aria-label="Difficulty">
+        <button class="btn on" type="button" data-diff="easy">Easy</button>
+        <button class="btn" type="button" data-diff="medium">Medium</button>
+        <button class="btn" type="button" data-diff="hard">Hard</button>
+      </div>
+      <button id="sMinesFlag" class="btn" type="button" aria-pressed="false">🚩 Flag mode: Off</button>
+      <button id="sMinesNew" class="btn primary" type="button">New game</button>
+    </div>
+    <div class="board-wrap">
+      <div id="sMinesBoard" class="mine-grid" role="grid" aria-label="Minesweeper board"></div>
+      <div id="sMinesOver" class="overlay" hidden>
+        <div class="overlay-box">
+          <h3 id="sMinesOverTitle">Boom!</h3>
+          <p id="sMinesOverText"></p>
+          <div class="row"><button id="sMinesOverNew" class="btn primary" type="button">Try again</button></div>
+        </div>
+      </div>
+    </div>
+    <p class="hint">Tap to reveal. Long-press or turn on Flag mode to place flags; right-click also flags.</p>
+  </section>
+
+  <!-- Sudoku -->
+  <section id="game-sudoku" class="game" hidden aria-label="Sudoku">
+    <div class="game-head">
+      <h2>Sudoku</h2>
+      <div class="chips"><span class="chip">Mistakes <b id="sSudoMistakes">0</b></span><span class="chip">Time <b id="sSudoTime">0:00</b></span><span class="chip">Best <b id="sSudoBest">—</b></span></div>
+    </div>
+    <div class="row">
+      <div class="seg" id="sSudoDiff" role="group" aria-label="Difficulty">
+        <button class="btn" type="button" data-diff="easy">Easy</button>
+        <button class="btn on" type="button" data-diff="medium">Medium</button>
+        <button class="btn" type="button" data-diff="hard">Hard</button>
+      </div>
+      <button id="sSudoNew" class="btn primary" type="button">New puzzle</button>
+      <button id="sSudoUndo" class="btn" type="button">Undo</button>
+      <button id="sSudoErase" class="btn" type="button">Erase</button>
+      <button id="sSudoNotes" class="btn" type="button" aria-pressed="false">Notes: Off</button>
+      <button id="sSudoHint" class="btn" type="button">Hint</button>
+    </div>
+    <div class="board-wrap">
+      <div id="sSudoBoard" class="sudoku-grid" role="grid" aria-label="Sudoku grid"></div>
+      <div id="sSudoOver" class="overlay" hidden>
+        <div class="overlay-box">
+          <h3 id="sSudoOverTitle">Solved!</h3>
+          <p id="sSudoOverText"></p>
+          <div class="row">
+            <button id="sSudoOverNew" class="btn" type="button">Another puzzle</button>
+            <button id="sSudoOverClose" class="btn primary" type="button">View board</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="sSudoPad" class="numpad" role="group" aria-label="Number pad"></div>
+    <p class="hint">Select a cell, then tap or type 1–9. Notes marks candidates; conflicts turn red. Arrow keys move on a keyboard.</p>
+  </section>
+
+  <footer class="foot">Offline Arcade is part of WrenchBrowse, created and maintained by <strong>slightlycrazyforyou on Discord (Owner)</strong>. Works with no connection.</footer>
+</div>
+<script src="appearance.js"></script>
+<script src="arcade-core.js"></script>
+<script src="arcade.js"></script>
+</body>
+</html>

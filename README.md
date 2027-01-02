@@ -17,7 +17,8 @@ started as a college project with one simple idea: a browser should just show yo
 out of your way. It ships with ad and tracker blocking on by default, private tabs on desktop and
 Android, Offline Reader Mode with locally saved articles on every platform, a local encrypted
 password vault with a recovery key on desktop and Android (plus OS-keychain quick unlock on
-desktop), Memory Saver, vertical tabs on desktop, tab groups, New Tab customization, Reader
+desktop), Memory Saver, vertical tabs on desktop, tab groups, New Tab customization (including
+custom backgrounds on Android), an Offline Arcade with three no-internet games, Reader
 typography, cookie and site-data controls, a first-run switcher on desktop that imports from Brave
 and other browsers, address-bar suggestions that never leave your device, find-in-page, per-site
 zoom and a keyboard-first tab switcher on desktop.
@@ -35,7 +36,7 @@ Grab the latest installer or APK from the [Releases page](https://github.com/Wre
 
 **Windows**
 
-- **File:** `WrenchBrowse-Setup-1.13.0.exe`
+- **File:** `WrenchBrowse-Setup-1.14.0.exe`
 - **System:** Windows 10 / 11, 64-bit
 - **Install:** per-user, no administrator rights required, Desktop and Start Menu shortcuts
 - **Upgrades:** install over an older version — your bookmarks, history, saved articles, settings and vault are kept
@@ -48,8 +49,8 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Linux (x86-64, including Gentoo)**
 
-- **Files:** `WrenchBrowse-1.13.0-linux-x64.tar.gz` (recommended — unpack and run
-  `./wrenchbrowse`) and an optional `WrenchBrowse-1.13.0-linux-x64.AppImage` (single file, requires
+- **Files:** `WrenchBrowse-1.14.0-linux-x64.tar.gz` (recommended — unpack and run
+  `./wrenchbrowse`) and an optional `WrenchBrowse-1.14.0-linux-x64.AppImage` (single file, requires
   FUSE/`libfuse2`)
 - **System:** Linux on x86-64 with glibc and a modern desktop (X11 or Wayland)
 - **Data:** stored in `$XDG_CONFIG_HOME/WrenchBrowse` (usually `~/.config/WrenchBrowse`), the same
@@ -76,15 +77,15 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 - **Run the tarball (recommended):**
 
   ```sh
-  tar -xzf WrenchBrowse-1.13.0-linux-x64.tar.gz
-  cd WrenchBrowse-1.13.0-linux-x64
+  tar -xzf WrenchBrowse-1.14.0-linux-x64.tar.gz
+  cd WrenchBrowse-1.14.0-linux-x64
   ./wrenchbrowse
   ```
 - **Run the optional AppImage:**
 
   ```sh
-  chmod +x WrenchBrowse-1.13.0-linux-x64.AppImage
-  ./WrenchBrowse-1.13.0-linux-x64.AppImage
+  chmod +x WrenchBrowse-1.14.0-linux-x64.AppImage
+  ./WrenchBrowse-1.14.0-linux-x64.AppImage
   ```
 
   The AppImage needs FUSE (`libfuse2`). Without it, launching from a file manager can silently do
@@ -98,7 +99,7 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
 
 **Android**
 
-- **File:** `WrenchBrowse-Android-1.13.0.apk` (signed release build, about 3 MB)
+- **File:** `WrenchBrowse-Android-1.14.0.apk` (signed release build, about 3 MB)
 - **System:** Android 10 or newer (minSdk 29); ARM64 or x86-64 devices
 - **Install:** copy the APK to your phone or download it there, open it, and allow installs from
   that browser or file manager when Android asks (Settings → Apps → Special access → Install unknown
@@ -172,6 +173,14 @@ the [website](https://wrenchbrowser.github.io/wrenchbrowse/#download) against th
   Import & Switch, re-scans whenever you open it, merges without duplicates and never reads
   encrypted browser passwords (it points to each browser's own CSV export instead, which the
   Passwords section can import). Firefox gets manual export instructions.
+- **Offline Arcade.** Three complete games bundled with the browser and playable with no internet:
+  **2048** (swipe or arrow keys, one-step undo, keep going after 2048), **Minesweeper**
+  (Beginner/Intermediate/Expert, first click always safe, flood fill, long-press or right-click
+  flags, flag mode, timer and best times) and **Sudoku** (easy/medium/hard with a unique solution,
+  pencil notes, conflict highlighting, undo, hints, mistake/time tracking and best times). Open it
+  from the side panel's **Offline Arcade** button. High scores stay on your device; the page uses a
+  strict no-network Content-Security-Policy (`default-src 'none'`) and follows your theme and
+  accent.
 - **Why WrenchBrowse.** A bundled, local-only comparison page opened from Settings or the side
   panel shows how WrenchBrowse differs from mainstream browsers on telemetry, accounts, ads,
   tracker blocking, offline reading, password vault, page size and cost. It follows your theme
@@ -240,9 +249,11 @@ Android views — no AndroidX, no Compose, no trackers, no accounts and no ads.
   cookies, site data, cache and HTTP auth when the last private tab closes. Downloads you start are
   still saved to your Downloads folder; bookmarks you explicitly save are kept.
 - **Appearance.** Settings → Appearance offers the same five themes (Wrench Dark, Midnight Blue,
-  Forest, Ember and Daylight), nine accent presets plus a custom `#RRGGBB` color, and toggles for
+  Forest, Ember and Daylight), nine accent presets plus a custom `#RRGGBB` color, toggles for
   the new tab clock, quick links, reduced motion, hiding the search box and a minimal new-tab
-  layout. Theme, accent and toggles are stored only in the app's private SharedPreferences. The
+  layout, and New Tab background presets or a custom local image (kept in private app storage).
+  Theme, accent, toggles and the background choice are stored only in the app's private
+  SharedPreferences. The
   browser restyles immediately without losing open tabs, and dialogs, menus, the new tab page,
   Reader view, Why WrenchBrowse and the Support, History, Bookmarks, Vault and About screens follow
   the chosen palette.
@@ -274,9 +285,18 @@ Android views — no AndroidX, no Compose, no trackers, no accounts and no ads.
   expand (▾ / ▸), long-press a header to delete a group without closing its tabs, and each regular tab
   has a button to pick or create a group. Groups are stored in SharedPreferences JSON; private mode has
   no groups.
-- **New Tab customization.** Pick the clock, quick-links and reduced-motion toggles plus **Hide the
-  search box** and **Minimal layout** (no clock, search or privacy pill). Everything stays in private
-  SharedPreferences.
+- **New Tab customization & backgrounds.** Pick the clock, quick-links and reduced-motion toggles
+  plus **Hide the search box** and **Minimal layout** (no clock, search or privacy pill). Settings
+  → Appearance → **New Tab background** adds the desktop presets (match theme, Aurora, Sunset,
+  Ocean, Forest) and **Choose image** for a local photo: images are rotated upright, resized,
+  re-encoded as JPEG in private app storage and embedded in the local New Tab as a `data:` URL with
+  a readable scrim. Images stay hidden in private tabs and **Remove image** deletes the copy.
+  Everything stays in private SharedPreferences and app-private files; nothing is uploaded.
+- **Offline Arcade.** The menu's **Offline Arcade** entry, the New Tab link or
+  `wrenchbrowse://arcade` opens the same three bundled games as desktop (2048, Minesweeper,
+  Sudoku) with touch and keyboard controls, local high scores and zero network requests. Scripts
+  are inlined from bundled assets, network loads are blocked, every request is refused, and the
+  page carries a strict `default-src 'none'` Content-Security-Policy.
 - **Cookie & site data controls.** Settings → Privacy adds **Block third-party cookies** and **Clear
   cookies, site data and form data when WrenchBrowse closes** (applies to regular tabs; the vault and
   private mode are unaffected). Individual-site clearing remains in the menu's Clear browsing data.
@@ -322,12 +342,14 @@ History, bookmarks, saved articles, quick links, settings, tab groups, per-site 
 password vault and the wizard's imported data are stored only on your computer: in
 `%APPDATA%\WrenchBrowse` on Windows and `$XDG_CONFIG_HOME/WrenchBrowse` (usually
 `~/.config/WrenchBrowse`) on Linux. Custom New Tab background images are copied into that data
-folder, and the Why WrenchBrowse, Switch to WrenchBrowse and Support pages load no remote assets.
-Browser migration reads the chosen browser's local profile files on this PC only and never uploads
-anything; encrypted browser passwords are never read. On Android, history, bookmarks, saved
-articles and the encrypted password vault stay in the app's private storage, and settings, reader
-typography, tab groups and privacy toggles in its private SharedPreferences — there is no cloud
-sync and no account. Reader pages and saved articles work from plain text stored locally — they
+folder, and the Why WrenchBrowse, Offline Arcade, Switch to WrenchBrowse and Support pages load
+no remote assets. Browser migration reads the chosen browser's local profile files on this PC only
+and never uploads anything; encrypted browser passwords are never read. On Android, history,
+bookmarks, saved articles and the encrypted password vault stay in the app's private storage, and
+settings, reader typography, tab groups and privacy toggles in its private SharedPreferences -
+there is no cloud sync and no account. Android New Tab custom images are decoded, resized and
+re-encoded as a local JPEG in private app storage, embedded as a `data:` URL and never uploaded;
+Offline Arcade high scores stay in the Arcade WebView's local storage. Reader pages and saved articles work from plain text stored locally - they
 make no network requests, and saved articles are never uploaded. Desktop private tabs use a
 separate in-memory session and Android private tabs use a separate WebView profile that is wiped
 when the last private tab closes. Find in page and the tab switcher are local UI features and make
@@ -394,9 +416,9 @@ your real WrenchBrowse data (`%APPDATA%\WrenchBrowse` on Windows,
 
 ```sh
 cd app
-npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.13.0.exe
-npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.13.0-linux-x64.AppImage
-                    #          and ../release/WrenchBrowse-1.13.0-linux-x64.tar.gz
+npm run dist        # Windows: -> ../release/WrenchBrowse-Setup-1.14.0.exe
+npm run dist:linux  # Linux:   -> ../release/WrenchBrowse-1.14.0-linux-x64.AppImage
+                    #          and ../release/WrenchBrowse-1.14.0-linux-x64.tar.gz
 ```
 
 The Windows build is unsigned unless you configure a code-signing certificate for `electron-builder`.
@@ -468,6 +490,7 @@ WrenchBrowse/
 │  ├─ renderer.js / index.html  browser chrome: tabs, toolbar, find bar, tab switcher, side panel
 │  ├─ newtab.html            new tab page: clock, search, editable quick links, backgrounds and density
 │  ├─ why.html / why.js      local-only Why WrenchBrowse comparison page (no network, theme-aware)
+  arcade.html / arcade.js / arcade-core.js  Offline Arcade: 2048, Minesweeper, Sudoku (shared with Android)
 │  ├─ donate.html/.js/-preload.js  local Support WrenchBrowse page
 │  ├─ cookies.js             pure cookie/site-data matching helpers (unit tested)
 │  ├─ importer.js            local browser profile discovery and bookmark/history/preferences import helpers
@@ -485,8 +508,8 @@ WrenchBrowse/
 │  └─ tests/                 node:test unit tests + Electron smoke test
 ├─ android/                  native Kotlin Android app (Gradle project)
 │  ├─ app/src/main/java/com/wrenchbrowse/app/  BrowserActivity, MainActivity, PrivateActivity, Reader, SavedArticlesActivity, SupportActivity, Appearance/AppearanceUi, history/bookmarks/settings
-│  ├─ app/src/main/assets/   bundled blocklist + license, readability.js + license, reader-extract.js, donations.json copied at build time
-│  ├─ app/src/test/          JUnit tests for blocklist, URL/search helpers, encoding guard, appearance and reader rendering
+│  ├─ app/src/main/assets/   bundled blocklist + license, readability.js + license, reader-extract.js; donations.json and the Arcade files are copied at build time
+│  ├─ app/src/test/          JUnit tests for blocklist, URL/search helpers, encoding guard, appearance, backgrounds, Arcade page and reader rendering
 │  └─ build.gradle.kts · settings.gradle.kts · gradle/  Android build configuration
 ├─ packaging/gentoo/         Portage overlay with www-client/wrenchbrowse-bin (Gentoo ebuild + desktop files)
 ├─ site/                     static landing page, ready for GitHub Pages (zero trackers)

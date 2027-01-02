@@ -61,6 +61,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("ntMinimal", false)
         set(value) { sp.edit().putBoolean("ntMinimal", value).apply() }
 
+    /** File name (inside app-private filesDir) for the custom New Tab background, or "". */
+    var ntBgFile: String
+        get() = sp.getString("ntBgFile", "") ?: ""
+        set(value) { sp.edit().putString("ntBgFile", value).apply() }
+
     fun appearance(): Appearance = Appearance.normalize(
         sp.getString("appearanceTheme", null),
         sp.getString("appearanceAccent", null),
@@ -69,10 +74,13 @@ class Prefs(context: Context) {
         if (sp.contains("reduceMotion")) sp.getBoolean("reduceMotion", false) else null,
         if (sp.contains("ntSearch")) sp.getBoolean("ntSearch", true) else null,
         if (sp.contains("ntMinimal")) sp.getBoolean("ntMinimal", false) else null,
+        if (sp.contains("ntBackground")) sp.getString("ntBackground", null) else null,
     )
 
     fun setAppearance(a: Appearance) {
-        val n = Appearance.normalize(a.theme, a.accent, a.ntClock, a.ntLinks, a.reduceMotion, a.ntSearch, a.ntMinimal)
+        val n = Appearance.normalize(
+            a.theme, a.accent, a.ntClock, a.ntLinks, a.reduceMotion, a.ntSearch, a.ntMinimal, a.ntBackground,
+        )
         sp.edit()
             .putString("appearanceTheme", n.theme)
             .putString("appearanceAccent", n.accent)
@@ -81,6 +89,7 @@ class Prefs(context: Context) {
             .putBoolean("reduceMotion", n.reduceMotion)
             .putBoolean("ntSearch", n.ntSearch)
             .putBoolean("ntMinimal", n.ntMinimal)
+            .putString("ntBackground", n.ntBackground)
             .apply()
     }
 
@@ -93,6 +102,8 @@ class Prefs(context: Context) {
             .remove("reduceMotion")
             .remove("ntSearch")
             .remove("ntMinimal")
+            .remove("ntBackground")
+            .remove("ntBgFile")
             .apply()
     }
 

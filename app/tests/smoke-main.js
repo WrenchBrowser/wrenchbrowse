@@ -494,6 +494,37 @@ app.whenReady().then(async () => {
       }
       F.whyOk = !!(F.whyWc && F.whyInfo && F.whyInfo.title === 'Why WrenchBrowse?' && F.whyInfo.rows >= 8 && F.whyInfo.credit && F.whyInfo.network === 0 && F.whyTab);
 
+      // ---- Offline Arcade (bundled local games, no network) ----
+      await js("document.getElementById('arcadeBtn').click(); true");
+      let arcWc = null;
+      for (let i = 0; i < 40 && !arcWc; i++) {
+        arcWc = webContents.getAllWebContents().find((wc) => /arcade\.html/i.test(wc.getURL()));
+        if (!arcWc) await sleep(150);
+      }
+      F.arcadeWc = !!arcWc;
+      if (arcWc) {
+        F.arcadeInfo = await arcWc.executeJavaScript(`(() => {
+          const cards = document.querySelectorAll('#hub .card').length;
+          const play = document.querySelector('[data-play="2048"]');
+          if (play) play.click();
+          const tiles = document.querySelectorAll('#s2048Board .tile2048').length;
+          const filled = document.querySelectorAll('#s2048Board .tile2048:not(.empty)').length;
+          const network = performance.getEntriesByType('resource').filter((r) => /^https?:/.test(r.name)).length;
+          return { title: document.title, cards, tiles, filled, network,
+            playing: !document.getElementById('game-2048').hidden,
+            core: !!(window.ArcadeCore && window.ArcadeCore.canMove2048),
+            credit: document.body.textContent.includes('slightlycrazyforyou on Discord (Owner)') };
+        })()`);
+        const aState = await js("window.api.getState()");
+        const aTab = aState.tabs.find((t) => t.id === aState.active);
+        F.arcadeTab = !!(aTab && /arcade\.html/i.test(aTab.url) && aTab.title === 'Offline Arcade');
+        await js(`window.api.closeTab(${Number(aState.active)}); true`);
+        await waitFor(toolbar2, "window.api.getState().then(s => s.tabs.every(t => !/arcade\\.html/.test(t.url)))");
+      }
+      F.arcadeOk = !!(F.arcadeWc && F.arcadeInfo && F.arcadeInfo.title === 'Offline Arcade'
+        && F.arcadeInfo.cards === 3 && F.arcadeInfo.playing && F.arcadeInfo.tiles === 16
+        && F.arcadeInfo.filled >= 2 && F.arcadeInfo.network === 0 && F.arcadeInfo.core && F.arcadeInfo.credit && F.arcadeTab);
+
       await js("document.getElementById('menu').click(); document.querySelector('#side button[data-sec=\"migrate\"]').click(); document.getElementById('migScan').click(); true");
       F.scanDone = await waitFor(toolbar2, "(() => { const m = document.getElementById('migMsg').textContent; return m.length > 0 && !m.startsWith('Scanning'); })()", 15000);
       F.scanMsg = await js("document.getElementById('migMsg').textContent");
@@ -529,7 +560,7 @@ app.whenReady().then(async () => {
         && F.layoutResetSaved.ok && F.layoutReset && F.layoutBad.ok === false && F.compactBad.ok === false && F.defaultsRestored
         && F.groupCreated && F.groupUi && F.groupNoOverlap && F.groupNoOverlap.ok && F.groupNewTab && F.groupAssign && F.groupAssign.ok && F.groupAssigned && F.groupCollapsed && F.groupExpanded
         && F.groupRenamed && F.groupsDisk && F.groupDeleted && F.groupDiskGone
-        && F.vaultOk && F.privacyOk && F.whyOk && F.scanOk && F.csvGuideOk);
+        && F.vaultOk && F.privacyOk && F.whyOk && F.arcadeOk && F.scanOk && F.csvGuideOk);
       if (toolbar2) await shot(toolbar2, 'toolbar-1.12-features');
     }
 

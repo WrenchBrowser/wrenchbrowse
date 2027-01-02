@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld('api', {
   migrateImport: (id, opts) => ipcRenderer.invoke('migrate:import', id, opts),
   finishOnboarding: () => ipcRenderer.invoke('onboard:finish'),
   openWhy: () => ipcRenderer.invoke('app:open-why'),
+  openArcade: () => ipcRenderer.invoke('app:open-arcade'),
   copySecret: (text) => ipcRenderer.invoke('clip:copy-secret', text),
   suggest: (q, allowInline, rect) => ipcRenderer.invoke('suggest:query', q, allowInline, rect),
   suggestSelect: (i) => ipcRenderer.invoke('suggest:select', i),

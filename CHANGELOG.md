@@ -5,6 +5,49 @@ All notable changes to WrenchBrowse are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.14.0] - 2027-01-02
+
+A bigger, playable release: **Offline Arcade** arrives on Windows, Linux and Android, and the
+Android New Tab catches up with desktop with gradient presets and a custom local background image.
+Everything stays offline, local-only and free of accounts, telemetry and ads.
+
+### Added
+
+- **Offline Arcade on desktop and Android.** Three complete games bundled inside the browser, all
+  playable with no connection: **2048** (swipe or arrow keys, one-step undo, keep going after 2048),
+  **Minesweeper** (Beginner/Intermediate/Expert, first click and its neighbours are always safe,
+  flood fill, long-press or right-click flags, flag mode, timer and best times) and **Sudoku**
+  (easy, medium and hard puzzles with a guaranteed unique solution, pencil notes, conflict
+  highlighting, undo, hints, mistake/time tracking and best times). High scores and best times are
+  stored only on the device. The games share one pure JavaScript rule engine between desktop and
+  Android, follow the active theme and accent, and never make a network request: the page uses a
+  strict `default-src 'none'` Content-Security-Policy with inline/self scripts only, and Android
+  inlines the scripts from bundled assets while blocking network loads and every request. Open
+  Arcade from the desktop side panel (**Offline Arcade**) or the Android menu (**Offline Arcade**),
+  the New Tab link on Android, or type `wrenchbrowse://arcade` in the Android address bar.
+- **New Tab backgrounds on Android.** Settings → Appearance adds **New Tab background** with the
+  same presets as desktop — match theme, Aurora, Sunset, Ocean and Forest — plus **Choose image**
+  for a photo from the device. Picked images are decoded, rotated upright from EXIF, scaled down to
+  a sensible size and re-encoded as JPEG inside the app's private files directory; the New Tab
+  embeds that local copy as a `data:` URL with a readable scrim, so the page still needs no file or
+  network access. Images stay hidden in private tabs, **Remove image** deletes the copy, and
+  **Reset appearance** clears it too. Nothing is uploaded or synced.
+- **Unit tests** for the shared Arcade rules (2048 merges and game-over detection, Minesweeper
+  first-click safety and win/loss, Sudoku uniqueness and conflict checks), Arcade page wiring,
+  Android background validation/embedding, Android image sizing/rotation/data-URL helpers and the
+  Android Arcade document builder. The Electron smoke test opens Arcade, starts a 2048 game and
+  checks for zero network requests.
+
+### Changed
+
+- Version bumped to **1.14.0** (`app/package.json`, `app/package-lock.json`, Android `versionName`
+  1.14.0 / `versionCode` 11400, artifacts `WrenchBrowse-Setup-1.14.0.exe`,
+  `WrenchBrowse-1.14.0-linux-x64.AppImage`, `WrenchBrowse-1.14.0-linux-x64.tar.gz` and
+  `WrenchBrowse-Android-1.14.0.apk`). README, privacy policy, Android About text and the website
+  were updated to describe the new features. Still no telemetry, no analytics, no ads and no
+  accounts on any platform; WrenchBrowse is created and maintained by **slightlycrazyforyou on
+  Discord (Owner)**.
+
 ## [1.13.0] - 2027-01-01
 
 The 1.12 feature set reaches Android: the encrypted password vault, CSV export tutorial, Reader

@@ -878,6 +878,7 @@ $('dlBtn').onclick = () => (panelOpen && section === 'downloads' ? closePanel() 
 $('keyBtn').onclick = () => (panelOpen && section === 'passwords' ? closePanel() : openPanel('passwords'));
 $('menu').onclick = () => (panelOpen ? closePanel() : openPanel('bookmarks'));
 for (const b of document.querySelectorAll('#side button[data-sec]')) b.onclick = () => { section = b.dataset.sec; showSection(); };
+$('arcadeBtn').onclick = () => window.api.openArcade();
 $('donateBtn').onclick = () => window.api.openDonate();
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;

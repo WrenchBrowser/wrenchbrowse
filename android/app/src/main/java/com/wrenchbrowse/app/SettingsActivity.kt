@@ -26,6 +26,7 @@ import java.util.Locale
 class SettingsActivity : ThemedActivity() {
     companion object {
         private const val REQ_IMPORT_BOOKMARKS = 5301
+        private const val REQ_PICK_NT_BG = 5302
         private const val MAX_IMPORT_CHARS = 10 * 1024 * 1024
         private val LINE_SPACINGS = listOf(1.45f, 1.72f, 1.95f)
     }
@@ -37,6 +38,7 @@ class SettingsActivity : ThemedActivity() {
     private lateinit var customAccentInput: EditText
     private lateinit var ntClockSwitch: Switch
     private lateinit var ntLinksSwitch: Switch
+    private lateinit var ntBgOptions: LinearLayout
     private lateinit var reduceMotionSwitch: Switch
     private lateinit var ntSearchSwitch: Switch
     private lateinit var ntMinimalSwitch: Switch
@@ -131,6 +133,7 @@ class SettingsActivity : ThemedActivity() {
         reduceMotionSwitch = findViewById(R.id.reduceMotionSwitch)
         ntSearchSwitch = findViewById(R.id.ntSearchSwitch)
         ntMinimalSwitch = findViewById(R.id.ntMinimalSwitch)
+        ntBgOptions = findViewById(R.id.ntBgOptions)
 
         // Values are always driven from prefs; never let stale view state win across a recreate().
         customAccentInput.isSaveEnabled = false
@@ -159,12 +162,75 @@ class SettingsActivity : ThemedActivity() {
             true
         }
         findViewById<TextView>(R.id.customAccentApply).setOnClickListener { applyCustomAccent() }
+        findViewById<TextView>(R.id.ntBgPickBtn).setOnClickListener { pickBackgroundImage() }
+        findViewById<TextView>(R.id.ntBgRemoveBtn).setOnClickListener {
+            NtBackground.remove(this, prefs)
+            toast("Background image removed")
+            recreate()
+        }
         findViewById<TextView>(R.id.resetAppearanceBtn).setOnClickListener {
+            NtBackground.remove(this, prefs)
             prefs.resetAppearance()
             toast("Appearance reset")
             recreate()
         }
         rebuildAppearance()
+    }
+
+    private fun pickBackgroundImage() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        try {
+            startActivityForResult(intent, REQ_PICK_NT_BG)
+        } catch (_: Exception) {
+            toast("No image picker found on this device")
+        }
+    }
+
+    private fun rebuildBackgroundOptions(cur: Appearance) {
+        val p = Palette(cur)
+        val hasImage = NtBackground.hasImage(this, prefs)
+        val selectedId = if (cur.ntBackground == "image" && !hasImage) "theme" else cur.ntBackground
+        ntBgOptions.removeAllViews()
+        for (rowIds in Appearance.NT_BACKGROUNDS.chunked(3)) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(8)
+                }
+            }
+            for (id in rowIds) {
+                val selected = selectedId == id
+                val text = if (id == "image" && !hasImage) "Add image..." else Appearance.ntBackgroundLabel(id)
+                val chip = label(text, 12.5f, if (selected) p.accentSoftInt else p.textInt, bold = selected).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(10), dp(8), dp(10))
+                    background = roundedBg(if (selected) p.accentBgInt else p.surfaceInt, 10, if (selected) p.accentInt else p.lineInt, 1)
+                    isClickable = true
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (id != rowIds.last()) marginEnd = dp(8)
+                    }
+                    setOnClickListener {
+                        if (id == "image" && !hasImage) {
+                            pickBackgroundImage()
+                        } else {
+                            prefs.setAppearance(prefs.appearance().copy(ntBackground = id))
+                            recreate()
+                        }
+                    }
+                }
+                row.addView(chip)
+            }
+            // Keep the final row aligned with the rows above it.
+            for (i in rowIds.size until 3) {
+                row.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(8) }
+                })
+            }
+            ntBgOptions.addView(row)
+        }
     }
 
     private fun applyCustomAccent() {
@@ -260,6 +326,7 @@ class SettingsActivity : ThemedActivity() {
             }
             accentOptions.addView(line)
         }
+        rebuildBackgroundOptions(cur)
     }
 
     // ---------------- Reader typography ----------------
@@ -370,6 +437,28 @@ class SettingsActivity : ThemedActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == REQ_IMPORT_BOOKMARKS) {
             if (resultCode == Activity.RESULT_OK) data?.data?.let { uri -> importBookmarks(uri) }
+            return
+        }
+        if (requestCode == REQ_PICK_NT_BG) {
+            if (resultCode == Activity.RESULT_OK) {
+                data?.data?.let { uri ->
+                    toast("Saving background...")
+                    val appContext = applicationContext
+                    Thread {
+                        val ok = NtBackground.importImage(appContext, prefs, uri)
+                        runOnUiThread {
+                            if (ok) {
+                                val a = prefs.appearance()
+                                prefs.setAppearance(a.copy(ntBackground = "image"))
+                                toast("New Tab background updated")
+                                recreate()
+                            } else {
+                                toast("Could not use that image")
+                            }
+                        }
+                    }.start()
+                }
+            }
             return
         }
         super.onActivityResult(requestCode, resultCode, data)

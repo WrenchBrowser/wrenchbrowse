@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: January 1, 2027**
+**Last updated: January 2, 2027**
 
 WrenchBrowse is a browser for Windows, Linux and Android. This policy explains, in plain language,
 what the browsers and the website do with your data. The short version: **nothing is collected, and
@@ -129,14 +129,32 @@ choices you choose to import are merged into WrenchBrowse's own `bookmarks.json`
 WrenchBrowse access only to the single bookmark HTML file or password CSV you choose; other apps'
 data stays in the Android sandbox and is never read, and nothing is uploaded.
 
-**Local-only pages.** The Support tab (opened every launch), the Why WrenchBrowse comparison page
-and the Switch to WrenchBrowse wizard are bundled local HTML pages. The password CSV export
-tutorial is rendered in the main toolbar page, and file imports use native file pickers. None of
-these screens load remote scripts, styles, fonts or images or make network requests. The Support
-page's donation addresses come only from the bundled `app/donations.json`. The CSV tutorial only
-displays instructions; it does not read the CSV or browser password files. On Android, the Why
+**Local-only pages.** The Support tab (opened every launch), the Why WrenchBrowse comparison page,
+the Offline Arcade and the Switch to WrenchBrowse wizard are bundled local HTML pages. The password
+CSV export tutorial is rendered in the main toolbar page, and file imports use native file pickers.
+None of these screens load remote scripts, styles, fonts or images or make network requests. The
+Support page's donation addresses come only from the bundled `app/donations.json`. The CSV tutorial
+only displays instructions; it does not read the CSV or browser password files. On Android, the Why
 WrenchBrowse page runs in its own activity with a `default-src 'none'` Content-Security-Policy, no
 scripts and no links.
+
+**Offline Arcade.** 2048, Minesweeper and Sudoku are bundled with the browser and playable with no
+connection. The Arcade page uses a strict Content-Security-Policy (`default-src 'none'`; inline
+and bundled scripts only; `img-src data:`), contains no remote URLs and makes zero network
+requests. On Android, the Arcade activity inlines the bundled scripts, blocks network loads, denies
+navigation and refuses every subresource request. High scores and best times are kept only on your
+device: in the browser's local storage for the Arcade page on desktop, and in the Arcade WebView's
+local DOM storage on Android. Resetting local records in the Arcade hub clears them.
+
+**Android New Tab background images.** If you choose a custom New Tab background on Android, the
+system file picker gives WrenchBrowse access only to the one image you pick. The app decodes it,
+rotates it upright using EXIF orientation, scales it down and re-encodes it as a JPEG inside its
+private files directory as `nt-bg.jpg`; the original file is never modified or copied elsewhere.
+The New Tab page embeds that local copy as a `data:` URL inside the locally generated page, so no
+file or network access is needed to show it. The image is not uploaded, synced or shared, is not
+shown in private tabs, and is deleted when you tap **Remove image** or **Reset appearance**.
+Custom background images on desktop are copied into the WrenchBrowse data folder as
+`newtab-bg.<ext>`, as listed above.
 
 **On Android**, everything stays in the app's private storage (not readable by other apps on a
 normal device):
@@ -145,8 +163,9 @@ normal device):
 | --- | --- |
 | SQLite database `sites.db` | History (URL, title, time), bookmarks, and saved articles (text-only snapshots: URL, title, byline, site, excerpt, plain-text blocks, save time; at most 200 articles and 8,000,000 characters) |
 | `vault.json` (in the app's private files directory) | Your optional password vault. A random 256-bit data key encrypts entries with AES-256-GCM; that data key is wrapped separately by keys derived from your master password and recovery key with PBKDF2-HMAC-SHA256 (210,000 iterations). Passwords, usernames and the recovery key are never written in plaintext. The file exists only after you create a vault, is hidden in private tabs, and resetting the vault deletes only this file. |
-| SharedPreferences `wrenchbrowse` | Search engine choice, custom search URL, whether ad blocking is on, per-site zoom levels; appearance and theme/accent, New Tab clock, quick links, reduced motion, hide-search and minimal-layout toggles; Reader view typography (text size, theme, font, line spacing, width); Memory Saver idle time; block-third-party-cookies and clear-on-close switches; and tab groups (id, name and color) as JSON |
-| WebView storage (`app_webview`) | Standard WebView cookies, cache and site storage for the sites you visit, plus downloads you start. With clear-on-close enabled, regular cookies, site data and form data are cleared when WrenchBrowse finishes (the vault file and bookmarks/history are not touched). |
+| `nt-bg.jpg` (in the app's private files directory) | Only if you pick a custom Android New Tab background: the resized, re-encoded local JPEG copy of the image you chose. Deleted by **Remove image**, **Reset appearance**, or when you uninstall the app. |
+| SharedPreferences `wrenchbrowse` | Search engine choice, custom search URL, whether ad blocking is on, per-site zoom levels; appearance and theme/accent, New Tab clock, quick links, reduced motion, hide-search and minimal-layout toggles, New Tab background choice and whether a custom background image is stored; Reader view typography (text size, theme, font, line spacing, width); Memory Saver idle time; block-third-party-cookies and clear-on-close switches; and tab groups (id, name and color) as JSON |
+| WebView storage (`app_webview`) | Standard WebView cookies, cache and site storage for the sites you visit, plus downloads you start. With clear-on-close enabled, regular cookies, site data and form data are cleared when WrenchBrowse finishes (the vault file, `nt-bg.jpg` and bookmarks/history are not touched). The bundled Offline Arcade's local high scores are stored in this WebView storage. |
 | Private WebView storage (`app_webview_private`) | Only while a private session is open; wiped and deleted when the last private tab closes or private mode is exited. Private tabs never show the vault or tab groups. |
 
 You can clear history, bookmarks, cookies or all browsing data from the app's menu and Settings,

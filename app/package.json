@@ -1,7 +1,7 @@
 {
   "name": "wrenchbrowse",
   "productName": "WrenchBrowse",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "description": "WrenchBrowse — a private, minimal, open-source desktop browser for Windows and Linux.",
   "author": "Wrench",
   "license": "MIT",
@@ -69,6 +69,9 @@
       "newtab.html",
       "why.html",
       "why.js",
+      "arcade.html",
+      "arcade.js",
+      "arcade-core.js",
       "donate.html",
       "donate.js",
       "donate-preload.js",

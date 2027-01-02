@@ -22,13 +22,26 @@ data class Appearance(
     val reduceMotion: Boolean = false,
     val ntSearch: Boolean = true,
     val ntMinimal: Boolean = false,
+    val ntBackground: String = "theme",
 ) {
     companion object {
         val DEFAULTS = Appearance()
         private val HEX = Regex("^#[0-9a-fA-F]{6}$")
+        val NT_BACKGROUNDS = listOf("theme", "aurora", "sunset", "ocean", "forest", "image")
+        val NT_PRESETS = listOf("theme", "aurora", "sunset", "ocean", "forest")
 
         fun validTheme(v: String?): Boolean = v != null && AppearanceCatalog.THEMES.containsKey(v)
         fun validAccent(v: String?): Boolean = v != null && HEX.matches(v)
+        fun validNtBackground(v: String?): Boolean = v != null && NT_BACKGROUNDS.contains(v)
+
+        fun ntBackgroundLabel(id: String?): String = when (id) {
+            "aurora" -> "Aurora"
+            "sunset" -> "Sunset"
+            "ocean" -> "Ocean"
+            "forest" -> "Forest"
+            "image" -> "Custom image"
+            else -> "Match theme"
+        }
 
         fun normalize(
             theme: String?,
@@ -38,6 +51,7 @@ data class Appearance(
             reduceMotion: Boolean?,
             ntSearch: Boolean? = null,
             ntMinimal: Boolean? = null,
+            ntBackground: String? = null,
         ): Appearance = Appearance(
             theme = if (validTheme(theme)) theme!! else DEFAULTS.theme,
             accent = if (validAccent(accent)) accent!!.lowercase(Locale.ROOT) else DEFAULTS.accent,
@@ -46,6 +60,7 @@ data class Appearance(
             reduceMotion = reduceMotion ?: DEFAULTS.reduceMotion,
             ntSearch = ntSearch ?: DEFAULTS.ntSearch,
             ntMinimal = ntMinimal ?: DEFAULTS.ntMinimal,
+            ntBackground = if (validNtBackground(ntBackground)) ntBackground!! else DEFAULTS.ntBackground,
         )
     }
 }
